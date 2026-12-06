@@ -1,6 +1,7 @@
 {
   "name": "kiroku",
   "private": true,
+  "type": "module",
   "workspaces": {
     "packages": [
       "apps/*",
@@ -28,31 +29,30 @@
       "drizzle-orm": "1.0.0-rc.6"
     }
   },
-  "type": "module",
   "scripts": {
-    "dev": "turbo run dev",
+    "auth:generate": "cd apps/server && bun run auth:generate",
     "build": "turbo run build",
+    "check": "ultracite check",
     "check-types": "turbo run check-types",
-    "dev:native": "turbo run dev -F native --",
-    "dev:web": "turbo run dev -F web --",
-    "dev:server": "turbo run dev -F server --",
-    "db:push": "turbo run db:push -F @kiroku/db --",
-    "db:studio": "turbo run db:studio -F @kiroku/db --",
+    "db:down": "docker compose down postgres",
     "db:generate": "turbo run db:generate -F @kiroku/db --",
     "db:migrate": "turbo run db:migrate -F @kiroku/db --",
+    "db:push": "turbo run db:push -F @kiroku/db --",
     "db:start": "docker compose up -d postgres",
-    "db:watch": "docker compose up postgres",
     "db:stop": "docker compose stop postgres",
-    "db:down": "docker compose down postgres",
+    "db:studio": "turbo run db:studio -F @kiroku/db --",
+    "db:watch": "docker compose up postgres",
+    "dev": "turbo run dev",
+    "dev:native": "turbo run dev -F native --",
+    "dev:server": "turbo run dev -F server --",
+    "dev:web": "turbo run dev -F web --",
     "docker:build": "docker compose build",
-    "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
+    "docker:up": "docker compose up -d --build",
     "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/native/ && varlock codegen --path ./packages/db/",
-    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/native/ && varlock codegen --path ./packages/db/",
-    "auth:generate": "cd apps/server && bun run auth:generate",
-    "check": "ultracite check",
-    "fix": "ultracite fix"
+    "fix": "ultracite fix",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/native/ && varlock codegen --path ./packages/db/"
   },
   "dependencies": {
     "zod": "catalog:"

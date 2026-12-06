@@ -1,6 +1,7 @@
-# kiroku
+# Kiroku
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, Elysia, ORPC, and more.
+Kiroku is a personal space to capture, organize, and protect the things worth remembering.
+Unlike traditional productivity tools that encourage you to build elaborate workspaces, Kiroku should make capturing information almost effortless.
 
 ## Features
 
