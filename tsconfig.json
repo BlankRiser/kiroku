@@ -1,0 +1,3 @@
+{
+  "extends": "@kiroku/config/tsconfig.base.json"
+}
