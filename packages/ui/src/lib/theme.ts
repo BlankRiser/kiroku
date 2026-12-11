@@ -1,0 +1,200 @@
+export const KIROKU_THEME_IDS = [
+  "paper",
+  "midnight",
+  "latte",
+  "mist",
+  "dusk",
+] as const;
+
+export type KirokuTheme = (typeof KIROKU_THEME_IDS)[number];
+
+export const COLOR_MODE_IDS = ["light", "dark", "system"] as const;
+
+export type ColorMode = (typeof COLOR_MODE_IDS)[number];
+
+export interface ThemePreferences {
+  mode: ColorMode;
+  theme: KirokuTheme;
+}
+
+export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
+  theme: "paper",
+  mode: "light",
+};
+
+export const THEME_STORAGE_KEY = "kiroku-theme-preferences";
+export const THEME_USER_STORAGE_KEY = "kiroku-theme-user-id";
+
+export interface ThemeDefinition {
+  accentLabel: string;
+  darkLabel: string;
+  description: string;
+  id: KirokuTheme;
+  lightLabel: string;
+  name: string;
+}
+
+export const KIROKU_THEMES: readonly ThemeDefinition[] = [
+  {
+    id: "paper",
+    name: "Paper",
+    description: "Warm ivory, charcoal and muted sage",
+    lightLabel: "Warm ivory",
+    darkLabel: "Warm charcoal",
+    accentLabel: "Sage",
+  },
+  {
+    id: "midnight",
+    name: "Midnight",
+    description: "Deep forest and soft mint",
+    lightLabel: "Soft green-white",
+    darkLabel: "Deep forest",
+    accentLabel: "Mint",
+  },
+  {
+    id: "latte",
+    name: "Latte",
+    description: "Cream, coffee and terracotta",
+    lightLabel: "Cream",
+    darkLabel: "Coffee brown",
+    accentLabel: "Terracotta",
+  },
+  {
+    id: "mist",
+    name: "Mist",
+    description: "Cool grey-blue and slate",
+    lightLabel: "Cool grey-blue",
+    darkLabel: "Deep slate",
+    accentLabel: "Blue",
+  },
+  {
+    id: "dusk",
+    name: "Dusk",
+    description: "Muted plum and lavender",
+    lightLabel: "Soft lavender",
+    darkLabel: "Deep plum",
+    accentLabel: "Lavender",
+  },
+] as const;
+
+export const COLOR_MODES: readonly {
+  id: ColorMode;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: "light",
+    label: "Light",
+    description: "Always use the light palette variant",
+  },
+  {
+    id: "dark",
+    label: "Dark",
+    description: "Always use the dark palette variant",
+  },
+  {
+    id: "system",
+    label: "System",
+    description: "Follow your operating system setting",
+  },
+] as const;
+
+export function isKirokuTheme(value: unknown): value is KirokuTheme {
+  return (
+    typeof value === "string" &&
+    (KIROKU_THEME_IDS as readonly string[]).includes(value)
+  );
+}
+
+export function isColorMode(value: unknown): value is ColorMode {
+  return (
+    typeof value === "string" &&
+    (COLOR_MODE_IDS as readonly string[]).includes(value)
+  );
+}
+
+export function resolveColorMode(mode: ColorMode): "light" | "dark" {
+  if (mode === "dark") {
+    return "dark";
+  }
+  if (
+    mode === "system" &&
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  ) {
+    return "dark";
+  }
+  return "light";
+}
+
+export function applyTheme(preferences: ThemePreferences): "light" | "dark" {
+  const resolved = resolveColorMode(preferences.mode);
+
+  if (typeof document === "undefined") {
+    return resolved;
+  }
+
+  const root = document.documentElement;
+  root.dataset.theme = preferences.theme;
+
+  const isDark = resolved === "dark";
+  root.classList.toggle("dark", isDark);
+  root.style.colorScheme = resolved;
+
+  return resolved;
+}
+
+export function parseStoredThemePreferences(
+  raw: string | null
+): ThemePreferences {
+  if (!raw) {
+    return DEFAULT_THEME_PREFERENCES;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) {
+      return DEFAULT_THEME_PREFERENCES;
+    }
+
+    const record = parsed as Record<string, unknown>;
+    return {
+      theme: isKirokuTheme(record.theme)
+        ? record.theme
+        : DEFAULT_THEME_PREFERENCES.theme,
+      mode: isColorMode(record.mode)
+        ? record.mode
+        : DEFAULT_THEME_PREFERENCES.mode,
+    };
+  } catch {
+    return DEFAULT_THEME_PREFERENCES;
+  }
+}
+
+export function readStoredThemePreferences(): ThemePreferences {
+  if (typeof window === "undefined") {
+    return DEFAULT_THEME_PREFERENCES;
+  }
+
+  try {
+    return parseStoredThemePreferences(
+      window.localStorage.getItem(THEME_STORAGE_KEY)
+    );
+  } catch {
+    return DEFAULT_THEME_PREFERENCES;
+  }
+}
+
+export function writeStoredThemePreferences(
+  preferences: ThemePreferences
+): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(preferences));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}

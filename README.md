@@ -21,34 +21,49 @@ Unlike traditional productivity tools that encourage you to build elaborate work
 
 ## Getting Started
 
-First, install the dependencies:
+### Prerequisites
+
+- [Bun](https://bun.sh/) (the version specified in `package.json`)
+- [Docker Compose](https://docs.docker.com/compose/) for the local PostgreSQL database
+
+### Run locally
+
+1. Install dependencies from the project root:
 
 ```bash
 bun install
 ```
 
-## Database Setup
+2. Configure the environment files. Set these values in `apps/server/.env`:
 
-This project uses PostgreSQL with Drizzle ORM.
+```dotenv
+NODE_ENV=development
+BETTER_AUTH_SECRET=<a-random-secret-at-least-32-characters-long>
+BETTER_AUTH_URL=http://localhost:3000
+CORS_ORIGIN=http://localhost:3001
+DATABASE_URL=postgresql://postgres:password@localhost:5432/kiroku
+```
 
-1. Make sure you have a PostgreSQL database set up.
-2. Update your `apps/server/.env` file with your PostgreSQL connection details.
+Set `VITE_SERVER_URL=http://localhost:3000` in `apps/web/.env`. These files are ignored by Git; the variable requirements are documented in the corresponding `.env.schema` files.
 
-3. Apply the schema to your database:
+3. Start PostgreSQL and apply the database schema:
 
 ```bash
+bun run db:start
 bun run db:push
 ```
 
-Then, run the development server:
+The local database uses the credentials and database name in the `DATABASE_URL` above. If you change them, configure the Postgres service in `docker-compose.yml` to match.
+
+4. Start the web app and API in development mode:
 
 ```bash
 bun run dev
 ```
 
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-From `apps/native`, run the `ios` script for iOS or the `android` script for Android to build and launch the app. See [Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/) for device setup.
-The API is running at [http://localhost:3000](http://localhost:3000).
+Open the web app at [http://localhost:3001](http://localhost:3001). The API runs at [http://localhost:3000](http://localhost:3000). Stop PostgreSQL when you're done with `bun run db:stop`.
+
+To run only one part, use `bun run dev:web` or `bun run dev:server` from the project root. For the mobile app, start Expo with `bun run dev:native`; see [Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/) for device setup.
 
 ## UI Customization
 

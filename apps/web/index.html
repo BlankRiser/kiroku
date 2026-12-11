@@ -1,9 +1,39 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>kiroku</title>
+    <script>
+      (function () {
+        var themes = ["paper", "midnight", "latte", "mist", "dusk"];
+        var modes = ["light", "dark", "system"];
+        var theme = "paper";
+        var mode = "light";
+        try {
+          var raw = localStorage.getItem("kiroku-theme-preferences");
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              if (themes.indexOf(parsed.theme) !== -1) {
+                theme = parsed.theme;
+              }
+              if (modes.indexOf(parsed.mode) !== -1) {
+                mode = parsed.mode;
+              }
+            }
+          }
+        } catch (e) {}
+        var isDark =
+          mode === "dark" ||
+          (mode === "system" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        var root = document.documentElement;
+        root.dataset.theme = theme;
+        root.classList.toggle("dark", isDark);
+        root.style.colorScheme = isDark ? "dark" : "light";
+      })();
+    </script>
   </head>
 
   <body>
