@@ -174,7 +174,7 @@ export function MemoActionsMenu({
         >
           <MoreHorizontal className="size-3.5" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="min-w-44 whitespace-nowrap">
           <DropdownMenuItem onClick={handleTogglePin}>
             {memo.isPinned ? (
               <PinOff className="size-3.5" />

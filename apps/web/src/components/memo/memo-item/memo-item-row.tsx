@@ -22,10 +22,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight,
   Check,
-  EyeOff,
   Loader2,
   Lock,
   LockOpen,
+  Maximize2,
+  Minimize2,
   Pin,
   PinOff,
   X,
@@ -64,14 +65,14 @@ function getMemoRowClassName(
   isHighlighted: boolean
 ): string {
   const base =
-    "group/memo relative rounded-2xl px-3.5 py-3.5 transition-colors duration-150 after:pointer-events-none after:absolute after:right-4 after:bottom-0 after:left-4 after:h-px after:bg-border/45 after:transition-opacity sm:px-4";
+    "group/memo relative rounded-2xl px-3.5 py-4 transition-colors duration-150 sm:px-4";
   if (isHighlighted) {
-    return cn(base, "bg-accent/40 ring-1 ring-primary/50 after:opacity-0");
+    return cn(base, "bg-accent/40 ring-1 ring-primary/50");
   }
   if (isSelected) {
-    return cn(base, "bg-card shadow-xs ring-1 ring-border after:opacity-0");
+    return cn(base, "bg-card shadow-xs ring-1 ring-border");
   }
-  return cn(base, "hover:bg-card/65 hover:after:opacity-0");
+  return cn(base, "hover:bg-card/70");
 }
 
 function MemoEditBox({
@@ -175,9 +176,10 @@ function MemoPrivacyToggleButton({
           <Button
             aria-label={privacyMeta.label}
             className={cn(
+              "opacity-100 transition-opacity sm:opacity-0 sm:group-hover/memo:opacity-100 sm:group-focus-within/memo:opacity-100",
               isPrivate
                 ? "text-primary hover:bg-primary/10 hover:text-primary"
-                : "text-muted-foreground opacity-100 transition-opacity hover:text-foreground sm:opacity-0 sm:group-hover/memo:opacity-100 sm:group-focus-within/memo:opacity-100"
+                : "text-muted-foreground hover:text-foreground"
             )}
             onClick={onClick}
             size="icon-xs"
@@ -234,42 +236,129 @@ function MemoPinToggleButton({
   );
 }
 
+function MemoExpandToggleButton({
+  isExpanded,
+  onClick,
+}: {
+  isExpanded: boolean;
+  onClick: (event: React.MouseEvent) => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label={isExpanded ? "Collapse memo height" : "Expand memo"}
+            aria-pressed={isExpanded}
+            className={cn(
+              isExpanded
+                ? "text-primary hover:bg-primary/10 hover:text-primary"
+                : "text-muted-foreground opacity-100 transition-opacity hover:text-foreground sm:opacity-0 sm:group-hover/memo:opacity-100 sm:group-focus-within/memo:opacity-100"
+            )}
+            onClick={onClick}
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+          />
+        }
+      >
+        {isExpanded ? (
+          <Minimize2 className="size-3.5" />
+        ) : (
+          <Maximize2 className="size-3.5" />
+        )}
+      </TooltipTrigger>
+      <TooltipContent>
+        {isExpanded ? "Collapse height" : "Expand full height"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function MemoReadOnlyBody({
   item,
+  isExpanded,
   resolvedTags,
   selectedTagIds,
+  onOverflowChange,
   onTagClick,
   onRemoveTag,
   onToggleCheckbox,
 }: {
+  isExpanded: boolean;
   item: MemoItem;
+  onOverflowChange: (overflowing: boolean) => void;
   onRemoveTag: (tagId: string, event: React.MouseEvent) => void;
   onTagClick: (tagId: string, event: React.MouseEvent) => void;
   onToggleCheckbox: (checkboxIndex: number) => void;
   resolvedTags: readonly TagItem[];
   selectedTagIds: readonly string[];
 }) {
-  const { urls, previews, resolvedUrlSet, isLoading } = useResolvedLinkPreviews(
-    item.content
+  const {
+    classifiedUrls,
+    failedMediaUrls,
+    hasLoadingGenericLinks,
+    markMediaFailed,
+    markTweetUnavailable,
+    previewsByUrl,
+    resolvedUrlSet,
+    unavailableTweetUrls,
+  } = useResolvedLinkPreviews(item.content);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el || isExpanded) {
+      return;
+    }
+
+    const viewport = el.closest<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]'
+    );
+    if (!viewport) {
+      return;
+    }
+
+    const checkOverflow = () => {
+      onOverflowChange(viewport.scrollHeight > viewport.clientHeight + 4);
+    };
+
+    checkOverflow();
+    const observer = new ResizeObserver(checkOverflow);
+    observer.observe(el);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [isExpanded, onOverflowChange]);
+
+  const bodyContent = (
+    <div className="space-y-3" ref={contentRef}>
+      <MemoMarkdown
+        content={item.content}
+        hiddenBareUrls={resolvedUrlSet}
+        onToggleCheckbox={onToggleCheckbox}
+      />
+
+      <LinkPreviewListView
+        classifiedUrls={classifiedUrls}
+        failedMediaUrls={failedMediaUrls}
+        hasLoadingGenericLinks={hasLoadingGenericLinks}
+        onMediaError={markMediaFailed}
+        onTweetUnavailable={markTweetUnavailable}
+        previewsByUrl={previewsByUrl}
+        unavailableTweetUrls={unavailableTweetUrls}
+      />
+    </div>
   );
 
   return (
     <div className="space-y-2.5 pl-3.5">
-      <ScrollArea className="max-h-80 pr-2.5">
-        <div className="space-y-2.5">
-          <MemoMarkdown
-            content={item.content}
-            hiddenBareUrls={resolvedUrlSet}
-            onToggleCheckbox={onToggleCheckbox}
-          />
-
-          <LinkPreviewListView
-            isLoading={isLoading}
-            previews={previews}
-            urls={urls}
-          />
-        </div>
-      </ScrollArea>
+      {isExpanded ? (
+        bodyContent
+      ) : (
+        <ScrollArea className="max-h-[42.5rem] pr-2.5">
+          {bodyContent}
+        </ScrollArea>
+      )}
 
       {resolvedTags.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -313,7 +402,7 @@ function MemoHeaderMeta({
         <TooltipTrigger
           render={
             <time
-              className="font-medium text-muted-foreground/90 tabular-nums"
+              className="font-normal text-muted-foreground/90 tabular-nums"
               dateTime={item.createdAt}
             />
           }
@@ -386,19 +475,13 @@ function LockedMemoBody({
   onUnlock: (event: React.MouseEvent) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-0.5 text-muted-foreground text-xs">
-      <div className="flex min-w-0 items-center gap-3">
-        <div
-          aria-hidden="true"
-          className="flex shrink-0 items-center gap-1.5 opacity-80"
-        >
-          <span className="h-2 w-24 rounded-full bg-muted" />
-          <span className="h-2 w-12 rounded-full bg-muted/65" />
-        </div>
-        <span className="inline-flex items-center gap-1.5 truncate text-[12px] text-muted-foreground/85">
-          <EyeOff className="size-3 shrink-0" />
-          <span>Entry hidden</span>
-        </span>
+    <div className="flex items-center justify-between gap-4 py-0.5 pl-3.5 text-muted-foreground text-xs">
+      <div
+        aria-hidden="true"
+        className="flex min-w-0 items-center gap-1.5 opacity-80"
+      >
+        <span className="h-2 w-24 rounded-full bg-muted" />
+        <span className="h-2 w-12 rounded-full bg-muted/65" />
       </div>
       {isSignedIn ? (
         <Button
@@ -408,7 +491,6 @@ function LockedMemoBody({
           type="button"
           variant="outline"
         >
-          <Lock className="size-3" />
           <span>Unlock</span>
         </Button>
       ) : null}
@@ -459,6 +541,8 @@ export const MemoItemRow = memo(function MemoItemRowInner({
   onViewInTimeline,
 }: MemoItemRowProps) {
   const [draftContent, setDraftContent] = useState(item.content);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isOverflowing, setIsOverflowing] = useState(false);
   const editRef = useRef<HTMLTextAreaElement | null>(null);
   const queryClient = useQueryClient();
   const { isSignedIn, isUnlocked, ensurePinReady, requestUnlock } =
@@ -625,6 +709,11 @@ export const MemoItemRow = memo(function MemoItemRowInner({
     [item.id, item.isPinned]
   );
 
+  const handleToggleExpand = useCallback((event: React.MouseEvent) => {
+    event.stopPropagation();
+    setIsExpanded((prev) => !prev);
+  }, []);
+
   const handleTogglePrivacy = useCallback(
     async (event: React.MouseEvent) => {
       event.stopPropagation();
@@ -699,6 +788,13 @@ export const MemoItemRow = memo(function MemoItemRowInner({
 
         {isEditing ? null : (
           <div className="flex items-center gap-0.5">
+            {showReadOnlyBody && (isOverflowing || isExpanded) ? (
+              <MemoExpandToggleButton
+                isExpanded={isExpanded}
+                onClick={handleToggleExpand}
+              />
+            ) : null}
+
             {isLockedEntry ? null : (
               <MemoPinToggleButton
                 isPinned={item.isPinned}
@@ -706,7 +802,7 @@ export const MemoItemRow = memo(function MemoItemRowInner({
               />
             )}
 
-            {isSignedIn ? (
+            {isSignedIn && !isLockedEntry ? (
               <MemoPrivacyToggleButton
                 isLockedEntry={isLockedEntry}
                 isPrivate={item.isPrivate}
@@ -742,7 +838,9 @@ export const MemoItemRow = memo(function MemoItemRowInner({
 
       {showReadOnlyBody ? (
         <MemoReadOnlyBody
+          isExpanded={isExpanded}
           item={item}
+          onOverflowChange={setIsOverflowing}
           onRemoveTag={handleRemoveTag}
           onTagClick={handleTagClick}
           onToggleCheckbox={handleToggleCheckbox}

@@ -177,7 +177,7 @@ function TimelineRowView({
   if (row.type === "pinned-header") {
     return (
       <div className="flex items-center gap-3 px-3.5 pt-2 pb-2 sm:px-4">
-        <h2 className="inline-flex items-center gap-1.5 font-heading font-semibold text-[13px] text-primary tracking-tight">
+        <h2 className="inline-flex items-center gap-1.5 font-heading font-semibold text-primary text-xs uppercase tracking-[0.06em]">
           <Pin className="size-3.5" />
           <span>Pinned</span>
         </h2>
@@ -191,11 +191,11 @@ function TimelineRowView({
 
   if (row.type === "date") {
     return (
-      <div className="flex items-center gap-3 px-3.5 pt-6 pb-2 first:pt-1 sm:px-4">
-        <h2 className="font-heading font-semibold text-[13px] text-foreground tracking-tight">
+      <div className="flex items-center gap-3 px-3.5 pt-5 pb-2 first:pt-1 sm:px-4">
+        <h2 className="font-heading font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
           {row.label}
         </h2>
-        <span className="h-px flex-1 bg-border/60" />
+        <span className="h-px flex-1 bg-border/75" />
         <span className="text-[11px] text-muted-foreground/75 tabular-nums">
           {row.count}
         </span>
@@ -454,7 +454,11 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
       if (!target) {
         return;
       }
-      if (target.closest("a, button, input, textarea, [role='menu']")) {
+      if (
+        target.closest(
+          "a, button, input, textarea, video, iframe, [role='menu'], [data-memo-preview]"
+        )
+      ) {
         return;
       }
       const article = target.closest<HTMLElement>("[data-memo-id]");

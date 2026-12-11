@@ -113,7 +113,7 @@ export function AppearanceSelector({
 
       <fieldset className="space-y-3">
         <legend className="sr-only">Theme palette</legend>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {KIROKU_THEMES.map((item) => {
             const isSelected = theme === item.id;
             return (

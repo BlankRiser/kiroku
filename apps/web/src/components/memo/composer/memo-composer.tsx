@@ -322,8 +322,16 @@ function ComposerToolbar({
 }
 
 function ComposerMarkdownPreview({ content }: { content: string }) {
-  const { urls, previews, resolvedUrlSet, isLoading } =
-    useResolvedLinkPreviews(content);
+  const {
+    classifiedUrls,
+    failedMediaUrls,
+    hasLoadingGenericLinks,
+    markMediaFailed,
+    markTweetUnavailable,
+    previewsByUrl,
+    resolvedUrlSet,
+    unavailableTweetUrls,
+  } = useResolvedLinkPreviews(content);
 
   if (!content.trim()) {
     return (
@@ -340,9 +348,13 @@ function ComposerMarkdownPreview({ content }: { content: string }) {
       <div className="space-y-2.5">
         <MemoMarkdown content={content} hiddenBareUrls={resolvedUrlSet} />
         <LinkPreviewListView
-          isLoading={isLoading}
-          previews={previews}
-          urls={urls}
+          classifiedUrls={classifiedUrls}
+          failedMediaUrls={failedMediaUrls}
+          hasLoadingGenericLinks={hasLoadingGenericLinks}
+          onMediaError={markMediaFailed}
+          onTweetUnavailable={markTweetUnavailable}
+          previewsByUrl={previewsByUrl}
+          unavailableTweetUrls={unavailableTweetUrls}
         />
       </div>
     </ScrollArea>

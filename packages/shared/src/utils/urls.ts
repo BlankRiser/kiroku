@@ -147,3 +147,226 @@ export function getDomainFromUrl(url: string): string {
     return url;
   }
 }
+
+const IMAGE_EXTENSION_REGEX =
+  /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)(?:$|[?#])/i;
+const VIDEO_EXTENSION_REGEX = /\.(?:mp4|webm|mov|m4v|ogv)(?:$|[?#])/i;
+const TWEET_PATH_REGEX =
+  /^\/(?:[a-zA-Z0-9_]{1,20}|i\/web)\/status\/(\d{1,30})(?:\/.*)?$/i;
+const YOUTUBE_VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
+const YOUTUBE_DURATION_REGEX = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i;
+const DIGITS_ONLY_REGEX = /^\d+$/;
+
+const TWITTER_HOSTS = new Set([
+  "twitter.com",
+  "www.twitter.com",
+  "mobile.twitter.com",
+  "x.com",
+  "www.x.com",
+  "mobile.x.com",
+  "fxtwitter.com",
+  "vxtwitter.com",
+  "fixupx.com",
+]);
+
+const PINTEREST_HOST_REGEX = /^(?:[a-z0-9-]+\.)?pinterest\.[a-z.]{2,}$/i;
+
+export type MemoUrlKind =
+  | "image"
+  | "video"
+  | "tweet"
+  | "youtube"
+  | "pinterest"
+  | "link";
+
+export function isPinterestUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    return host === "pin.it" || PINTEREST_HOST_REGEX.test(host);
+  } catch {
+    return false;
+  }
+}
+
+export interface YouTubeVideoInfo {
+  embedUrl: string;
+  fallbackThumbnailUrl: string;
+  isShort: boolean;
+  startSeconds?: number;
+  thumbnailUrl: string;
+  videoId: string;
+}
+
+export function extractTweetId(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (!TWITTER_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return null;
+    }
+    const match = TWEET_PATH_REGEX.exec(parsed.pathname);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function parseYouTubeStartSeconds(raw: string | null): number | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  if (DIGITS_ONLY_REGEX.test(raw)) {
+    const secs = Number.parseInt(raw, 10);
+    return secs > 0 ? secs : undefined;
+  }
+  const match = YOUTUBE_DURATION_REGEX.exec(raw.trim());
+  if (!match) {
+    return undefined;
+  }
+  const hours = Number.parseInt(match[1] ?? "0", 10);
+  const minutes = Number.parseInt(match[2] ?? "0", 10);
+  const seconds = Number.parseInt(match[3] ?? "0", 10);
+  const total = hours * 3600 + minutes * 60 + seconds;
+  return total > 0 ? total : undefined;
+}
+
+const YOUTUBE_STANDARD_HOSTS = new Set([
+  "youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtube-nocookie.com",
+]);
+
+function extractYouTubeVideoTarget(
+  parsed: URL
+): { isShort: boolean; videoId: string } | null {
+  const host = parsed.hostname.toLowerCase().replace(WWW_PREFIX_REGEX, "");
+  const segments = parsed.pathname.split("/").filter(Boolean);
+
+  if (host === "youtu.be") {
+    const candidate = segments.find(Boolean) ?? "";
+    return YOUTUBE_VIDEO_ID_REGEX.test(candidate)
+      ? { isShort: false, videoId: candidate }
+      : null;
+  }
+
+  if (!YOUTUBE_STANDARD_HOSTS.has(host)) {
+    return null;
+  }
+
+  const [firstSegment, secondSegment] = segments;
+  const first = firstSegment?.toLowerCase();
+  if (first === "watch" || parsed.searchParams.has("v")) {
+    const candidate = parsed.searchParams.get("v") ?? "";
+    return YOUTUBE_VIDEO_ID_REGEX.test(candidate)
+      ? { isShort: false, videoId: candidate }
+      : null;
+  }
+
+  if (
+    (first === "shorts" || first === "embed" || first === "live") &&
+    secondSegment &&
+    YOUTUBE_VIDEO_ID_REGEX.test(secondSegment)
+  ) {
+    return { isShort: first === "shorts", videoId: secondSegment };
+  }
+
+  return null;
+}
+
+export function extractYouTubeInfo(rawUrl: string): YouTubeVideoInfo | null {
+  try {
+    const parsed = new URL(rawUrl);
+    const target = extractYouTubeVideoTarget(parsed);
+    if (!target) {
+      return null;
+    }
+
+    const startSeconds = parseYouTubeStartSeconds(
+      parsed.searchParams.get("t") ?? parsed.searchParams.get("start")
+    );
+    const embedParams = new URLSearchParams({
+      autoplay: "1",
+      rel: "0",
+      modestbranding: "1",
+    });
+    if (startSeconds) {
+      embedParams.set("start", String(startSeconds));
+    }
+
+    return {
+      videoId: target.videoId,
+      isShort: target.isShort,
+      startSeconds,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${target.videoId}?${embedParams.toString()}`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${target.videoId}/maxresdefault.jpg`,
+      fallbackThumbnailUrl: `https://i.ytimg.com/vi/${target.videoId}/hqdefault.jpg`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function classifyMediaUrl(rawUrl: string): "image" | "video" | null {
+  try {
+    const parsed = new URL(rawUrl);
+    const fullPath = `${parsed.pathname}${parsed.search}`;
+
+    if (VIDEO_EXTENSION_REGEX.test(fullPath)) {
+      return "video";
+    }
+    if (IMAGE_EXTENSION_REGEX.test(fullPath)) {
+      return "image";
+    }
+
+    const format = parsed.searchParams.get("format")?.toLowerCase();
+    if (
+      format === "jpg" ||
+      format === "jpeg" ||
+      format === "png" ||
+      format === "webp" ||
+      format === "avif" ||
+      format === "gif"
+    ) {
+      return "image";
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function classifyMemoUrl(rawUrl: string): MemoUrlKind {
+  if (extractTweetId(rawUrl)) {
+    return "tweet";
+  }
+  if (extractYouTubeInfo(rawUrl)) {
+    return "youtube";
+  }
+  if (isPinterestUrl(rawUrl)) {
+    return "pinterest";
+  }
+  const mediaKind = classifyMediaUrl(rawUrl);
+  if (mediaKind) {
+    return mediaKind;
+  }
+  return "link";
+}
+
+export function getMediaFilenameFromUrl(
+  rawUrl: string,
+  fallback = "media"
+): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const lastSegment = parsed.pathname.split("/").filter(Boolean).at(-1);
+    if (!lastSegment) {
+      return fallback;
+    }
+    const decoded = decodeURIComponent(lastSegment).trim();
+    return decoded || fallback;
+  } catch {
+    return fallback;
+  }
+}

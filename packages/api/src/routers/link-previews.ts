@@ -3,6 +3,8 @@ import type { LinkPreviewItem } from "@kiroku/shared/schemas/memo";
 import {
   decodeHtmlEntities,
   getDomainFromUrl,
+  getMediaFilenameFromUrl,
+  isPinterestUrl,
 } from "@kiroku/shared/utils/urls";
 import z from "zod";
 
@@ -10,7 +12,13 @@ import { workspaceProcedure } from "../index";
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const FETCH_TIMEOUT_MS = 4000;
+const PINTEREST_FETCH_TIMEOUT_MS = 6500;
 const MAX_HTML_BYTES = 512 * 1024;
+const MAX_PINTEREST_HTML_BYTES = 2 * 1024 * 1024;
+const PINTEREST_236X_REGEX = /\/236x\//;
+const PINTEREST_EMBED_URL = "https://www.pinterest.com/oembed.json";
+const CRAWLER_USER_AGENT =
+  "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
 const DIGITS_ONLY_REGEX = /^\d+$/;
 const WHITESPACE_COLLAPSE_REGEX = /\s+/g;
 const TITLE_REGEX = /<title[^>]*>([\s\S]*?)<\/title>/i;
@@ -165,10 +173,15 @@ function extractIconHref(html: string): string | undefined {
   return undefined;
 }
 
-async function readHeadHtml(response: Response): Promise<string> {
+async function readHeadHtml(
+  response: Response,
+  options: { maxBytes?: number; stopAtHead?: boolean } = {}
+): Promise<string> {
+  const maxBytes = options.maxBytes ?? MAX_HTML_BYTES;
+  const stopAtHead = options.stopAtHead ?? true;
   const reader = response.body?.getReader();
   if (!reader) {
-    return (await response.text()).slice(0, MAX_HTML_BYTES);
+    return (await response.text()).slice(0, maxBytes);
   }
 
   const decoder = new TextDecoder();
@@ -176,7 +189,7 @@ async function readHeadHtml(response: Response): Promise<string> {
   let totalBytes = 0;
 
   const readNextChunk = async (): Promise<void> => {
-    if (totalBytes >= MAX_HTML_BYTES || html.includes("</head>")) {
+    if (totalBytes >= maxBytes || (stopAtHead && html.includes("</head>"))) {
       return;
     }
     const chunk = await reader.read();
@@ -254,6 +267,147 @@ function parseSafeHttpUrl(rawUrl: string): URL | null {
   }
 }
 
+async function fetchPinterestOembed(
+  targetUrl: string,
+  signal: AbortSignal
+): Promise<{
+  authorName: string | null;
+  image: string | null;
+  title: string | null;
+} | null> {
+  try {
+    const oembedUrl = `${PINTEREST_EMBED_URL}?url=${encodeURIComponent(targetUrl)}`;
+    const res = await fetch(oembedUrl, {
+      signal,
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const json = (await res.json()) as {
+      author_name?: unknown;
+      thumbnail_url?: unknown;
+      title?: unknown;
+    };
+    const rawThumb =
+      typeof json.thumbnail_url === "string" ? json.thumbnail_url : null;
+    let resolvedThumb = rawThumb;
+    if (rawThumb && PINTEREST_236X_REGEX.test(rawThumb)) {
+      const candidate736 = rawThumb.replace(PINTEREST_236X_REGEX, "/736x/");
+      try {
+        const head = await fetch(candidate736, { method: "HEAD", signal });
+        if (head.ok) {
+          resolvedThumb = candidate736;
+        }
+      } catch {
+        // Keep 236x thumbnail if 736x probe fails
+      }
+    }
+
+    return {
+      title: typeof json.title === "string" ? decodeHtml(json.title) : null,
+      authorName:
+        typeof json.author_name === "string"
+          ? decodeHtml(json.author_name)
+          : null,
+      image: resolvedThumb,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPinterestHtmlMeta(
+  rawUrl: string,
+  signal: AbortSignal
+): Promise<{
+  favicon: string | null;
+  finalUrl: string;
+  meta: Omit<LinkPreviewItem, "fetchedAt"> | null;
+}> {
+  try {
+    const response = await fetch(rawUrl, {
+      method: "GET",
+      redirect: "follow",
+      signal,
+      headers: {
+        "User-Agent": CRAWLER_USER_AGENT,
+        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+      },
+    });
+    const finalUrl = response.url || rawUrl;
+    const finalParsed = parseSafeHttpUrl(finalUrl);
+    if (!(response.ok && finalParsed)) {
+      return { favicon: null, finalUrl, meta: null };
+    }
+
+    const html = await readHeadHtml(response, {
+      maxBytes: MAX_PINTEREST_HTML_BYTES,
+      stopAtHead: false,
+    });
+    const domain = getDomainFromUrl(rawUrl);
+    return {
+      favicon: resolveAbsoluteUrl("/favicon.ico", finalUrl),
+      finalUrl,
+      meta: parseMetadataFromHtml(rawUrl, finalUrl, domain, html),
+    };
+  } catch {
+    return { favicon: null, finalUrl: rawUrl, meta: null };
+  }
+}
+
+async function fetchPinterestMetadata(
+  rawUrl: string,
+  parsed: URL
+): Promise<Omit<LinkPreviewItem, "fetchedAt">> {
+  const domain = getDomainFromUrl(rawUrl);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    PINTEREST_FETCH_TIMEOUT_MS
+  );
+
+  try {
+    const htmlResult = await fetchPinterestHtmlMeta(
+      parsed.toString(),
+      controller.signal
+    );
+    const oembed = await fetchPinterestOembed(
+      htmlResult.finalUrl,
+      controller.signal
+    );
+
+    const htmlMeta = htmlResult.meta;
+    const image = htmlMeta?.image ?? oembed?.image ?? null;
+    const title = htmlMeta?.title ?? oembed?.title ?? null;
+    const description =
+      htmlMeta?.description ??
+      (oembed?.authorName ? `Saved by ${oembed.authorName}` : null);
+    const siteName = oembed?.authorName
+      ? `Pinterest · ${oembed.authorName}`
+      : "Pinterest";
+    const favicon =
+      htmlMeta?.favicon ??
+      htmlResult.favicon ??
+      resolveAbsoluteUrl("/favicon.ico", htmlResult.finalUrl);
+
+    return {
+      url: rawUrl,
+      title: title ? title.slice(0, 200) : null,
+      description: description ? description.slice(0, 320) : null,
+      image,
+      favicon,
+      siteName: siteName.slice(0, 100),
+      domain,
+      status: image || title || description ? "ok" : "error",
+    };
+  } catch {
+    return buildErrorPreview(rawUrl, domain);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 async function fetchMetadataForUrl(
   rawUrl: string
 ): Promise<Omit<LinkPreviewItem, "fetchedAt">> {
@@ -261,6 +415,10 @@ async function fetchMetadataForUrl(
   const parsed = parseSafeHttpUrl(rawUrl);
   if (!parsed) {
     return buildErrorPreview(rawUrl, domain);
+  }
+
+  if (isPinterestUrl(rawUrl)) {
+    return fetchPinterestMetadata(rawUrl, parsed);
   }
 
   const controller = new AbortController();
@@ -283,13 +441,23 @@ async function fetchMetadataForUrl(
       return buildErrorPreview(rawUrl, domain);
     }
 
-    const contentType = response.headers.get("content-type") ?? "";
+    const contentType = (
+      response.headers.get("content-type") ?? ""
+    ).toLowerCase();
     if (!(contentType.includes("text/html") || contentType.includes("xhtml"))) {
+      await response.body?.cancel().catch(() => undefined);
+      const mimeType = contentType.split(";")[0]?.trim() || null;
+      const isImage = contentType.startsWith("image/");
+      const isVideo = contentType.startsWith("video/");
+
       return {
         url: rawUrl,
-        title: domain,
-        description: null,
-        image: null,
+        title:
+          isImage || isVideo
+            ? getMediaFilenameFromUrl(finalUrl, domain)
+            : domain,
+        description: isImage || isVideo ? mimeType : null,
+        image: isImage ? finalUrl : null,
         favicon: resolveAbsoluteUrl("/favicon.ico", finalUrl),
         siteName: domain,
         domain,
@@ -326,7 +494,12 @@ export const linkPreviewsRouter = {
 
       for (const url of uniqueUrls) {
         const hit = cached.get(url);
-        if (hit && now - new Date(hit.fetchedAt).getTime() < CACHE_TTL_MS) {
+        const needsPinterestRefresh = isPinterestUrl(url) && !hit?.image;
+        if (
+          hit &&
+          !needsPinterestRefresh &&
+          now - new Date(hit.fetchedAt).getTime() < CACHE_TTL_MS
+        ) {
           results.push(normalizePreviewFields(hit));
         } else {
           toFetch.push(url);

@@ -4,6 +4,12 @@ export const KIROKU_THEME_IDS = [
   "latte",
   "mist",
   "dusk",
+  "catppuccin",
+  "dracula",
+  "vesper",
+  "t3-chat",
+  "tokyo-night",
+  "nord",
 ] as const;
 
 export type KirokuTheme = (typeof KIROKU_THEME_IDS)[number];
@@ -74,6 +80,54 @@ export const KIROKU_THEMES: readonly ThemeDefinition[] = [
     lightLabel: "Soft lavender",
     darkLabel: "Deep plum",
     accentLabel: "Lavender",
+  },
+  {
+    id: "catppuccin",
+    name: "Catppuccin",
+    description: "Latte cream & Mocha mauve",
+    lightLabel: "Latte cloud",
+    darkLabel: "Mocha base",
+    accentLabel: "Mauve",
+  },
+  {
+    id: "dracula",
+    name: "Dracula",
+    description: "Alucard porcelain & vampire purple",
+    lightLabel: "Alucard light",
+    darkLabel: "Dracula night",
+    accentLabel: "Purple",
+  },
+  {
+    id: "vesper",
+    name: "Vesper",
+    description: "Minimal obsidian & warm peach",
+    lightLabel: "Warm alabaster",
+    darkLabel: "Obsidian black",
+    accentLabel: "Peach",
+  },
+  {
+    id: "t3-chat",
+    name: "T3 Chat",
+    description: "Rose parchment & berry wine",
+    lightLabel: "Blush ivory",
+    darkLabel: "Deep wine",
+    accentLabel: "Magenta",
+  },
+  {
+    id: "tokyo-night",
+    name: "Tokyo Night",
+    description: "Neon twilight & storm blue",
+    lightLabel: "Daylight mist",
+    darkLabel: "Night indigo",
+    accentLabel: "Electric blue",
+  },
+  {
+    id: "nord",
+    name: "Nord",
+    description: "Snow Storm & Polar Night frost",
+    lightLabel: "Snow Storm",
+    darkLabel: "Polar Night",
+    accentLabel: "Frost cyan",
   },
 ] as const;
 
