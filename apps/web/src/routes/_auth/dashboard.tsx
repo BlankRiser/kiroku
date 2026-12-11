@@ -64,7 +64,7 @@ function RouteComponent() {
                 {mode === "system" ? ` (${resolvedMode})` : ""}
               </p>
             </div>
-            <Link to="/appearance">
+            <Link to="/settings">
               <Button size="sm" variant="outline">
                 Customize
               </Button>

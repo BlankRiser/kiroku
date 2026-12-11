@@ -50,7 +50,11 @@ function SyncStatus({
   );
 }
 
-export function AppearanceSelector() {
+export function AppearanceSelector({
+  headingLevel = "h1",
+}: {
+  headingLevel?: "h1" | "h2";
+} = {}) {
   const {
     theme,
     mode,
@@ -85,16 +89,25 @@ export function AppearanceSelector() {
     KIROKU_THEMES.find((item) => item.id === theme) ?? KIROKU_THEMES[0];
 
   return (
-    <section aria-labelledby="appearance-heading" className="space-y-8">
-      <div className="space-y-1.5">
-        <h1
-          className="font-heading font-semibold text-2xl text-foreground tracking-tight"
-          id="appearance-heading"
-        >
-          Appearance
-        </h1>
+    <section aria-labelledby="appearance-heading" className="space-y-6">
+      <div className="space-y-1">
+        {headingLevel === "h1" ? (
+          <h1
+            className="font-heading font-semibold text-2xl text-foreground tracking-tight"
+            id="appearance-heading"
+          >
+            Appearance
+          </h1>
+        ) : (
+          <h2
+            className="font-heading font-semibold text-foreground text-lg tracking-tight"
+            id="appearance-heading"
+          >
+            Appearance
+          </h2>
+        )}
         <p className="text-muted-foreground text-sm">
-          Choose a theme for your Kiroku workspace.
+          Choose a theme and color mode for your Kiroku workspace.
         </p>
       </div>
 

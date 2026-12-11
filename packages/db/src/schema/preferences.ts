@@ -9,6 +9,10 @@ export const userPreferences = pgTable("user_preferences", {
     .references(() => user.id, { onDelete: "cascade" }),
   theme: text("theme").default("paper").notNull(),
   mode: text("mode").default("light").notNull(),
+  privatePinHash: text("private_pin_hash"),
+  privatePinUpdatedAt: timestamp("private_pin_updated_at", {
+    withTimezone: true,
+  }),
   updatedAt: timestamp("updated_at")
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())

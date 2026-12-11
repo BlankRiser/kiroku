@@ -1,0 +1,155 @@
+import z from "zod";
+
+import { isValidTagColor, type TagColor } from "../constants/tags";
+
+export const tagColorSchema = z
+  .string()
+  .trim()
+  .refine(isValidTagColor, "Invalid tag color")
+  .transform((val) => val as TagColor);
+
+export const tagSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1),
+  name: z.string().trim().min(1).max(64),
+  color: tagColorSchema,
+  memoCount: z.number().int().nonnegative().default(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type TagItem = z.infer<typeof tagSchema>;
+
+export const memoSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1),
+  content: z.string(),
+  tagIds: z.array(z.string()),
+  tagKeys: z.string(),
+  searchText: z.string(),
+  isPrivate: z.boolean().default(false),
+  isLocked: z.boolean().default(false),
+  isPinned: z.boolean().default(false),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  editedAt: z.string().nullable(),
+});
+
+export type MemoItem = z.infer<typeof memoSchema>;
+
+export const linkPreviewSchema = z.object({
+  url: z.string().url(),
+  title: z.string().nullable(),
+  description: z.string().nullable(),
+  image: z.string().nullable(),
+  favicon: z.string().nullable(),
+  siteName: z.string().nullable(),
+  domain: z.string(),
+  status: z.enum(["ok", "error"]),
+  fetchedAt: z.string(),
+});
+
+export type LinkPreviewItem = z.infer<typeof linkPreviewSchema>;
+
+export const memoListInputSchema = z.object({
+  cursor: z.string().optional(),
+  limit: z.number().int().min(1).max(100).default(30),
+  search: z.string().trim().optional(),
+  tagIds: z.array(z.string()).optional(),
+  dateFrom: z.string().optional(),
+  dateTo: z.string().optional(),
+});
+
+export type MemoListInput = z.infer<typeof memoListInputSchema>;
+
+export const memoListOutputSchema = z.object({
+  items: z.array(memoSchema),
+  nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative().optional(),
+});
+
+export type MemoListOutput = z.infer<typeof memoListOutputSchema>;
+
+export const createMemoInputSchema = z.object({
+  id: z.string().min(1).optional(),
+  content: z.string().trim().min(1, "Memo content cannot be empty"),
+  tagIds: z.array(z.string()).optional(),
+  isPrivate: z.boolean().optional(),
+  isPinned: z.boolean().optional(),
+  createdAt: z.string().optional(),
+});
+
+export const updateMemoInputSchema = z.object({
+  id: z.string().min(1),
+  content: z.string().trim().min(1).optional(),
+  tagIds: z.array(z.string()).optional(),
+  isPrivate: z.boolean().optional(),
+  isPinned: z.boolean().optional(),
+});
+
+export const pinCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, "PIN must be exactly 6 digits");
+
+export const privacyStatusSchema = z.object({
+  hasPin: z.boolean(),
+  isUnlocked: z.boolean(),
+  privateMemoCount: z.number().int().nonnegative(),
+});
+
+export type PrivacyStatus = z.infer<typeof privacyStatusSchema>;
+
+export const createTagInputSchema = z.object({
+  id: z.string().min(1).optional(),
+  name: z.string().trim().min(1, "Tag name is required").max(64),
+  color: tagColorSchema.default("sage"),
+});
+
+export const updateTagInputSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(64).optional(),
+  color: tagColorSchema.optional(),
+});
+
+export const dateFilterPresetSchema = z.enum([
+  "all",
+  "today",
+  "yesterday",
+  "week",
+  "month",
+  "custom",
+]);
+
+export type DateFilterPreset = z.infer<typeof dateFilterPresetSchema>;
+
+// Future section schemas (Notes & Tasks)
+export const noteSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1),
+  title: z.string(),
+  content: z.string(),
+  tagIds: z.array(z.string()),
+  pinned: z.boolean().default(false),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type NoteItem = z.infer<typeof noteSchema>;
+
+export const taskPrioritySchema = z.enum(["low", "medium", "high"]);
+
+export const taskSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1),
+  title: z.string(),
+  description: z.string().nullable(),
+  completed: z.boolean().default(false),
+  priority: taskPrioritySchema.default("medium"),
+  dueDate: z.string().nullable(),
+  tagIds: z.array(z.string()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type TaskItem = z.infer<typeof taskSchema>;

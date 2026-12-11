@@ -35,12 +35,16 @@ new Elysia()
   .use(
     cors({
       origin: ENV.CORS_ORIGIN,
-      methods: ["GET", "POST", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "x-kiroku-private-token",
+      ],
       credentials: true,
-    }),
+    })
   )
-  .all("/api/auth/*", async (context) => {
+  .all("/api/auth/*", (context) => {
     const { request, status } = context;
     if (["POST", "GET"].includes(request.method)) {
       return auth.handler(request);
@@ -58,7 +62,7 @@ new Elysia()
     },
     {
       parse: "none",
-    },
+    }
   )
   .all(
     "/api-reference*",
@@ -71,7 +75,7 @@ new Elysia()
     },
     {
       parse: "none",
-    },
+    }
   )
   .get("/", () => "OK")
   .listen(3000, () => {

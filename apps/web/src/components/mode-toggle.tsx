@@ -59,9 +59,9 @@ export function ModeToggle() {
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link to="/appearance" />}>
+        <DropdownMenuItem render={<Link to="/settings" />}>
           <Palette className="size-4" />
-          <span>Themes &amp; appearance</span>
+          <span>Themes &amp; settings</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

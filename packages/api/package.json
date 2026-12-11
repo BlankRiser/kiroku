@@ -12,6 +12,7 @@
   "dependencies": {
     "@kiroku/auth": "workspace:*",
     "@kiroku/db": "workspace:*",
+    "@kiroku/shared": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",

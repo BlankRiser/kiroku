@@ -1,0 +1,36 @@
+import { createKirokuCollections } from "@kiroku/query-collections";
+
+import { client, queryClient } from "@/utils/orpc";
+
+export const {
+  memosCollection,
+  tagsCollection,
+  notesCollection,
+  tasksCollection,
+  resetMemoPagers,
+} = createKirokuCollections({
+  client,
+  queryClient,
+});
+
+export async function refreshMemosForPrivacyChange(): Promise<void> {
+  resetMemoPagers();
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["memos"] }),
+    queryClient.invalidateQueries({ queryKey: ["privacy"] }),
+  ]);
+  await memosCollection.utils.refetch();
+}
+
+export async function resetCollectionsForSessionChange(): Promise<void> {
+  resetMemoPagers();
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["memos"] }),
+    queryClient.invalidateQueries({ queryKey: ["tags"] }),
+    queryClient.invalidateQueries({ queryKey: ["privacy"] }),
+  ]);
+  await Promise.allSettled([
+    tagsCollection.utils.refetch(),
+    memosCollection.utils.refetch(),
+  ]);
+}

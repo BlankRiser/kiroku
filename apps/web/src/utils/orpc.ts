@@ -5,6 +5,8 @@ import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { getPrivateUnlockToken } from "@/lib/private-unlock-token";
+
 import { ENV } from "../env";
 
 export function createQueryClient() {
@@ -28,8 +30,12 @@ export const queryClient = createQueryClient();
 
 export const link = new RPCLink({
   url: `${ENV.VITE_SERVER_URL.replace(/\/$/, "")}/rpc`,
+  headers() {
+    const token = getPrivateUnlockToken();
+    return token ? { "x-kiroku-private-token": token } : {};
+  },
   fetch(url, options) {
-    return fetch(url, {
+    return globalThis.fetch(url, {
       ...options,
       credentials: "include",
     });

@@ -1,7 +1,9 @@
 import type { Session } from "@kiroku/auth";
 import type { Database } from "@kiroku/db";
 
-export type Context = {
-  session: Session | null;
+export interface Context {
   db: Database;
-};
+  privateSecret?: string;
+  privateUnlockToken?: string | null;
+  session: Session | null;
+}

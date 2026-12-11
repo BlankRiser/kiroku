@@ -1,0 +1,791 @@
+import type { MemoItem, TagItem } from "@kiroku/shared/schemas/memo";
+import {
+  formatDateGroupLabel,
+  getDateRangeForPreset,
+  getLocalDayKey,
+} from "@kiroku/shared/utils/dates";
+import { Button } from "@kiroku/ui/components/button";
+import { Skeleton } from "@kiroku/ui/components/skeleton";
+import { and, gte, type IR, ilike, lte } from "@tanstack/db";
+import { useLiveInfiniteQuery, useLiveQuery } from "@tanstack/react-db";
+import { useHotkeys } from "@tanstack/react-hotkeys";
+import { useDebouncedValue } from "@tanstack/react-pacer";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { ArrowUp, Loader2, Pin, Sparkles } from "lucide-react";
+import { motion } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { MemoComposer } from "@/components/memo/composer/memo-composer";
+import { handleDeleteMemoWithUndo } from "@/components/memo/memo-actions/memo-actions-menu";
+import { MemoItemRow } from "@/components/memo/memo-item/memo-item-row";
+import { SearchFilterBar } from "@/components/search/search-filter-bar";
+import { useMemoWorkspace } from "@/hooks/use-memo-workspace";
+import { memosCollection, tagsCollection } from "@/lib/collections";
+
+type TimelineRow =
+  | {
+      count: number;
+      key: string;
+      type: "pinned-header";
+    }
+  | {
+      count: number;
+      dayKey: string;
+      key: string;
+      label: string;
+      type: "date";
+    }
+  | {
+      key: string;
+      memo: MemoItem;
+      type: "memo";
+    }
+  | {
+      key: string;
+      type: "loader";
+    };
+
+const PAGE_SIZE = 30;
+
+function compareByDateDesc(a: MemoItem, b: MemoItem): number {
+  const byCreated = b.createdAt.localeCompare(a.createdAt);
+  if (byCreated !== 0) {
+    return byCreated;
+  }
+  const byUpdated = b.updatedAt.localeCompare(a.updatedAt);
+  if (byUpdated !== 0) {
+    return byUpdated;
+  }
+  return b.id.localeCompare(a.id);
+}
+
+function buildTimelineRows(
+  memos: readonly MemoItem[],
+  hasNextPage: boolean
+): TimelineRow[] {
+  const pinnedMemos: MemoItem[] = [];
+  const grouped = new Map<string, MemoItem[]>();
+
+  for (const item of memos) {
+    if (item.isPinned) {
+      pinnedMemos.push(item);
+      continue;
+    }
+    const dayKey = getLocalDayKey(item.createdAt);
+    const list = grouped.get(dayKey);
+    if (list) {
+      list.push(item);
+    } else {
+      grouped.set(dayKey, [item]);
+    }
+  }
+
+  pinnedMemos.sort(compareByDateDesc);
+
+  const result: TimelineRow[] = [];
+  if (pinnedMemos.length > 0) {
+    result.push({
+      type: "pinned-header",
+      key: "timeline:pinned",
+      count: pinnedMemos.length,
+    });
+    for (const memo of pinnedMemos) {
+      result.push({
+        type: "memo",
+        key: `memo:${memo.id}`,
+        memo,
+      });
+    }
+  }
+
+  const now = new Date();
+  for (const [dayKey, dayMemos] of grouped) {
+    result.push({
+      type: "date",
+      key: `date:${dayKey}`,
+      dayKey,
+      label: formatDateGroupLabel(dayKey, now),
+      count: dayMemos.length,
+    });
+    for (const memo of dayMemos) {
+      result.push({
+        type: "memo",
+        key: `memo:${memo.id}`,
+        memo,
+      });
+    }
+  }
+
+  if (hasNextPage) {
+    result.push({
+      type: "loader",
+      key: "timeline:loader",
+    });
+  }
+
+  return result;
+}
+
+function combinePredicates(
+  predicates: IR.BasicExpression<boolean>[]
+): IR.BasicExpression<boolean> | undefined {
+  if (predicates.length === 0) {
+    return undefined;
+  }
+  if (predicates.length === 1) {
+    return predicates[0];
+  }
+  const [first, second, ...rest] = predicates;
+  if (!(first && second)) {
+    return first;
+  }
+  return and(first, second, ...rest);
+}
+
+function TimelineRowView({
+  editingMemoId,
+  hasActiveFilters,
+  highlightedMemoId,
+  isFetchingNextPage,
+  onCancelEdit,
+  onFetchNextClick,
+  onStartEditMemo,
+  onToggleTagFilter,
+  onViewInTimeline,
+  pendingMemoIds,
+  row,
+  selectedMemoId,
+  selectedTagIds,
+  tagsById,
+}: {
+  editingMemoId: string | null;
+  hasActiveFilters: boolean;
+  highlightedMemoId: string | null;
+  isFetchingNextPage: boolean;
+  onCancelEdit: () => void;
+  onFetchNextClick: () => void;
+  onStartEditMemo: (memoId: string) => void;
+  onToggleTagFilter: (tagId: string) => void;
+  onViewInTimeline: (memoId: string) => void;
+  pendingMemoIds: ReadonlySet<string>;
+  row: TimelineRow;
+  selectedMemoId: string | null;
+  selectedTagIds: readonly string[];
+  tagsById: ReadonlyMap<string, TagItem>;
+}) {
+  if (row.type === "pinned-header") {
+    return (
+      <div className="flex items-center gap-3 px-3.5 pt-2 pb-2 sm:px-4">
+        <h2 className="inline-flex items-center gap-1.5 font-heading font-semibold text-[13px] text-primary tracking-tight">
+          <Pin className="size-3.5" />
+          <span>Pinned</span>
+        </h2>
+        <span className="h-px flex-1 bg-primary/25" />
+        <span className="text-[11px] text-muted-foreground/75 tabular-nums">
+          {row.count}
+        </span>
+      </div>
+    );
+  }
+
+  if (row.type === "date") {
+    return (
+      <div className="flex items-center gap-3 px-3.5 pt-6 pb-2 first:pt-1 sm:px-4">
+        <h2 className="font-heading font-semibold text-[13px] text-foreground tracking-tight">
+          {row.label}
+        </h2>
+        <span className="h-px flex-1 bg-border/60" />
+        <span className="text-[11px] text-muted-foreground/75 tabular-nums">
+          {row.count}
+        </span>
+      </div>
+    );
+  }
+
+  if (row.type === "memo") {
+    return (
+      <MemoItemRow
+        isEditing={editingMemoId === row.memo.id}
+        isHighlighted={highlightedMemoId === row.memo.id}
+        isPending={pendingMemoIds.has(row.memo.id)}
+        isSelected={selectedMemoId === row.memo.id}
+        memo={row.memo}
+        onCancelEdit={onCancelEdit}
+        onStartEdit={onStartEditMemo}
+        onTagClick={onToggleTagFilter}
+        onViewInTimeline={hasActiveFilters ? onViewInTimeline : undefined}
+        selectedTagIds={selectedTagIds}
+        tagsById={tagsById}
+      />
+    );
+  }
+
+  return (
+    <div className="flex items-center justify-center py-4">
+      {isFetchingNextPage ? (
+        <span className="inline-flex items-center gap-2 text-muted-foreground text-xs">
+          <Loader2 className="size-3.5 animate-spin" />
+          <span>Loading older memos...</span>
+        </span>
+      ) : (
+        <Button
+          onClick={onFetchNextClick}
+          size="xs"
+          type="button"
+          variant="ghost"
+        >
+          Load older memos
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
+  const {
+    searchQuery,
+    selectedTagIds,
+    toggleTagFilter,
+    datePreset,
+    customDateFrom,
+    customDateTo,
+    hasActiveFilters,
+    clearFilters,
+    selectedMemoId,
+    setSelectedMemoId,
+    editingMemoId,
+    setEditingMemoId,
+    highlightedMemoId,
+    setHighlightedMemoId,
+    pendingMemoIds,
+    composerRef,
+  } = useMemoWorkspace();
+
+  const scrollParentRef = useRef<HTMLDivElement | null>(null);
+  const [showReturnToLatest, setShowReturnToLatest] = useState(false);
+  const [pendingScrollToMemoId, setPendingScrollToMemoId] = useState<
+    string | null
+  >(initialMemoId ?? null);
+
+  useEffect(() => {
+    if (initialMemoId) {
+      setPendingScrollToMemoId(initialMemoId);
+    }
+  }, [initialMemoId]);
+
+  const [debouncedSearchQuery, searchDebouncer] = useDebouncedValue(
+    searchQuery,
+    { wait: 220 },
+    (state) => ({ isPending: state.isPending })
+  );
+  const trimmedSearch = debouncedSearchQuery.trim();
+  const { dateFrom, dateTo } = useMemo(
+    () => getDateRangeForPreset(datePreset, customDateFrom, customDateTo),
+    [customDateFrom, customDateTo, datePreset]
+  );
+
+  const { data: tags = [] } = useLiveQuery((q) =>
+    q.from({ tag: tagsCollection }).orderBy(({ tag }) => tag.name, "asc")
+  );
+
+  const tagsById = useMemo(
+    () => new Map<string, TagItem>(tags.map((tag) => [tag.id, tag])),
+    [tags]
+  );
+
+  const liveQueryKey = useMemo(
+    () => [
+      "memo-timeline",
+      trimmedSearch,
+      [...selectedTagIds].sort().join(","),
+      dateFrom ?? "",
+      dateTo ?? "",
+    ],
+    [dateFrom, dateTo, selectedTagIds, trimmedSearch]
+  );
+
+  const {
+    data: memos = [],
+    isLoading,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useLiveInfiniteQuery(
+    (q) => {
+      const base = q.from({ m: memosCollection });
+
+      const hasQueryFilters = Boolean(
+        trimmedSearch || selectedTagIds.length > 0 || dateFrom || dateTo
+      );
+
+      const filtered = hasQueryFilters
+        ? base.where(({ m }) => {
+            const predicates: IR.BasicExpression<boolean>[] = [];
+            if (trimmedSearch) {
+              predicates.push(ilike(m.searchText, `%${trimmedSearch}%`));
+            }
+            for (const tagId of selectedTagIds) {
+              predicates.push(ilike(m.tagKeys, `%,${tagId},%`));
+            }
+            if (dateFrom) {
+              predicates.push(gte(m.createdAt, dateFrom));
+            }
+            if (dateTo) {
+              predicates.push(lte(m.createdAt, dateTo));
+            }
+            return combinePredicates(predicates) ?? ilike(m.searchText, "%");
+          })
+        : base;
+
+      return filtered
+        .orderBy(({ m }) => m.isPinned, "desc")
+        .orderBy(({ m }) => m.createdAt, "desc")
+        .orderBy(({ m }) => m.id, "desc");
+    },
+    {
+      queryKey: liveQueryKey,
+      pageSize: PAGE_SIZE,
+    }
+  );
+
+  const hasLoadedOnceRef = useRef(false);
+  const stableMemosRef = useRef<MemoItem[]>([]);
+
+  useEffect(() => {
+    if (!isLoading) {
+      hasLoadedOnceRef.current = true;
+      stableMemosRef.current = memos;
+    }
+  }, [isLoading, memos]);
+
+  const isInitialLoading = isLoading && !hasLoadedOnceRef.current;
+  const isSearchUpdating =
+    searchDebouncer.state.isPending || (isLoading && hasLoadedOnceRef.current);
+  const displayMemos =
+    isLoading && hasLoadedOnceRef.current ? stableMemosRef.current : memos;
+
+  const rows = useMemo<TimelineRow[]>(
+    () => buildTimelineRows(displayMemos, Boolean(hasNextPage)),
+    [displayMemos, hasNextPage]
+  );
+
+  const rowIndexByMemoId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
+      if (row?.type === "memo") {
+        map.set(row.memo.id, i);
+      }
+    }
+    return map;
+  }, [rows]);
+
+  const memoIdsInOrder = useMemo(
+    () =>
+      rows
+        .filter(
+          (row): row is Extract<TimelineRow, { type: "memo" }> =>
+            row.type === "memo"
+        )
+        .map((row) => row.memo.id),
+    [rows]
+  );
+
+  const rowsRef = useRef<TimelineRow[]>([]);
+  rowsRef.current = rows;
+
+  const estimateSize = useCallback((index: number) => {
+    const row = rowsRef.current[index];
+    if (!row) {
+      return 120;
+    }
+    if (row.type === "date" || row.type === "pinned-header") {
+      return 42;
+    }
+    if (row.type === "loader") {
+      return 56;
+    }
+    return 136;
+  }, []);
+
+  const getItemKey = useCallback(
+    (index: number) => rowsRef.current[index]?.key ?? index,
+    []
+  );
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollParentRef.current,
+    estimateSize,
+    getItemKey,
+    overscan: 6,
+  });
+
+  const virtualItems = virtualizer.getVirtualItems();
+
+  useEffect(() => {
+    const last = virtualItems.at(-1);
+    if (!last) {
+      return;
+    }
+    if (last.index >= rows.length - 4 && hasNextPage && !isFetchingNextPage) {
+      fetchNextPage().catch(() => undefined);
+    }
+  }, [
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    rows.length,
+    virtualItems,
+  ]);
+
+  // Delegated click selection for memo rows without attaching handlers to <article>
+  useEffect(() => {
+    const container = scrollParentRef.current;
+    if (!container) {
+      return;
+    }
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) {
+        return;
+      }
+      if (target.closest("a, button, input, textarea, [role='menu']")) {
+        return;
+      }
+      const article = target.closest<HTMLElement>("[data-memo-id]");
+      const { memoId } = article?.dataset ?? {};
+      if (memoId) {
+        setSelectedMemoId(memoId);
+      }
+    };
+    container.addEventListener("click", handleClick);
+    return () => container.removeEventListener("click", handleClick);
+  }, [setSelectedMemoId]);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollParentRef.current;
+    if (!el) {
+      return;
+    }
+    setShowReturnToLatest(el.scrollTop > 320);
+  }, []);
+
+  const scrollToLatest = useCallback(() => {
+    scrollParentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    if (!pendingScrollToMemoId) {
+      return;
+    }
+    const index = rowIndexByMemoId.get(pendingScrollToMemoId);
+    if (index !== undefined) {
+      virtualizer.scrollToIndex(index, { align: "center", behavior: "smooth" });
+      setSelectedMemoId(pendingScrollToMemoId);
+      setHighlightedMemoId(pendingScrollToMemoId);
+      setPendingScrollToMemoId(null);
+
+      const timer = setTimeout(() => {
+        setHighlightedMemoId(null);
+      }, 2200);
+      return () => clearTimeout(timer);
+    }
+    if (hasNextPage && !isFetchingNextPage) {
+      fetchNextPage().catch(() => undefined);
+    }
+  }, [
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    pendingScrollToMemoId,
+    rowIndexByMemoId,
+    setHighlightedMemoId,
+    setSelectedMemoId,
+    virtualizer,
+  ]);
+
+  const handleViewInTimeline = useCallback(
+    (memoId: string) => {
+      clearFilters();
+      setPendingScrollToMemoId(memoId);
+    },
+    [clearFilters]
+  );
+
+  const stepMemoSelection = useCallback(
+    (direction: 1 | -1) => {
+      const [firstMemoId] = memoIdsInOrder;
+      if (!firstMemoId) {
+        return;
+      }
+
+      let nextId: string | undefined;
+      if (selectedMemoId) {
+        const currentIndex = memoIdsInOrder.indexOf(selectedMemoId);
+        if (currentIndex === -1) {
+          nextId = firstMemoId;
+        } else {
+          const targetIndex = Math.min(
+            Math.max(currentIndex + direction, 0),
+            memoIdsInOrder.length - 1
+          );
+          nextId = memoIdsInOrder[targetIndex];
+        }
+      } else {
+        nextId = direction === 1 ? firstMemoId : memoIdsInOrder.at(-1);
+      }
+
+      if (!nextId) {
+        return;
+      }
+
+      setSelectedMemoId(nextId);
+      const rowIndex = rowIndexByMemoId.get(nextId);
+      if (rowIndex !== undefined) {
+        virtualizer.scrollToIndex(rowIndex, {
+          align: "auto",
+          behavior: "smooth",
+        });
+      }
+    },
+    [
+      memoIdsInOrder,
+      rowIndexByMemoId,
+      selectedMemoId,
+      setSelectedMemoId,
+      virtualizer,
+    ]
+  );
+
+  const selectedMemo = useMemo(
+    () => displayMemos.find((item) => item.id === selectedMemoId) ?? null,
+    [displayMemos, selectedMemoId]
+  );
+
+  useHotkeys([
+    {
+      hotkey: "J",
+      callback: () => stepMemoSelection(1),
+      options: {
+        enabled: !editingMemoId,
+      },
+    },
+    {
+      hotkey: "K",
+      callback: () => stepMemoSelection(-1),
+      options: {
+        enabled: !editingMemoId,
+      },
+    },
+    {
+      hotkey: "E",
+      callback: () => {
+        if (selectedMemoId && !editingMemoId && !selectedMemo?.isLocked) {
+          setEditingMemoId(selectedMemoId);
+        }
+      },
+      options: {
+        enabled:
+          Boolean(selectedMemoId) && !editingMemoId && !selectedMemo?.isLocked,
+      },
+    },
+    {
+      hotkey: "Delete",
+      callback: () => {
+        if (!selectedMemo || selectedMemo.isLocked || editingMemoId) {
+          return;
+        }
+        const currentIndex = memoIdsInOrder.indexOf(selectedMemo.id);
+        const fallbackNext =
+          memoIdsInOrder[currentIndex + 1] ??
+          memoIdsInOrder[currentIndex - 1] ??
+          null;
+        handleDeleteMemoWithUndo(selectedMemo, tagsById, () => {
+          setSelectedMemoId(fallbackNext);
+        });
+      },
+      options: {
+        enabled:
+          Boolean(selectedMemo) && !selectedMemo?.isLocked && !editingMemoId,
+      },
+    },
+  ]);
+
+  const handleMemoCreated = useCallback(() => {
+    const el = scrollParentRef.current;
+    if (el && el.scrollTop > 24) {
+      el.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  const handleStartWritingClick = useCallback(() => {
+    composerRef.current?.focus();
+  }, [composerRef]);
+
+  const handleFetchNextClick = useCallback(() => {
+    fetchNextPage().catch(() => undefined);
+  }, [fetchNextPage]);
+
+  const handleStartEditMemo = useCallback(
+    (memoId: string) => {
+      setSelectedMemoId(memoId);
+      setEditingMemoId(memoId);
+    },
+    [setEditingMemoId, setSelectedMemoId]
+  );
+
+  const handleCancelEdit = useCallback(() => {
+    setEditingMemoId(null);
+  }, [setEditingMemoId]);
+
+  const totalSize = virtualizer.getTotalSize();
+  const containerStyle = useMemo(
+    () => ({ height: `${totalSize}px` }),
+    [totalSize]
+  );
+
+  return (
+    <div className="relative flex h-full min-h-0 flex-col">
+      <div
+        className="flex-1 overflow-y-auto px-4 pt-5 pb-20 sm:px-6"
+        onScroll={handleScroll}
+        ref={scrollParentRef}
+      >
+        <div className="mx-auto w-full max-w-2xl space-y-5">
+          <MemoComposer onMemoCreated={handleMemoCreated} />
+
+          <SearchFilterBar
+            isSearching={isSearchUpdating}
+            resultCount={displayMemos.length}
+            tagsById={tagsById}
+          />
+
+          {isInitialLoading ? (
+            <div className="space-y-4 pt-2">
+              <Skeleton className="h-4 w-24" />
+              {[1, 2, 3].map((item) => (
+                <div
+                  className="space-y-2 border-border/50 border-b pb-4"
+                  key={item}
+                >
+                  <Skeleton className="h-3 w-16" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-4/5" />
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {!isLoading && memos.length === 0 ? (
+            <motion.div
+              animate={{ opacity: 1, y: 0 }}
+              className="rounded-2xl border border-border/70 border-dashed bg-muted/25 px-6 py-10 text-center"
+              initial={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {hasActiveFilters ? (
+                <div className="space-y-3">
+                  <p className="font-medium text-foreground text-sm">
+                    No memos match your current filters
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    Try adjusting your search query, tags, or date range.
+                  </p>
+                  <Button
+                    onClick={clearFilters}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Clear filters
+                  </Button>
+                </div>
+              ) : (
+                <div className="mx-auto max-w-sm space-y-2.5">
+                  <div className="mx-auto flex size-9 items-center justify-center rounded-xl bg-accent/60 text-primary">
+                    <Sparkles className="size-4" />
+                  </div>
+                  <p className="font-medium text-foreground text-sm">
+                    Your stream starts here
+                  </p>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    Type a quick thought, link, or Markdown checklist above and
+                    press{" "}
+                    <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
+                      Enter
+                    </kbd>{" "}
+                    to save it immediately.
+                  </p>
+                  <Button
+                    onClick={handleStartWritingClick}
+                    size="xs"
+                    type="button"
+                    variant="outline"
+                  >
+                    Start writing
+                  </Button>
+                </div>
+              )}
+            </motion.div>
+          ) : null}
+
+          {rows.length > 0 ? (
+            <div className="relative w-full" style={containerStyle}>
+              {virtualItems.map((virtualItem) => {
+                const row = rows[virtualItem.index];
+                if (!row) {
+                  return null;
+                }
+
+                return (
+                  <div
+                    className="absolute top-0 left-0 w-full will-change-transform"
+                    data-index={virtualItem.index}
+                    key={virtualItem.key}
+                    ref={virtualizer.measureElement}
+                    style={{
+                      transform: `translateY(${virtualItem.start}px)`,
+                    }}
+                  >
+                    <TimelineRowView
+                      editingMemoId={editingMemoId}
+                      hasActiveFilters={hasActiveFilters}
+                      highlightedMemoId={highlightedMemoId}
+                      isFetchingNextPage={isFetchingNextPage}
+                      onCancelEdit={handleCancelEdit}
+                      onFetchNextClick={handleFetchNextClick}
+                      onStartEditMemo={handleStartEditMemo}
+                      onToggleTagFilter={toggleTagFilter}
+                      onViewInTimeline={handleViewInTimeline}
+                      pendingMemoIds={pendingMemoIds}
+                      row={row}
+                      selectedMemoId={selectedMemoId}
+                      selectedTagIds={selectedTagIds}
+                      tagsById={tagsById}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {showReturnToLatest ? (
+        <div className="pointer-events-none absolute right-5 bottom-5 z-20">
+          <Button
+            className="pointer-events-auto shadow-md"
+            onClick={scrollToLatest}
+            size="sm"
+            type="button"
+            variant="secondary"
+          >
+            <ArrowUp className="size-3.5" />
+            <span>Latest</span>
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

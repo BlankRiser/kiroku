@@ -1,0 +1,28 @@
+{
+  "name": "@kiroku/query-collections",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./collections/*": "./src/collections/*.ts",
+    "./mutations/*": "./src/mutations/*.ts"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "check-types": "tsc -b"
+  },
+  "dependencies": {
+    "@kiroku/api": "workspace:*",
+    "@kiroku/shared": "workspace:*",
+    "@tanstack/db": "^1.0.0-rc.1.8",
+    "@tanstack/query-db-collection": "^1.5.4",
+    "@tanstack/react-db": "^1.0.0-rc.1.8",
+    "@tanstack/react-query": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kiroku/config": "workspace:*",
+    "typescript": "^6.0.3"
+  }
+}

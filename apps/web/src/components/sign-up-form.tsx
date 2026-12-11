@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
+import { resetCollectionsForSessionChange } from "@/lib/collections";
 
 import Loader from "./loader";
 
@@ -35,8 +36,9 @@ export default function SignUpForm({
         },
         {
           onSuccess: () => {
+            void resetCollectionsForSessionChange();
             navigate({
-              to: "/dashboard",
+              to: "/",
             });
             toast.success("Sign up successful");
           },
