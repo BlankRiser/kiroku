@@ -20,6 +20,7 @@ import { handleDeleteMemoWithUndo } from "@/components/memo/memo-actions/memo-ac
 import { MemoItemRow } from "@/components/memo/memo-item/memo-item-row";
 import { SearchFilterBar } from "@/components/search/search-filter-bar";
 import { useMemoWorkspace } from "@/hooks/use-memo-workspace";
+import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { memosCollection, tagsCollection } from "@/lib/collections";
 
 type TimelineRow =
@@ -293,6 +294,8 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
     [tags]
   );
 
+  const { isUnlocked } = usePrivateMemos();
+
   const liveQueryKey = useMemo(
     () => [
       "memo-timeline",
@@ -300,8 +303,9 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
       [...selectedTagIds].sort().join(","),
       dateFrom ?? "",
       dateTo ?? "",
+      isUnlocked ? "unlocked" : "locked",
     ],
-    [dateFrom, dateTo, selectedTagIds, trimmedSearch]
+    [dateFrom, dateTo, isUnlocked, selectedTagIds, trimmedSearch]
   );
 
   const {

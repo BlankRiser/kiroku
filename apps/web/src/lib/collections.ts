@@ -14,9 +14,13 @@ export const {
 });
 
 export async function refreshMemosForPrivacyChange(): Promise<void> {
+  await queryClient.cancelQueries({ queryKey: ["memos"] });
   resetMemoPagers();
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["memos"] }),
+    queryClient.invalidateQueries({
+      queryKey: ["memos"],
+      refetchType: "none",
+    }),
     queryClient.invalidateQueries({ queryKey: ["privacy"] }),
   ]);
   await memosCollection.utils.refetch();

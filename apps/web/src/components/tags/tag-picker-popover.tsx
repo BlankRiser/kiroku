@@ -16,7 +16,6 @@ import { useLiveQuery } from "@tanstack/react-db";
 import { ArrowLeft, Check, Hash, Palette, Plus } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
-import { TagBadge } from "@/components/tags/tag-badge";
 import { TagColorSelector } from "@/components/tags/tag-color-picker";
 import { tagsCollection } from "@/lib/collections";
 
@@ -235,7 +234,7 @@ export function TagPickerPopover({
       >
         {mode === "create" ? (
           <form className="space-y-3" onSubmit={handleCreateSubmit}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-start">
               <button
                 className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-muted-foreground text-xs transition-colors hover:bg-muted hover:text-foreground"
                 onClick={handleBackToList}
@@ -244,14 +243,6 @@ export function TagPickerPopover({
                 <ArrowLeft className="size-3.5" />
                 <span>Back</span>
               </button>
-              <TagBadge
-                size="sm"
-                tag={{
-                  id: "preview",
-                  name: newName.trim() || "new-tag",
-                  color: newColor,
-                }}
-              />
             </div>
 
             <Input

@@ -248,18 +248,6 @@ export function TagSidebarSection() {
             className="space-y-2.5 rounded-2xl border border-border bg-card/90 p-3 shadow-xs"
             onSubmit={handleCreate}
           >
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-muted/45 px-2.5 py-1.5">
-              <span className="text-[11px] text-muted-foreground">Preview</span>
-              <TagBadge
-                size="sm"
-                tag={{
-                  id: "new-preview",
-                  name: newTagName.trim() || "tag-name",
-                  color: newTagColor,
-                }}
-              />
-            </div>
-
             <Input
               aria-label="New tag name"
               autoFocus

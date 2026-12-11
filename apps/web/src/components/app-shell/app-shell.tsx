@@ -1,4 +1,3 @@
-import type { DateFilterPreset } from "@kiroku/shared/schemas/memo";
 import { Badge } from "@kiroku/ui/components/badge";
 import {
   Sidebar,
@@ -6,7 +5,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -18,7 +16,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@kiroku/ui/components/sidebar";
-import { Switch } from "@kiroku/ui/components/switch";
+import { Toggle } from "@kiroku/ui/components/toggle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import {
@@ -68,17 +66,8 @@ const PRIMARY_NAV = [
   },
 ] as const;
 
-const SIDEBAR_DATE_FILTERS: readonly { id: DateFilterPreset; label: string }[] =
-  [
-    { id: "all", label: "All memos" },
-    { id: "today", label: "Today" },
-    { id: "yesterday", label: "Yesterday" },
-    { id: "week", label: "This week" },
-    { id: "month", label: "This month" },
-  ];
-
 function AppSidebar() {
-  const { datePreset, setDatePreset, setIsShortcutsOpen } = useMemoWorkspace();
+  const { setIsShortcutsOpen } = useMemoWorkspace();
   const { isSignedIn, isUnlocked, privateMemoCount, toggleGlobalPrivateView } =
     usePrivateMemos();
   const { setOpenMobile } = useSidebar();
@@ -88,7 +77,7 @@ function AppSidebar() {
     matchRoute({ to: "/settings", fuzzy: false })
   );
 
-  const handlePrivacySwitchChange = useCallback(() => {
+  const handlePrivacyToggleChange = useCallback(() => {
     setOpenMobile(false);
     toggleGlobalPrivateView().catch(() => undefined);
   }, [setOpenMobile, toggleGlobalPrivateView]);
@@ -96,17 +85,6 @@ function AppSidebar() {
   const closeMobile = useCallback(() => {
     setOpenMobile(false);
   }, [setOpenMobile]);
-
-  const handleDateFilterClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      const { presetId } = event.currentTarget.dataset;
-      if (presetId) {
-        setDatePreset(presetId as DateFilterPreset);
-        setOpenMobile(false);
-      }
-    },
-    [setDatePreset, setOpenMobile]
-  );
 
   const handleOpenShortcuts = useCallback(() => {
     setOpenMobile(false);
@@ -177,61 +155,7 @@ function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {isMemosRoute ? (
-          <>
-            <SidebarGroup>
-              <SidebarGroupLabel>Timeline</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {SIDEBAR_DATE_FILTERS.map((filter) => (
-                    <SidebarMenuItem key={filter.id}>
-                      <SidebarMenuButton
-                        data-preset-id={filter.id}
-                        isActive={datePreset === filter.id}
-                        onClick={handleDateFilterClick}
-                        size="sm"
-                        type="button"
-                      >
-                        <span>{filter.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-
-            <TagSidebarSection />
-          </>
-        ) : null}
-
-        {isSignedIn ? (
-          <SidebarGroup>
-            <SidebarGroupLabel>Privacy</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sidebar-foreground text-xs">
-                <div className="flex min-w-0 items-center gap-2">
-                  {isUnlocked ? (
-                    <LockOpen className="size-3.5 shrink-0 text-primary" />
-                  ) : (
-                    <Lock className="size-3.5 shrink-0 text-muted-foreground" />
-                  )}
-                  <span className="truncate">Show private</span>
-                  {privateMemoCount > 0 ? (
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      ({privateMemoCount})
-                    </span>
-                  ) : null}
-                </div>
-                <Switch
-                  aria-label="Show private memos"
-                  checked={isUnlocked}
-                  onCheckedChange={handlePrivacySwitchChange}
-                  size="sm"
-                />
-              </div>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ) : null}
+        {isMemosRoute ? <TagSidebarSection /> : null}
       </SidebarContent>
 
       <SidebarFooter className="border-sidebar-border/70 border-t px-2 pt-2 pb-3">
@@ -263,6 +187,33 @@ function AppSidebar() {
             </SidebarMenuBadge>
           </SidebarMenuItem>
         </SidebarMenu>
+
+        {isSignedIn ? (
+          <Toggle
+            aria-label={
+              isUnlocked ? "Hide private memos" : "Show private memos"
+            }
+            className="h-8 w-full justify-between rounded-xl px-2.5 font-normal text-xs aria-pressed:border-primary/30 aria-pressed:bg-primary/12 aria-pressed:text-primary"
+            onPressedChange={handlePrivacyToggleChange}
+            pressed={isUnlocked}
+            size="sm"
+            variant="outline"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              {isUnlocked ? (
+                <LockOpen className="size-3.5 shrink-0" />
+              ) : (
+                <Lock className="size-3.5 shrink-0" />
+              )}
+              <span className="truncate">Show private</span>
+            </span>
+            {privateMemoCount > 0 ? (
+              <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+                {privateMemoCount}
+              </span>
+            ) : null}
+          </Toggle>
+        ) : null}
 
         <UserMenu />
       </SidebarFooter>

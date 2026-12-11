@@ -4,9 +4,7 @@ export const TAG_COLOR_IDS = [
   "slate",
   "amber",
   "plum",
-  "moss",
   "coral",
-  "indigo",
 ] as const;
 
 export type TagPresetColor = (typeof TAG_COLOR_IDS)[number];
@@ -68,28 +66,12 @@ export const TAG_COLORS: readonly TagColorMeta[] = [
       "bg-purple-500/12 text-purple-800 border-purple-500/20 dark:bg-purple-400/15 dark:text-purple-300 dark:border-purple-400/25",
   },
   {
-    id: "moss",
-    label: "Moss",
-    hex: "#6c8243",
-    dotClass: "bg-lime-600 dark:bg-lime-400",
-    pillClass:
-      "bg-lime-500/12 text-lime-800 border-lime-500/20 dark:bg-lime-400/15 dark:text-lime-300 dark:border-lime-400/25",
-  },
-  {
     id: "coral",
     label: "Coral",
     hex: "#c45764",
     dotClass: "bg-rose-600 dark:bg-rose-400",
     pillClass:
       "bg-rose-500/12 text-rose-800 border-rose-500/20 dark:bg-rose-400/15 dark:text-rose-300 dark:border-rose-400/25",
-  },
-  {
-    id: "indigo",
-    label: "Indigo",
-    hex: "#54629c",
-    dotClass: "bg-indigo-600 dark:bg-indigo-400",
-    pillClass:
-      "bg-indigo-500/12 text-indigo-800 border-indigo-500/20 dark:bg-indigo-400/15 dark:text-indigo-300 dark:border-indigo-400/25",
   },
 ] as const;
 

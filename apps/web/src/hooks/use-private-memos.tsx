@@ -56,6 +56,7 @@ export function PrivateMemosProvider({
   const [hasLocalToken, setHasLocalToken] = useState(() =>
     Boolean(getPrivateUnlockToken())
   );
+  const isPrivacyTransitioningRef = useRef<boolean>(false);
   const pendingResolverRef = useRef<((confirmed: boolean) => void) | null>(
     null
   );
@@ -84,6 +85,9 @@ export function PrivateMemosProvider({
 
   // Drop stale local token if server rejects it (e.g. PIN was reset elsewhere or expired)
   useEffect(() => {
+    if (isPrivacyTransitioningRef.current || statusQuery.isFetching) {
+      return;
+    }
     if (
       isSignedIn &&
       statusQuery.data &&
@@ -93,7 +97,7 @@ export function PrivateMemosProvider({
       clearPrivateUnlockToken();
       setHasLocalToken(false);
     }
-  }, [hasLocalToken, isSignedIn, statusQuery.data]);
+  }, [hasLocalToken, isSignedIn, statusQuery.data, statusQuery.isFetching]);
 
   const resolveActivePinDialog = useCallback((success: boolean) => {
     const resolver = pendingResolverRef.current;
@@ -138,30 +142,66 @@ export function PrivateMemosProvider({
 
   const unlockWithPin = useCallback(
     async (pin: string) => {
-      const result = await client.privacy.unlock({ pin });
-      setPrivateUnlockToken(result.token);
-      setHasLocalToken(true);
-      await invalidatePrivacyAndMemos();
-      await refreshMemosForPrivacyChange();
+      isPrivacyTransitioningRef.current = true;
+      try {
+        const result = await client.privacy.unlock({ pin });
+        setPrivateUnlockToken(result.token);
+        queryClient.setQueryData(
+          orpc.privacy.status.queryOptions().queryKey,
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  hasPin: true,
+                  isUnlocked: true,
+                }
+              : prev
+        );
+        setHasLocalToken(true);
+        await invalidatePrivacyAndMemos();
+        await refreshMemosForPrivacyChange();
+      } finally {
+        isPrivacyTransitioningRef.current = false;
+      }
     },
-    [invalidatePrivacyAndMemos]
+    [invalidatePrivacyAndMemos, queryClient]
   );
 
   const lockPrivateView = useCallback(async () => {
-    clearPrivateUnlockToken();
-    setHasLocalToken(false);
-    await invalidatePrivacyAndMemos();
-    await refreshMemosForPrivacyChange();
-    toast.success("Private memos locked");
-  }, [invalidatePrivacyAndMemos]);
+    isPrivacyTransitioningRef.current = true;
+    try {
+      clearPrivateUnlockToken();
+      setHasLocalToken(false);
+      queryClient.setQueryData(
+        orpc.privacy.status.queryOptions().queryKey,
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                isUnlocked: false,
+              }
+            : prev
+      );
+      await invalidatePrivacyAndMemos();
+      await refreshMemosForPrivacyChange();
+      toast.success("Private memos locked");
+    } finally {
+      isPrivacyTransitioningRef.current = false;
+    }
+  }, [invalidatePrivacyAndMemos, queryClient]);
 
   const resetPin = useCallback(
     async (newPin: string) => {
-      await client.privacy.resetPin({ newPin });
-      clearPrivateUnlockToken();
-      setHasLocalToken(false);
-      await invalidatePrivacyAndMemos();
-      await refreshMemosForPrivacyChange();
+      isPrivacyTransitioningRef.current = true;
+      try {
+        await client.privacy.resetPin({ newPin });
+        clearPrivateUnlockToken();
+        setHasLocalToken(false);
+        await invalidatePrivacyAndMemos();
+        await refreshMemosForPrivacyChange();
+      } finally {
+        isPrivacyTransitioningRef.current = false;
+      }
     },
     [invalidatePrivacyAndMemos]
   );

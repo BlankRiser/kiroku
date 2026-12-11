@@ -182,13 +182,22 @@ export function createMemosCollection({
       queryClient,
       staleTime: 30_000,
       getKey: (item) => item.id,
-      queryKey: (opts) => [
-        "memos",
-        "rows",
-        buildFilterSignature(extractMemoFilters(opts)),
-        opts.offset ?? 0,
-        opts.limit ?? DEFAULT_PAGE_SIZE,
-      ],
+      queryKey: (opts) => {
+        if (
+          !opts.where &&
+          opts.offset === undefined &&
+          opts.limit === undefined
+        ) {
+          return ["memos", "rows"];
+        }
+        return [
+          "memos",
+          "rows",
+          buildFilterSignature(extractMemoFilters(opts)),
+          opts.offset ?? 0,
+          opts.limit ?? DEFAULT_PAGE_SIZE,
+        ];
+      },
       queryFn: async (ctx) => {
         const subset = ctx.meta?.loadSubsetOptions;
         const filters = extractMemoFilters(subset);
