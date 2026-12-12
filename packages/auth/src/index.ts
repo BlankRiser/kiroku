@@ -15,6 +15,8 @@ export function createAuth(
   database: Database,
   desktopOrigins: readonly string[] = []
 ) {
+  const isHttps = env.BETTER_AUTH_URL.startsWith("https://");
+
   return betterAuth({
     database: drizzleAdapter(database, {
       provider: "pg",
@@ -36,9 +38,10 @@ export function createAuth(
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     advanced: {
+      useSecureCookies: isHttps,
       defaultCookieAttributes: {
-        sameSite: "none",
-        secure: true,
+        sameSite: isHttps ? "none" : "lax",
+        secure: isHttps,
         httpOnly: true,
       },
     },

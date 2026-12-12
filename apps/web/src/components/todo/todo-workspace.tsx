@@ -30,6 +30,7 @@ import { useLiveQuery } from "@tanstack/react-db";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { motion } from "motion/react";
 import {
   Calendar as CalendarIcon,
   ChevronDown,
@@ -1009,27 +1010,56 @@ export function TodoWorkspace() {
 
             {/* Virtualized Date-Time Todo Stream */}
             {virtualRows.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/50 border-dashed px-6 py-12 text-center">
-                <Sparkles className="size-7 text-muted-foreground/50" />
-                <p className="font-medium text-foreground/90 text-sm">
-                  {hasActiveFilters ? "No matching to-dos" : "No to-dos yet"}
-                </p>
-                <p className="max-w-xs text-muted-foreground text-xs">
-                  {hasActiveFilters
-                    ? "Try adjusting your search, list, or date-time filter."
-                    : "Press Ctrl/Cmd+N or N to capture a new to-do with sub-lists and Markdown notes."}
-                </p>
+              <motion.div
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-2xl border border-border/70 border-dashed bg-muted/25 px-6 py-10 text-center"
+                initial={{ opacity: 0, y: 6 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              >
                 {hasActiveFilters ? (
-                  <Button
-                    onClick={handleClearFilters}
-                    size="xs"
-                    type="button"
-                    variant="outline"
-                  >
-                    Clear filters
-                  </Button>
-                ) : null}
-              </div>
+                  <div className="space-y-3">
+                    <p className="font-medium text-foreground text-sm">
+                      No to-dos match your current filters
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      Try adjusting your search query, list, or date range.
+                    </p>
+                    <Button
+                      onClick={handleClearFilters}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Clear filters
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="mx-auto max-w-sm space-y-2.5">
+                    <div className="mx-auto flex size-9 items-center justify-center rounded-xl bg-accent/60 text-primary">
+                      <Sparkles className="size-4" />
+                    </div>
+                    <p className="font-medium text-foreground text-sm">
+                      Your to-do list starts here
+                    </p>
+                    <p className="text-muted-foreground text-xs leading-relaxed">
+                      Type a task above, optionally add a sub-list or notes, and
+                      press{" "}
+                      <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
+                        Enter
+                      </kbd>{" "}
+                      to save it immediately.
+                    </p>
+                    <Button
+                      onClick={focusQuickAdd}
+                      size="xs"
+                      type="button"
+                      variant="outline"
+                    >
+                      Add a to-do
+                    </Button>
+                  </div>
+                )}
+              </motion.div>
             ) : (
               <div className="relative w-full" style={containerStyle}>
                 {virtualizer.getVirtualItems().map((virtualItem) => {

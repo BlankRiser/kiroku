@@ -17,6 +17,11 @@ export const KIROKU_THEME_IDS = [
   "t3-chat",
   "tokyo-night",
   "nord",
+  "poimandres",
+  "vitesse",
+  "night-owl",
+  "rose-pine",
+  "gruvbox",
 ] as const;
 
 export const COLOR_MODE_IDS = ["light", "dark", "system"] as const;

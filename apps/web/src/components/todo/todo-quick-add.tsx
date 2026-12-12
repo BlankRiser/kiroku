@@ -117,6 +117,13 @@ export function TodoQuickAdd({
     form.setFieldValue("whenBucket", defaultWhenBucket);
   }, [defaultListId, defaultWhenBucket, form]);
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [inputRef]);
+
   const handleToggleNotes = useCallback(() => {
     setShowNotes((prev) => {
       const next = !prev;
@@ -191,7 +198,7 @@ export function TodoQuickAdd({
         form.handleSubmit();
       }}
     >
-      <div className="px-3.5 pt-3 pb-2.5">
+      <div className="min-h-[72px] px-3.5 pt-3 pb-1.5">
         <div className="flex items-center gap-2.5">
           <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
             <Plus className="size-3.5" />
@@ -219,7 +226,7 @@ export function TodoQuickAdd({
 
         {/* Inline Sub-list Builder */}
         {showSublist || checklist.length > 0 ? (
-          <div className="mt-2.5 ml-2.5 space-y-1.5 border-border/50 border-l pl-3">
+          <div className="mt-1.5 ml-2.5 space-y-1.5 border-border/50 border-l pl-3">
             {checklist.map((item) => (
               <div
                 className="flex items-center justify-between gap-2 text-xs"

@@ -10,6 +10,11 @@ export const KIROKU_THEME_IDS = [
   "t3-chat",
   "tokyo-night",
   "nord",
+  "poimandres",
+  "vitesse",
+  "night-owl",
+  "rose-pine",
+  "gruvbox",
 ] as const;
 
 export type KirokuTheme = (typeof KIROKU_THEME_IDS)[number];
@@ -128,6 +133,46 @@ export const KIROKU_THEMES: readonly ThemeDefinition[] = [
     lightLabel: "Snow Storm",
     darkLabel: "Polar Night",
     accentLabel: "Frost cyan",
+  },
+  {
+    id: "poimandres",
+    name: "Poimandres",
+    description: "Cool slate, crisp mist and seafoam mint",
+    lightLabel: "Cool mist",
+    darkLabel: "Storm slate",
+    accentLabel: "Seafoam mint",
+  },
+  {
+    id: "vitesse",
+    name: "Vitesse",
+    description: "Minimal paper & obsidian with forest sage",
+    lightLabel: "Pure paper",
+    darkLabel: "Obsidian charcoal",
+    accentLabel: "Vitesse sage",
+  },
+  {
+    id: "night-owl",
+    name: "Night Owl",
+    description: "Daylight porcelain & midnight navy",
+    lightLabel: "Owl light",
+    darkLabel: "Midnight navy",
+    accentLabel: "Cyan blue",
+  },
+  {
+    id: "rose-pine",
+    name: "Rosé Pine",
+    description: "Rosé Pine Dawn & dark velvet pine",
+    lightLabel: "Rosé Pine Dawn",
+    darkLabel: "Rosé Pine",
+    accentLabel: "Pine & rose",
+  },
+  {
+    id: "gruvbox",
+    name: "Gruvbox",
+    description: "Warm retro parchment & hard dark contrast",
+    lightLabel: "Light Default",
+    darkLabel: "Dark Hard",
+    accentLabel: "Retro orange",
   },
 ] as const;
 
