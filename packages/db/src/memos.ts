@@ -750,6 +750,7 @@ export async function getCachedLinkPreviews(
       siteName: row.siteName,
       domain: row.domain,
       status: row.status === "error" ? "error" : "ok",
+      location: row.location ?? null,
       fetchedAt: row.fetchedAt.toISOString(),
     });
   }
@@ -772,6 +773,7 @@ export async function upsertLinkPreview(
       siteName: preview.siteName,
       domain: preview.domain,
       status: preview.status,
+      location: preview.location ?? null,
       fetchedAt: now,
     })
     .onConflictDoUpdate({
@@ -784,6 +786,7 @@ export async function upsertLinkPreview(
         siteName: preview.siteName,
         domain: preview.domain,
         status: preview.status,
+        location: preview.location ?? null,
         fetchedAt: now,
       },
     })
@@ -798,6 +801,7 @@ export async function upsertLinkPreview(
     siteName: row?.siteName ?? preview.siteName,
     domain: row?.domain ?? preview.domain,
     status: row?.status === "error" ? "error" : "ok",
+    location: row?.location ?? preview.location ?? null,
     fetchedAt: (row?.fetchedAt ?? now).toISOString(),
   };
 }

@@ -1,3 +1,5 @@
+import { isMapUrl } from "./maps";
+
 const FENCED_CODE_BLOCK_REGEX = /```[\s\S]*?```/g;
 const INLINE_CODE_REGEX = /`[^`]*`/g;
 const CODE_TOKEN_SPLIT_REGEX = /(```[\s\S]*?```|`[^`\n]+`)/g;
@@ -177,6 +179,7 @@ export type MemoUrlKind =
   | "tweet"
   | "youtube"
   | "pinterest"
+  | "map"
   | "link";
 
 export function isPinterestUrl(rawUrl: string): boolean {
@@ -346,6 +349,9 @@ export function classifyMemoUrl(rawUrl: string): MemoUrlKind {
   }
   if (isPinterestUrl(rawUrl)) {
     return "pinterest";
+  }
+  if (isMapUrl(rawUrl)) {
+    return "map";
   }
   const mediaKind = classifyMediaUrl(rawUrl);
   if (mediaKind) {

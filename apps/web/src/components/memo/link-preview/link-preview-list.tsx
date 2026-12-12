@@ -3,6 +3,10 @@ import type {
   MemoPreviewLayout,
 } from "@kiroku/shared/schemas/memo";
 import {
+  isShortMapUrl,
+  parseMapLocationFromUrl,
+} from "@kiroku/shared/utils/maps";
+import {
   classifyMemoUrl,
   decodeHtmlEntities,
   extractTweetId,
@@ -24,6 +28,11 @@ import { ArrowUpRight, Check, Copy, Globe } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import {
+  MapPreviewCard,
+  type MapPreviewEntry,
+  MapPreviewSkeleton,
+} from "@/components/memo/link-preview/map-preview-card";
 import {
   type MediaGalleryItem,
   MediaPreviewGallery,
@@ -108,6 +117,48 @@ function hasPinterestMetadata(preview: LinkPreviewItem | undefined): boolean {
   );
 }
 
+function resolveMapEntryForUrl(
+  entry: ClassifiedMemoUrl,
+  previewsByUrl: ReadonlyMap<string, LinkPreviewItem>
+): MapPreviewEntry | null {
+  if (entry.kind !== "map") {
+    return null;
+  }
+  const serverLocation = previewsByUrl.get(entry.normalized)?.location;
+  if (serverLocation) {
+    return {
+      ...serverLocation,
+      originalUrl: entry.url,
+    };
+  }
+  if (!isShortMapUrl(entry.url)) {
+    const direct = parseMapLocationFromUrl(entry.url);
+    if (direct) {
+      return {
+        ...direct,
+        originalUrl: entry.url,
+      };
+    }
+  }
+  return null;
+}
+
+function needsServerResolution(entry: ClassifiedMemoUrl): boolean {
+  if (
+    entry.kind === "link" ||
+    entry.kind === "youtube" ||
+    entry.kind === "pinterest"
+  ) {
+    return true;
+  }
+  if (entry.kind === "map") {
+    return (
+      isShortMapUrl(entry.url) || parseMapLocationFromUrl(entry.url) === null
+    );
+  }
+  return false;
+}
+
 function isPreviewEntryActive(
   entry: ClassifiedMemoUrl,
   previewsByUrl: ReadonlyMap<string, LinkPreviewItem>,
@@ -122,6 +173,12 @@ function isPreviewEntryActive(
   }
   if (entry.kind === "pinterest") {
     return hasPinterestMetadata(previewsByUrl.get(entry.normalized));
+  }
+  if (entry.kind === "map") {
+    if (resolveMapEntryForUrl(entry, previewsByUrl)) {
+      return true;
+    }
+    return hasTextMetadata(previewsByUrl.get(entry.normalized));
   }
   if (entry.kind === "tweet") {
     if (!unavailableTweetUrls.has(entry.url)) {
@@ -161,9 +218,7 @@ export function useResolvedLinkPreviews(content: string) {
       classifiedUrls
         .filter(
           (entry) =>
-            entry.kind === "link" ||
-            entry.kind === "youtube" ||
-            entry.kind === "pinterest" ||
+            needsServerResolution(entry) ||
             (entry.kind === "tweet" && unavailableTweetUrls.has(entry.url))
         )
         .map((entry) => entry.url),
@@ -240,9 +295,12 @@ export function useResolvedLinkPreviews(content: string) {
       previewQuery.fetchStatus === "fetching" &&
       !previewQuery.data &&
       classifiedUrls.some(
-        (entry) => entry.kind === "link" || entry.kind === "pinterest"
+        (entry) =>
+          entry.kind === "link" ||
+          entry.kind === "pinterest" ||
+          (entry.kind === "map" && !resolveMapEntryForUrl(entry, previewsByUrl))
       ),
-    [classifiedUrls, previewQuery.data, previewQuery.fetchStatus]
+    [classifiedUrls, previewQuery.data, previewQuery.fetchStatus, previewsByUrl]
   );
 
   return {
@@ -436,10 +494,59 @@ function renderTweetEntry(
   ) : null;
 }
 
+function renderMapFallbackEntry(
+  entry: ClassifiedMemoUrl,
+  options: Omit<LinkPreviewListViewProps, "classifiedUrls">
+): React.ReactNode {
+  const mapEntry = resolveMapEntryForUrl(entry, options.previewsByUrl);
+  if (mapEntry) {
+    return <MapPreviewCard key={entry.normalized} locations={[mapEntry]} />;
+  }
+  const preview = options.previewsByUrl.get(entry.normalized);
+  if (!preview) {
+    return options.hasLoadingGenericLinks ? (
+      <MapPreviewSkeleton key={entry.normalized} keyId={entry.normalized} />
+    ) : null;
+  }
+  return hasTextMetadata(preview) ? (
+    <LinkPreviewCard key={entry.normalized} preview={preview} />
+  ) : null;
+}
+
+function renderPinterestOrGenericEntry(
+  entry: ClassifiedMemoUrl,
+  options: Omit<LinkPreviewListViewProps, "classifiedUrls">
+): React.ReactNode {
+  const preview = options.previewsByUrl.get(entry.normalized);
+  if (entry.kind === "pinterest") {
+    if (!preview) {
+      return options.hasLoadingGenericLinks ? (
+        <PinterestPreviewSkeleton key={entry.normalized} />
+      ) : null;
+    }
+    return hasPinterestMetadata(preview) ? (
+      <PinterestPreviewCard key={entry.normalized} preview={preview} />
+    ) : null;
+  }
+
+  if (!preview) {
+    return options.hasLoadingGenericLinks
+      ? renderPreviewSkeleton(entry.normalized)
+      : null;
+  }
+  return hasTextMetadata(preview) ? (
+    <LinkPreviewCard key={entry.normalized} preview={preview} />
+  ) : null;
+}
+
 function renderNonMediaEntry(
   entry: ClassifiedMemoUrl,
   options: Omit<LinkPreviewListViewProps, "classifiedUrls">
 ): React.ReactNode {
+  if (entry.kind === "map") {
+    return renderMapFallbackEntry(entry, options);
+  }
+
   if (entry.kind === "youtube") {
     const info = extractYouTubeInfo(entry.url);
     return info ? (
@@ -456,28 +563,39 @@ function renderNonMediaEntry(
     return renderTweetEntry(entry, options);
   }
 
-  if (entry.kind === "pinterest") {
-    const preview = options.previewsByUrl.get(entry.normalized);
-    if (!preview) {
-      return options.hasLoadingGenericLinks ? (
-        <PinterestPreviewSkeleton key={entry.normalized} />
-      ) : null;
+  return renderPinterestOrGenericEntry(entry, options);
+}
+
+function collectGroupedMediaAndMaps(
+  classifiedUrls: readonly ClassifiedMemoUrl[],
+  previewsByUrl: ReadonlyMap<string, LinkPreviewItem>,
+  failedMediaUrls: ReadonlySet<string>
+) {
+  const mediaItems: MediaGalleryItem[] = [];
+  let firstMediaNormalized: string | null = null;
+  const mapEntries: MapPreviewEntry[] = [];
+  let firstMapNormalized: string | null = null;
+
+  for (const entry of classifiedUrls) {
+    const mediaItem = resolveMediaGalleryItem(
+      entry,
+      previewsByUrl,
+      failedMediaUrls
+    );
+    if (mediaItem) {
+      mediaItems.push(mediaItem);
+      firstMediaNormalized ??= entry.normalized;
+      continue;
     }
-    return hasPinterestMetadata(preview) ? (
-      <PinterestPreviewCard key={entry.normalized} preview={preview} />
-    ) : null;
+
+    const mapItem = resolveMapEntryForUrl(entry, previewsByUrl);
+    if (mapItem) {
+      mapEntries.push(mapItem);
+      firstMapNormalized ??= entry.normalized;
+    }
   }
 
-  const preview = options.previewsByUrl.get(entry.normalized);
-  if (!preview) {
-    return options.hasLoadingGenericLinks
-      ? renderPreviewSkeleton(entry.normalized)
-      : null;
-  }
-
-  return hasTextMetadata(preview) ? (
-    <LinkPreviewCard key={entry.normalized} preview={preview} />
-  ) : null;
+  return { firstMapNormalized, firstMediaNormalized, mapEntries, mediaItems };
 }
 
 export function LinkPreviewListView({
@@ -493,22 +611,8 @@ export function LinkPreviewListView({
     return null;
   }
 
-  const mediaItems: MediaGalleryItem[] = [];
-  let firstMediaNormalized: string | null = null;
-
-  for (const entry of classifiedUrls) {
-    const mediaItem = resolveMediaGalleryItem(
-      entry,
-      previewsByUrl,
-      failedMediaUrls
-    );
-    if (mediaItem) {
-      mediaItems.push(mediaItem);
-      if (!firstMediaNormalized) {
-        firstMediaNormalized = entry.normalized;
-      }
-    }
-  }
+  const { firstMapNormalized, firstMediaNormalized, mapEntries, mediaItems } =
+    collectGroupedMediaAndMaps(classifiedUrls, previewsByUrl, failedMediaUrls);
 
   const options = {
     failedMediaUrls,
@@ -521,10 +625,7 @@ export function LinkPreviewListView({
 
   const renderedEntries: React.ReactNode[] = [];
   for (const entry of classifiedUrls) {
-    const isMediaEntry = Boolean(
-      resolveMediaGalleryItem(entry, previewsByUrl, failedMediaUrls)
-    );
-    if (isMediaEntry) {
+    if (resolveMediaGalleryItem(entry, previewsByUrl, failedMediaUrls)) {
       if (entry.normalized === firstMediaNormalized) {
         renderedEntries.push(
           <MediaPreviewGallery
@@ -532,6 +633,15 @@ export function LinkPreviewListView({
             key="media-gallery"
             onError={onMediaError}
           />
+        );
+      }
+      continue;
+    }
+
+    if (resolveMapEntryForUrl(entry, previewsByUrl)) {
+      if (entry.normalized === firstMapNormalized) {
+        renderedEntries.push(
+          <MapPreviewCard key="map-gallery" locations={mapEntries} />
         );
       }
       continue;
@@ -599,6 +709,124 @@ function renderStandaloneInlinePreview(
   return renderNonMediaEntry(entry, options);
 }
 
+function collectPendingInlineUrls(
+  classifiedUrls: readonly ClassifiedMemoUrl[],
+  previewsByUrl: ReadonlyMap<string, LinkPreviewItem>,
+  resolvedUrlSet: ReadonlySet<string>,
+  hasLoadingGenericLinks: boolean
+): Set<string> {
+  const next = new Set(resolvedUrlSet);
+  if (!hasLoadingGenericLinks) {
+    return next;
+  }
+  for (const entry of classifiedUrls) {
+    const isPendingMap =
+      entry.kind === "map" && !resolveMapEntryForUrl(entry, previewsByUrl);
+    const isPendingLink =
+      entry.kind === "link" || entry.kind === "pinterest" || isPendingMap;
+    if (isPendingLink && !previewsByUrl.has(entry.normalized)) {
+      next.add(entry.normalized);
+    }
+  }
+  return next;
+}
+
+function collectConsecutiveMapEntries(
+  inlineSegments: ReturnType<typeof buildInlineMemoSegments>,
+  startIndex: number,
+  entryByNormalized: ReadonlyMap<string, ClassifiedMemoUrl>,
+  previewsByUrl: ReadonlyMap<string, LinkPreviewItem>
+): { groupedMaps: MapPreviewEntry[]; nextIndex: number } {
+  const groupedMaps: MapPreviewEntry[] = [];
+  let cursor = startIndex;
+
+  while (cursor < inlineSegments.length) {
+    const candidateSeg = inlineSegments[cursor];
+    if (candidateSeg?.type !== "preview") {
+      break;
+    }
+    const candidateEntry = entryByNormalized.get(candidateSeg.normalizedUrl);
+    const candidateMap = candidateEntry
+      ? resolveMapEntryForUrl(candidateEntry, previewsByUrl)
+      : null;
+    if (!candidateMap) {
+      break;
+    }
+    groupedMaps.push(candidateMap);
+    cursor += 1;
+  }
+
+  return { groupedMaps, nextIndex: cursor };
+}
+
+function renderInlineSegmentsList(params: {
+  entryByNormalized: ReadonlyMap<string, ClassifiedMemoUrl>;
+  inlineSegments: ReturnType<typeof buildInlineMemoSegments>;
+  onToggleCheckbox?: (checkboxIndex: number) => void;
+  options: Omit<LinkPreviewListViewProps, "classifiedUrls">;
+  resolvedUrlSet: ReadonlySet<string>;
+}): React.ReactNode[] {
+  const {
+    entryByNormalized,
+    inlineSegments,
+    onToggleCheckbox,
+    options,
+    resolvedUrlSet,
+  } = params;
+  const inlineNodes: React.ReactNode[] = [];
+  let idx = 0;
+
+  while (idx < inlineSegments.length) {
+    const segment = inlineSegments[idx];
+    if (!segment) {
+      idx += 1;
+      continue;
+    }
+
+    if (segment.type === "markdown") {
+      inlineNodes.push(
+        <MemoMarkdown
+          checkboxOffset={segment.checkboxOffset}
+          content={segment.text}
+          hiddenBareUrls={resolvedUrlSet}
+          key={segment.key}
+          onToggleCheckbox={onToggleCheckbox}
+        />
+      );
+      idx += 1;
+      continue;
+    }
+
+    const entry = entryByNormalized.get(segment.normalizedUrl);
+    const { groupedMaps, nextIndex } = collectConsecutiveMapEntries(
+      inlineSegments,
+      idx,
+      entryByNormalized,
+      options.previewsByUrl
+    );
+    if (groupedMaps.length > 0) {
+      inlineNodes.push(
+        <div key={`map-group:${segment.key}`}>
+          <MapPreviewCard locations={groupedMaps} />
+        </div>
+      );
+      idx = nextIndex;
+      continue;
+    }
+
+    if (entry) {
+      inlineNodes.push(
+        <div key={segment.key}>
+          {renderStandaloneInlinePreview(entry, options)}
+        </div>
+      );
+    }
+    idx += 1;
+  }
+
+  return inlineNodes;
+}
+
 export const MemoRichContent = memo(function MemoRichContentInner({
   className,
   content,
@@ -621,20 +849,16 @@ export const MemoRichContent = memo(function MemoRichContentInner({
     unavailableTweetUrls,
   } = useResolvedLinkPreviews(content);
 
-  const visibleInlineUrls = useMemo(() => {
-    const next = new Set(resolvedUrlSet);
-    if (hasLoadingGenericLinks) {
-      for (const entry of classifiedUrls) {
-        if (
-          (entry.kind === "link" || entry.kind === "pinterest") &&
-          !previewsByUrl.has(entry.normalized)
-        ) {
-          next.add(entry.normalized);
-        }
-      }
-    }
-    return next;
-  }, [classifiedUrls, hasLoadingGenericLinks, previewsByUrl, resolvedUrlSet]);
+  const visibleInlineUrls = useMemo(
+    () =>
+      collectPendingInlineUrls(
+        classifiedUrls,
+        previewsByUrl,
+        resolvedUrlSet,
+        hasLoadingGenericLinks
+      ),
+    [classifiedUrls, hasLoadingGenericLinks, previewsByUrl, resolvedUrlSet]
+  );
 
   const entryByNormalized = useMemo(
     () =>
@@ -674,40 +898,20 @@ export const MemoRichContent = memo(function MemoRichContentInner({
     );
   }
 
-  const options: Omit<LinkPreviewListViewProps, "classifiedUrls"> = {
-    failedMediaUrls,
-    hasLoadingGenericLinks,
-    onMediaError: markMediaFailed,
-    onTweetUnavailable: markTweetUnavailable,
-    previewsByUrl,
-    unavailableTweetUrls,
-  };
+  const inlineNodes = renderInlineSegmentsList({
+    inlineSegments,
+    entryByNormalized,
+    resolvedUrlSet,
+    onToggleCheckbox,
+    options: {
+      failedMediaUrls,
+      hasLoadingGenericLinks,
+      onMediaError: markMediaFailed,
+      onTweetUnavailable: markTweetUnavailable,
+      previewsByUrl,
+      unavailableTweetUrls,
+    },
+  });
 
-  return (
-    <div className={cn("space-y-3", className)}>
-      {inlineSegments.map((segment) => {
-        if (segment.type === "markdown") {
-          return (
-            <MemoMarkdown
-              checkboxOffset={segment.checkboxOffset}
-              content={segment.text}
-              hiddenBareUrls={resolvedUrlSet}
-              key={segment.key}
-              onToggleCheckbox={onToggleCheckbox}
-            />
-          );
-        }
-
-        const entry = entryByNormalized.get(segment.normalizedUrl);
-        if (!entry) {
-          return null;
-        }
-        return (
-          <div key={segment.key}>
-            {renderStandaloneInlinePreview(entry, options)}
-          </div>
-        );
-      })}
-    </div>
-  );
+  return <div className={cn("space-y-3", className)}>{inlineNodes}</div>;
 });

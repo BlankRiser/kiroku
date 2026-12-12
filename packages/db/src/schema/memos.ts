@@ -1,7 +1,9 @@
+import type { MapLocationData } from "@kiroku/shared/utils/maps";
 import { defineRelationsPart } from "drizzle-orm";
 import {
   boolean,
   index,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -92,6 +94,7 @@ export const linkPreview = pgTable("link_preview", {
   siteName: text("site_name"),
   domain: text("domain").notNull(),
   status: text("status").default("ok").notNull(),
+  location: jsonb("location").$type<MapLocationData | null>(),
   fetchedAt: timestamp("fetched_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

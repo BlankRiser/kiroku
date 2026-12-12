@@ -1,6 +1,9 @@
 import { insertTagOptimistic } from "@kiroku/query-collections/mutations/memo-mutations";
 import type { TagColor } from "@kiroku/shared/constants/tags";
-import type { MemoPreviewLayout } from "@kiroku/shared/schemas/memo";
+import type {
+  MapStyleId,
+  MemoPreviewLayout,
+} from "@kiroku/shared/schemas/memo";
 import { Badge } from "@kiroku/ui/components/badge";
 import { Button } from "@kiroku/ui/components/button";
 import { Input } from "@kiroku/ui/components/input";
@@ -14,6 +17,7 @@ import {
   Check,
   LayoutList,
   Lock,
+  Map as MapIcon,
   Plus,
   Rows3,
   StickyNote,
@@ -27,6 +31,7 @@ import { TagColorSelector } from "@/components/tags/tag-color-picker";
 import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { authClient } from "@/lib/auth-client";
 import { tagsCollection } from "@/lib/collections";
+import { MAP_STYLE_PRESETS } from "@/lib/map-styles";
 import { orpc } from "@/utils/orpc";
 
 export const Route = createFileRoute("/settings/memo")({
@@ -133,6 +138,87 @@ function PreviewLayoutSection({
   );
 }
 
+function MapStyleSection({
+  isPending,
+  onSelectStyle,
+  value,
+}: {
+  isPending: boolean;
+  onSelectStyle: (style: MapStyleId) => void;
+  value: MapStyleId;
+}) {
+  const handleOptionClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { styleId } = event.currentTarget.dataset;
+      if (
+        styleId === "versatiles" ||
+        styleId === "osm" ||
+        styleId === "liberty"
+      ) {
+        onSelectStyle(styleId);
+      }
+    },
+    [onSelectStyle]
+  );
+
+  return (
+    <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 text-foreground">
+          <MapIcon className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-4">
+          <div>
+            <h3 className="font-medium text-base text-foreground">
+              Map preview style
+            </h3>
+            <p className="mt-0.5 text-muted-foreground text-xs">
+              Choose the map tile set used for location previews across your
+              memos.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {MAP_STYLE_PRESETS.map((preset) => {
+              const isSelected = value === preset.id;
+              return (
+                <button
+                  aria-pressed={isSelected}
+                  className={cn(
+                    "flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors",
+                    isSelected
+                      ? "border-primary bg-primary/8 ring-1 ring-primary/30"
+                      : "border-border/80 bg-background/60 hover:bg-muted/50"
+                  )}
+                  data-style-id={preset.id}
+                  disabled={isPending}
+                  key={preset.id}
+                  onClick={handleOptionClick}
+                  type="button"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="font-medium text-foreground text-sm">
+                      {preset.label}
+                    </span>
+                    {preset.isDefault ? (
+                      <Badge className="text-[10px]" variant="secondary">
+                        Default
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    {preset.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MemoSettingsPage() {
   const { data: session } = authClient.useSession();
   const isSignedIn = Boolean(session?.user);
@@ -167,6 +253,39 @@ function MemoSettingsPage() {
   const defaultTagId = memoDefaultsQuery.data?.defaultTagId ?? null;
   const memoPreviewLayout: MemoPreviewLayout =
     memoDefaultsQuery.data?.memoPreviewLayout ?? "inline";
+  const mapStyle: MapStyleId = memoDefaultsQuery.data?.mapStyle ?? "osm";
+
+  const handleSelectMapStyle = useCallback(
+    (nextStyle: MapStyleId) => {
+      if (nextStyle === mapStyle) {
+        return;
+      }
+      updateDefaultsMutation
+        .mutateAsync({
+          defaultMemoPrivate,
+          defaultTagId,
+          memoPreviewLayout,
+          mapStyle: nextStyle,
+        })
+        .then(() => {
+          toast.success("Map preview style updated");
+        })
+        .catch((err) => {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : "Could not update map preview style"
+          );
+        });
+    },
+    [
+      defaultMemoPrivate,
+      defaultTagId,
+      mapStyle,
+      memoPreviewLayout,
+      updateDefaultsMutation,
+    ]
+  );
 
   const handleSelectPreviewLayout = useCallback(
     (nextLayout: MemoPreviewLayout) => {
@@ -178,6 +297,7 @@ function MemoSettingsPage() {
           defaultMemoPrivate,
           defaultTagId,
           memoPreviewLayout: nextLayout,
+          mapStyle,
         })
         .then(() => {
           toast.success(
@@ -197,6 +317,7 @@ function MemoSettingsPage() {
     [
       defaultMemoPrivate,
       defaultTagId,
+      mapStyle,
       memoPreviewLayout,
       updateDefaultsMutation,
     ]
@@ -346,6 +467,12 @@ function MemoSettingsPage() {
         isPending={updateDefaultsMutation.isPending}
         onSelectLayout={handleSelectPreviewLayout}
         value={memoPreviewLayout}
+      />
+
+      <MapStyleSection
+        isPending={updateDefaultsMutation.isPending}
+        onSelectStyle={handleSelectMapStyle}
+        value={mapStyle}
       />
 
       <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">

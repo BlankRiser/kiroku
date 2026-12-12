@@ -1,6 +1,14 @@
 import { getCachedLinkPreviews, upsertLinkPreview } from "@kiroku/db/memos";
 import type { LinkPreviewItem } from "@kiroku/shared/schemas/memo";
 import {
+  extractMapLocationFromHtml,
+  formatCoordinates,
+  isMapUrl,
+  isShortMapUrl,
+  type MapLocationData,
+  parseMapLocationFromUrl,
+} from "@kiroku/shared/utils/maps";
+import {
   decodeHtmlEntities,
   getDomainFromUrl,
   getMediaFilenameFromUrl,
@@ -12,6 +20,7 @@ import { workspaceProcedure } from "../index";
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const FETCH_TIMEOUT_MS = 4000;
+const MAP_FETCH_TIMEOUT_MS = 5500;
 const PINTEREST_FETCH_TIMEOUT_MS = 6500;
 const MAX_HTML_BYTES = 512 * 1024;
 const MAX_PINTEREST_HTML_BYTES = 2 * 1024 * 1024;
@@ -19,6 +28,7 @@ const PINTEREST_236X_REGEX = /\/236x\//;
 const PINTEREST_EMBED_URL = "https://www.pinterest.com/oembed.json";
 const CRAWLER_USER_AGENT =
   "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+const MAP_FETCH_USER_AGENT = "Mozilla/5.0";
 const DIGITS_ONLY_REGEX = /^\d+$/;
 const WHITESPACE_COLLAPSE_REGEX = /\s+/g;
 const TITLE_REGEX = /<title[^>]*>([\s\S]*?)<\/title>/i;
@@ -408,6 +418,92 @@ async function fetchPinterestMetadata(
   }
 }
 
+function buildMapPreviewRecord(
+  rawUrl: string,
+  domain: string,
+  location: MapLocationData
+): Omit<LinkPreviewItem, "fetchedAt"> {
+  const coordsText = formatCoordinates(location.latitude, location.longitude);
+  const title = location.label ?? coordsText;
+  const description = location.address ?? coordsText;
+
+  return {
+    url: rawUrl,
+    title: title.slice(0, 200),
+    description: description.slice(0, 320),
+    image: null,
+    favicon: resolveAbsoluteUrl("/favicon.ico", location.resolvedUrl),
+    siteName: location.providerName,
+    domain,
+    status: "ok",
+    location,
+  };
+}
+
+async function fetchMapMetadata(
+  rawUrl: string,
+  parsed: URL
+): Promise<Omit<LinkPreviewItem, "fetchedAt">> {
+  const domain = getDomainFromUrl(rawUrl);
+
+  if (!isShortMapUrl(rawUrl)) {
+    const direct = parseMapLocationFromUrl(rawUrl);
+    if (direct) {
+      return buildMapPreviewRecord(rawUrl, domain, direct);
+    }
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), MAP_FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(parsed.toString(), {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "User-Agent": MAP_FETCH_USER_AGENT,
+        Accept: "*/*",
+      },
+    });
+
+    const finalUrl = response.url || parsed.toString();
+    const finalParsed = parseSafeHttpUrl(finalUrl);
+    if (!(response.ok && finalParsed)) {
+      const directFallback = parseMapLocationFromUrl(rawUrl);
+      return directFallback
+        ? buildMapPreviewRecord(rawUrl, domain, directFallback)
+        : buildErrorPreview(rawUrl, domain);
+    }
+
+    const fromFinalUrl = parseMapLocationFromUrl(finalUrl);
+    if (fromFinalUrl) {
+      await response.body?.cancel().catch(() => undefined);
+      return buildMapPreviewRecord(rawUrl, domain, fromFinalUrl);
+    }
+
+    const html = await readHeadHtml(response, { stopAtHead: false });
+    const fromHtml = extractMapLocationFromHtml(html, finalUrl);
+    if (fromHtml) {
+      return buildMapPreviewRecord(rawUrl, domain, fromHtml);
+    }
+
+    const directFallback = parseMapLocationFromUrl(rawUrl);
+    if (directFallback) {
+      return buildMapPreviewRecord(rawUrl, domain, directFallback);
+    }
+
+    return parseMetadataFromHtml(rawUrl, finalUrl, domain, html);
+  } catch {
+    const directFallback = parseMapLocationFromUrl(rawUrl);
+    return directFallback
+      ? buildMapPreviewRecord(rawUrl, domain, directFallback)
+      : buildErrorPreview(rawUrl, domain);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 async function fetchMetadataForUrl(
   rawUrl: string
 ): Promise<Omit<LinkPreviewItem, "fetchedAt">> {
@@ -419,6 +515,10 @@ async function fetchMetadataForUrl(
 
   if (isPinterestUrl(rawUrl)) {
     return fetchPinterestMetadata(rawUrl, parsed);
+  }
+
+  if (isMapUrl(rawUrl)) {
+    return fetchMapMetadata(rawUrl, parsed);
   }
 
   const controller = new AbortController();
@@ -495,9 +595,11 @@ export const linkPreviewsRouter = {
       for (const url of uniqueUrls) {
         const hit = cached.get(url);
         const needsPinterestRefresh = isPinterestUrl(url) && !hit?.image;
+        const needsMapRefresh = isMapUrl(url) && !hit?.location;
         if (
           hit &&
           !needsPinterestRefresh &&
+          !needsMapRefresh &&
           now - new Date(hit.fetchedAt).getTime() < CACHE_TTL_MS
         ) {
           results.push(normalizePreviewFields(hit));

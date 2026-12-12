@@ -1,6 +1,7 @@
 import z from "zod";
 
 import { isValidTagColor, type TagColor } from "../constants/tags";
+import { MAP_PROVIDER_IDS } from "../utils/maps";
 
 export const tagColorSchema = z
   .string()
@@ -37,6 +38,20 @@ export const memoSchema = z.object({
 
 export type MemoItem = z.infer<typeof memoSchema>;
 
+export const mapProviderIdSchema = z.enum(MAP_PROVIDER_IDS);
+
+export const mapLocationSchema = z.object({
+  provider: mapProviderIdSchema,
+  providerName: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+  zoom: z.number().optional(),
+  label: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  hasMarker: z.boolean(),
+  resolvedUrl: z.string(),
+});
+
 export const linkPreviewSchema = z.object({
   url: z.string().url(),
   title: z.string().nullable(),
@@ -46,6 +61,7 @@ export const linkPreviewSchema = z.object({
   siteName: z.string().nullable(),
   domain: z.string(),
   status: z.enum(["ok", "error"]),
+  location: mapLocationSchema.nullable().optional(),
   fetchedAt: z.string(),
 });
 
@@ -126,6 +142,10 @@ export type DateFilterPreset = z.infer<typeof dateFilterPresetSchema>;
 export const MEMO_PREVIEW_LAYOUTS = ["inline", "bottom"] as const;
 export const memoPreviewLayoutSchema = z.enum(MEMO_PREVIEW_LAYOUTS);
 export type MemoPreviewLayout = z.infer<typeof memoPreviewLayoutSchema>;
+
+export const MAP_STYLE_IDS = ["versatiles", "osm", "liberty"] as const;
+export const mapStyleSchema = z.enum(MAP_STYLE_IDS);
+export type MapStyleId = z.infer<typeof mapStyleSchema>;
 
 // Future section schemas (Notes & Tasks)
 export const noteSchema = z.object({

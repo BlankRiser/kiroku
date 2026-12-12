@@ -102,10 +102,12 @@ export async function upsertUserThemePreferences(
 }
 
 export type MemoPreviewLayout = "inline" | "bottom";
+export type MapStyleId = "versatiles" | "osm" | "liberty";
 
 export interface StoredMemoDefaults {
   defaultMemoPrivate: boolean;
   defaultTagId: string | null;
+  mapStyle: MapStyleId;
   memoPreviewLayout: MemoPreviewLayout;
 }
 
@@ -113,6 +115,13 @@ function normalizeMemoPreviewLayout(
   value: string | null | undefined
 ): MemoPreviewLayout {
   return value === "bottom" ? "bottom" : "inline";
+}
+
+function normalizeMapStyle(value: string | null | undefined): MapStyleId {
+  if (value === "versatiles" || value === "liberty") {
+    return value;
+  }
+  return "osm";
 }
 
 export async function getUserMemoDefaults(
@@ -124,6 +133,7 @@ export async function getUserMemoDefaults(
       defaultMemoPrivate: userPreferences.defaultMemoPrivate,
       defaultTagId: userPreferences.defaultTagId,
       memoPreviewLayout: userPreferences.memoPreviewLayout,
+      mapStyle: userPreferences.mapStyle,
     })
     .from(userPreferences)
     .where(eq(userPreferences.userId, userId))
@@ -133,6 +143,7 @@ export async function getUserMemoDefaults(
     defaultMemoPrivate: Boolean(row?.defaultMemoPrivate),
     defaultTagId: row?.defaultTagId ?? null,
     memoPreviewLayout: normalizeMemoPreviewLayout(row?.memoPreviewLayout),
+    mapStyle: normalizeMapStyle(row?.mapStyle),
   };
 }
 
@@ -142,6 +153,7 @@ export async function upsertUserMemoDefaults(
   defaults: {
     defaultMemoPrivate: boolean;
     defaultTagId: string | null;
+    mapStyle?: MapStyleId;
     memoPreviewLayout?: MemoPreviewLayout;
   }
 ): Promise<StoredMemoDefaults> {
@@ -160,6 +172,7 @@ export async function upsertUserMemoDefaults(
   const nextPreviewLayout = normalizeMemoPreviewLayout(
     defaults.memoPreviewLayout
   );
+  const nextMapStyle = normalizeMapStyle(defaults.mapStyle);
 
   const [row] = await db
     .insert(userPreferences)
@@ -168,6 +181,7 @@ export async function upsertUserMemoDefaults(
       defaultMemoPrivate: defaults.defaultMemoPrivate,
       defaultTagId: validTagId,
       memoPreviewLayout: nextPreviewLayout,
+      mapStyle: nextMapStyle,
     })
     .onConflictDoUpdate({
       target: userPreferences.userId,
@@ -177,17 +191,20 @@ export async function upsertUserMemoDefaults(
         ...(defaults.memoPreviewLayout === undefined
           ? {}
           : { memoPreviewLayout: nextPreviewLayout }),
+        ...(defaults.mapStyle === undefined ? {} : { mapStyle: nextMapStyle }),
       },
     })
     .returning({
       defaultMemoPrivate: userPreferences.defaultMemoPrivate,
       defaultTagId: userPreferences.defaultTagId,
       memoPreviewLayout: userPreferences.memoPreviewLayout,
+      mapStyle: userPreferences.mapStyle,
     });
 
   return {
     defaultMemoPrivate: Boolean(row?.defaultMemoPrivate),
     defaultTagId: row?.defaultTagId ?? null,
     memoPreviewLayout: normalizeMemoPreviewLayout(row?.memoPreviewLayout),
+    mapStyle: normalizeMapStyle(row?.mapStyle),
   };
 }
