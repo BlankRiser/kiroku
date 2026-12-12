@@ -11,11 +11,15 @@ import { useMemoWorkspace } from "@/hooks/use-memo-workspace";
 
 export const SHORTCUT_ITEMS = [
   { key: "N", description: "Focus new memo composer" },
-  { key: "Enter", description: "Save memo (in composer)" },
-  { key: "Shift+Enter", description: "Insert newline (in composer)" },
+  { key: "Enter", description: "Save memo (compact) or newline (expanded)" },
+  { key: "Shift+Enter", description: "Insert newline with list continuation" },
   { key: "Mod+Enter", description: "Save current memo / edit" },
+  { key: "Mod+B", description: "Bold selected text" },
+  { key: "Mod+I", description: "Italicize selected text" },
+  { key: "Mod+K", description: "Insert Markdown link" },
+  { key: "Mod+Shift+P", description: "Toggle live Markdown preview" },
   { key: "Escape", description: "Exit current interaction" },
-  { key: "/", description: "Focus search" },
+  { key: "/", description: "Focus search (or block menu in composer)" },
   { key: "J", description: "Move to next memo" },
   { key: "K", description: "Move to previous memo" },
   { key: "E", description: "Edit selected memo" },

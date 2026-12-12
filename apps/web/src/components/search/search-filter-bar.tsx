@@ -1,7 +1,9 @@
 import type { DateFilterPreset, TagItem } from "@kiroku/shared/schemas/memo";
 import { Badge } from "@kiroku/ui/components/badge";
 import { Button } from "@kiroku/ui/components/button";
+import { ButtonGroup } from "@kiroku/ui/components/button-group";
 import { Calendar } from "@kiroku/ui/components/calendar";
+import { Field } from "@kiroku/ui/components/field";
 import {
   InputGroup,
   InputGroupAddon,
@@ -13,9 +15,15 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@kiroku/ui/components/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@kiroku/ui/components/tooltip";
 import { cn } from "@kiroku/ui/lib/utils";
 import {
   Calendar as CalendarIcon,
+  ChevronDown,
   Loader2,
   Lock,
   LockOpen,
@@ -272,9 +280,9 @@ export function SearchFilterBar({
   }, [setDatePreset]);
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="h-9 min-w-48 flex-1 rounded-xl border border-border/80 bg-background/80">
+    <Field aria-label="Filter memos" className="gap-2">
+      <ButtonGroup className="w-full">
+        <InputGroup className="h-9 min-w-0 flex-1 border-border/80 bg-card/85 shadow-none">
           <InputGroupAddon align="inline-start">
             <Search className="size-3.5 text-muted-foreground" />
           </InputGroupAddon>
@@ -323,19 +331,21 @@ export function SearchFilterBar({
           <PopoverTrigger
             render={
               <Button
+                aria-label={`Filter by date (${activeDateLabel})`}
                 className={cn(
+                  "h-9 shrink-0 gap-1.5 border-border/80 bg-card/85 px-2.5 font-medium text-xs shadow-none sm:px-3",
                   datePreset === "all"
-                    ? undefined
-                    : "border-primary/40 bg-accent/60 text-accent-foreground"
+                    ? "text-muted-foreground hover:text-foreground"
+                    : "bg-accent/70 text-accent-foreground"
                 )}
-                size="sm"
                 type="button"
                 variant="outline"
               />
             }
           >
-            <CalendarIcon className="size-3.5" />
-            <span>{activeDateLabel}</span>
+            <CalendarIcon className="size-3.5 shrink-0" />
+            <span className="max-w-28 truncate">{activeDateLabel}</span>
+            <ChevronDown className="size-3 shrink-0 opacity-65" />
           </PopoverTrigger>
           <PopoverContent
             align="end"
@@ -376,32 +386,45 @@ export function SearchFilterBar({
         </Popover>
 
         {isSignedIn ? (
-          <Button
-            aria-label={
-              isUnlocked ? "Lock private memos" : "Unlock private memos"
-            }
-            aria-pressed={isUnlocked}
-            className={cn(
-              isUnlocked
-                ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
-                : undefined
-            )}
-            onClick={handleTogglePrivateView}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            {isUnlocked ? (
-              <LockOpen className="size-3.5" />
-            ) : (
-              <Lock className="size-3.5" />
-            )}
-            <span className="hidden sm:inline">
-              {isUnlocked ? "Private: Open" : "Private"}
-            </span>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label={
+                    isUnlocked
+                      ? "Hide private memos (lock vault)"
+                      : "Show private memos (unlock with PIN)"
+                  }
+                  aria-pressed={isUnlocked}
+                  className={cn(
+                    "h-9 shrink-0 gap-1.5 border-border/80 bg-card/85 px-2.5 font-medium text-xs shadow-none sm:px-3",
+                    isUnlocked
+                      ? "bg-primary/12 text-primary hover:bg-primary/18 hover:text-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  onClick={handleTogglePrivateView}
+                  type="button"
+                  variant="outline"
+                />
+              }
+            >
+              {isUnlocked ? (
+                <LockOpen className="size-3.5 shrink-0" />
+              ) : (
+                <Lock className="size-3.5 shrink-0" />
+              )}
+              <span className="hidden sm:inline">
+                {isUnlocked ? "Unlocked" : "Vault"}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {isUnlocked
+                ? "Private memos visible · Click to lock vault"
+                : "Private memos hidden · Click to unlock with PIN"}
+            </TooltipContent>
+          </Tooltip>
         ) : null}
-      </div>
+      </ButtonGroup>
 
       {hasSecondaryFilters ? (
         <SecondaryFilterChips
@@ -416,6 +439,6 @@ export function SearchFilterBar({
           selectedTags={selectedTags}
         />
       ) : null}
-    </div>
+    </Field>
   );
 }

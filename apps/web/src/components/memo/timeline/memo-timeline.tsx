@@ -9,6 +9,7 @@ import {
   getLocalDayKey,
 } from "@kiroku/shared/utils/dates";
 import { Button } from "@kiroku/ui/components/button";
+import { FieldGroup } from "@kiroku/ui/components/field";
 import { Skeleton } from "@kiroku/ui/components/skeleton";
 import { and, eq, gte, type IR, ilike, lte } from "@tanstack/db";
 import { useLiveInfiniteQuery, useLiveQuery } from "@tanstack/react-db";
@@ -757,13 +758,15 @@ export function MemoTimeline() {
         ref={scrollParentRef}
       >
         <div className="mx-auto w-full max-w-2xl space-y-5">
-          <MemoComposer onMemoCreated={handleMemoCreated} />
+          <FieldGroup className="gap-3">
+            <MemoComposer onMemoCreated={handleMemoCreated} />
 
-          <SearchFilterBar
-            isSearching={isSearchUpdating}
-            resultCount={displayMemos.length}
-            tagsById={tagsById}
-          />
+            <SearchFilterBar
+              isSearching={isSearchUpdating}
+              resultCount={displayMemos.length}
+              tagsById={tagsById}
+            />
+          </FieldGroup>
 
           {isInitialLoading ? (
             <div className="space-y-4 pt-2">

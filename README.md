@@ -7,13 +7,10 @@
     <strong>A minimal, keyboard-first personal workspace to capture, organize, and protect the things worth remembering.</strong>
   </p>
   <p>
-    Built with React, TanStack Router &amp; DB, oRPC, Elysia, Better Auth, Drizzle ORM, PostgreSQL, and Bun.
-  </p>
-  <p>
     <a href="https://github.com/blankriser/kiroku">Repository</a> •
-    <a href="#quick-start-one-line-docker-setup">One-Line Setup</a> •
     <a href="#features">Features</a> •
     <a href="#upcoming-features-roadmap">Roadmap</a> •
+    <a href="#quick-start-one-line-docker-setup">One-Line Setup</a> •
     <a href="#os-setup-guides">OS Guides</a> •
     <a href="#monorepo-structure">Packages</a>
   </p>
@@ -23,47 +20,47 @@
 
 ## Overview
 
-Traditional productivity tools encourage building complex databases before jotting down a single thought. **Kiroku** takes the opposite approach: an effortless, keyboard-first memo stream backed by PostgreSQL, end-to-end TypeScript safety, rich link intelligence, and PIN-protected private memos.
+Most note apps force you to set up folders, templates, and databases before you even write a single sentence. **Kiroku** works like your own private, searchable feed: open it, type a thought or paste a link, press Enter, and move on with your day.
 
 ---
 
 ## Features
 
-### Memo Stream & Writing
-- **Effortless capture & editing**: Markdown memo composer with instant optimistic updates (`@tanstack/db`), keyboard submit (`Enter` / `Mod+Enter`), pinning, copy, and inline edit/delete actions.
-- **Timeline & search**: Reverse-chronological stream with virtualized rendering (`@tanstack/react-virtual`), live text search (`/`), and URL-synced tag/visibility filters.
-- **Colored tags**: Create custom tags with curated palette colors, filter the timeline by tag, or configure a default tag applied automatically to new memos.
-- **Keyboard-first workflow**: Full hotkey navigation (`N` composer, `/` search, `J`/`K` select memo, `E` edit, `Delete` remove, `G` then `T` filter tags, `?` shortcuts modal).
+### Fast, Effortless Memo Stream
+- **Write and save in seconds**: Jot down quick notes with full Markdown formatting (bold, lists, checklists, links, code snippets), press `Enter` to save immediately, or edit and pin important memos to the top.
+- **Find anything fast**: Browse your memos chronologically by day, search your history live as you type, and filter by tags or visibility in one click.
+- **Color-coded tags**: Group ideas with custom colored tags, filter your feed by tag, or choose a default tag so every new capture is organized automatically.
 
-### Rich Link Previews & Media Intelligence
-All detected URLs in a memo can render **inline with paragraphs** (default) or **grouped below the memo**, configurable in `/settings/memo`:
-- **Product, Event & Place Previews**: Extracts Schema.org `JSON-LD` (`Product`, `ProductGroup`, `Event`, `Restaurant`/`Place`) and OpenGraph/commerce meta tags for prices, price ranges, ratings, review counts, stock availability, event dates, and venues, with readable URL-slug fallback cards for blocked domains and 7-day PostgreSQL caching.
-- **Interactive Maps**: Detects Google Maps links (including `maps.app.goo.gl` short links) and renders interactive MapLibre GL map previews with configurable tile styles (**OpenStreetMap** default, **VersaTiles**, **OpenFreeMap Liberty**).
-- **Rich Media Embeds**: Built-in support for YouTube embeds, X/Twitter posts (`react-tweet`), Pinterest pins, and direct image/video links.
+### Smart Previews for Every Link You Save
+Drop any link into a memo and Kiroku turns it into a clean preview card — either **inline right where you pasted it** or **neatly grouped below your text** (customizable in Memo Settings):
+- **Shopping & Events**: Paste a store or ticket link and see the product photo, price (or price range), star rating, review count, stock status, event date, and venue — and even when a website blocks previews, Kiroku builds a clean readable card from the link itself.
+- **Interactive Maps**: Paste a Google Maps link (including short `maps.app.goo.gl` links) to get an interactive map preview inside your memo, with your choice of **OpenStreetMap**, **VersaTiles**, or **Liberty** map styles.
+- **Videos, Social Posts & Media**: Watch YouTube videos, view X/Twitter posts and Pinterest pins, and preview shared images or video clips right inside your timeline.
 
-### Privacy & Security
-- **Private Memo Vault**: Lock sensitive memos behind a **6-digit PIN** hashed on the server (`scrypt` + HMAC-signed unlock token stored per session), with account-level reset/change flows and optional "default new memos to private" mode.
-- **Authentication**: Email/password authentication via Better Auth with secure HTTP-only cookies and Expo mobile integration support.
+### Private Memos Behind a 6-Digit PIN
+- **Keep sensitive notes hidden**: Mark any memo as private and lock it behind your own 6-digit PIN so locked memos stay out of sight until you unlock your vault.
+- **Privacy by default**: Optionally set all new memos to be created as private automatically, and update or reset your PIN anytime in Account Settings.
 
-### Personalization & Data Ownership
-- **11 Built-in Themes & 3 Modes**: Choose between **Paper**, **Midnight**, **Latte**, **Mist**, **Dusk**, **Catppuccin**, **Dracula**, **Vesper**, **T3 Chat**, **Tokyo Night**, and **Nord** in **Light**, **Dark**, or **System** mode — synced to PostgreSQL and pre-applied before hydration to prevent theme flicker.
-- **CSV Import & Export**: Export your entire memo stream cleanly to CSV or batch-import backups with automatic tag creation and private-vault protection checks.
+### Keyboard-First Workflow
+- Move through your workspace without reaching for your mouse: press `N` to start writing, `/` to search, `J` / `K` to move up and down your stream, `E` to edit, `Delete` to remove, `G` then `T` to filter tags, and `?` anytime for the full shortcuts cheat sheet.
 
-### Architecture & Developer Experience
-- **Type-Safe Full-Stack**: Shared Zod schemas and utilities (`@kiroku/shared`), oRPC API procedures + OpenAPI docs (`/api-reference`), Drizzle ORM schema definitions (`@kiroku/db`), and Turborepo task orchestration.
-- **Containerized Stack**: Multi-service `docker-compose.yml` running **PostgreSQL 18**, **Elysia API (`apps/server`)**, and **Nginx Web (`apps/web`)** with automatic schema sync (`drizzle-kit push`).
+### Themes & Personalization
+- **11 themes & Light/Dark/System modes**: Pick the look that fits your workspace (**Paper**, **Midnight**, **Latte**, **Mist**, **Dusk**, **Catppuccin**, **Dracula**, **Vesper**, **T3 Chat**, **Tokyo Night**, or **Nord**), saved automatically to your account across sessions.
+
+### Your Data Is Always Yours
+- **One-click CSV export & backup import**: Download all your memos and tags as a portable CSV spreadsheet anytime, or import a backup with automatic tag matching and privacy checks.
 
 ---
 
 ## Upcoming Features (Roadmap)
 
-The workspace navigation and API stubs (`packages/api/src/routers/future.ts`, `/notes`, `/todo`, `/calendar`, `/settings/rules`) already lay the groundwork for upcoming releases:
+Several new views are already built into Kiroku's navigation and actively in development for upcoming releases:
 
-- **Notes (`/notes`)**: Long-form Markdown documents with titles, live preview, pinning, and shared search/tags alongside your daily memo stream.
-- **To-do (`/todo`)**: Calm, lightweight task tracking with due dates, priorities, descriptions, and active/completed views.
-- **Calendar (`/calendar`)**: Unified monthly and weekly date view bringing together memos, notes, and scheduled tasks.
-- **Automation Rules (`/settings/rules`)**: Rule engine for automatic keyword/domain tagging, conditional privacy based on patterns or tags, scheduled daily log templates, and external capture webhooks.
-- **Mobile Companion (`apps/native`)**: Expanding the Expo / React Native client beyond authentication & API connectivity into full mobile memo capture and timeline sync.
+- **Notes**: A dedicated space for longer documents and writing with titles and live Markdown previews alongside your quick daily memos.
+- **To-do**: Calm, simple task tracking with due dates, priorities, and active vs. completed views without heavy project-management clutter.
+- **Calendar**: A unified monthly and weekly date view showing all your memos, notes, and scheduled tasks by date.
+- **Automation Rules**: Custom rules to automatically add tags, mark sensitive captures private, create recurring daily templates, or send captures from external tools.
+- **Mobile App**: Expanding the mobile companion app so you can capture memos, browse your stream, and view private notes directly from iOS and Android.
 
 ---
 
