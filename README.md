@@ -216,7 +216,7 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/kiroku
     ports:
-      - "3000:3000"
+      - "${API_PORT:-3000}:3000"
     healthcheck:
       test:
         ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
@@ -232,7 +232,7 @@ services:
       server:
         condition: service_healthy
     ports:
-      - "3001:80"
+      - "${WEB_PORT:-3001}:80"
     restart: unless-stopped
 
 volumes:
@@ -244,6 +244,8 @@ Create a `.env` file beside `compose.yaml`:
 ```dotenv
 POSTGRES_PASSWORD=replace-with-a-long-random-password
 BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters
+API_PORT=3000
+WEB_PORT=3001
 BETTER_AUTH_URL=http://localhost:3000
 CORS_ORIGIN=http://localhost:3001
 ```
@@ -254,9 +256,9 @@ Generate strong values for the two secrets with `openssl rand -hex 32`, then sta
 docker compose up -d
 ```
 
-Open the web app at [http://localhost:3001](http://localhost:3001). To update to a later release, change both image tags to that release version and run `docker compose pull && docker compose up -d`.
+Open the web app at [http://localhost:3001](http://localhost:3001). Set `API_PORT` and `WEB_PORT` in `.env` to choose different host ports, for example `API_PORT=3300` and `WEB_PORT=3301`. These map to container ports `3000` and `80`, which stay fixed. Update `BETTER_AUTH_URL` and `CORS_ORIGIN` to use your chosen ports, then apply the changes with `docker compose up -d`.
 
-This published web image has `VITE_SERVER_URL=http://localhost:3000` built in. That works when opening Kiroku from the Docker host. For access through a domain or another device, the web image must be rebuilt with `VITE_SERVER_URL` set to an API URL reachable by each user's browser; set `BETTER_AUTH_URL` and `CORS_ORIGIN` to the corresponding public API and web URLs. Also make the GHCR packages **Public** if Docker hosts should be able to pull without authenticating.
+This published web image has `VITE_SERVER_URL=http://localhost:3000` built in. Changing `API_PORT` requires rebuilding the web image with `VITE_SERVER_URL` set to the matching API URL, since the browser calls that URL directly. This also means the default image is intended for access from the Docker host. For access through a domain or another device, rebuild the web image with an API URL reachable by each user's browser, and set `BETTER_AUTH_URL` and `CORS_ORIGIN` to the corresponding public API and web URLs. Also make the GHCR packages **Public** if Docker hosts should be able to pull without authenticating.
 
 ### Build from a clone
 
