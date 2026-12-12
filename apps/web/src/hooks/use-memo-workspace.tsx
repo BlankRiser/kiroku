@@ -221,6 +221,7 @@ export function MemoWorkspaceProvider({
   const focusComposer = useCallback(() => {
     const el = composerRef.current;
     if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
       el.focus();
       const { length } = el.value;
       el.setSelectionRange(length, length);

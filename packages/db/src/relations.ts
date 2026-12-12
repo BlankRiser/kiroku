@@ -7,4 +7,5 @@ export const relations = {
   ...schema.authRelations,
   ...schema.memosRelations,
   ...schema.preferencesRelations,
+  ...schema.todosRelations,
 };

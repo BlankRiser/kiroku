@@ -7,6 +7,8 @@ export const {
   tagsCollection,
   notesCollection,
   tasksCollection,
+  todosCollection,
+  todoListsCollection,
   resetMemoPagers,
 } = createKirokuCollections({
   client,
@@ -31,10 +33,13 @@ export async function resetCollectionsForSessionChange(): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["memos"] }),
     queryClient.invalidateQueries({ queryKey: ["tags"] }),
+    queryClient.invalidateQueries({ queryKey: ["todos"] }),
     queryClient.invalidateQueries({ queryKey: ["privacy"] }),
   ]);
   await Promise.allSettled([
     tagsCollection.utils.refetch(),
     memosCollection.utils.refetch(),
+    todoListsCollection.utils.refetch(),
+    todosCollection.utils.refetch(),
   ]);
 }

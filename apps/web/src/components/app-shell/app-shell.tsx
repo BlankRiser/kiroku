@@ -64,7 +64,7 @@ const PRIMARY_NAV = [
     to: "/todo",
     label: "To-do",
     icon: CheckSquare,
-    soon: true,
+    soon: false,
   },
   {
     to: "/calendar",
@@ -340,6 +340,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const matchRoute = useMatchRoute();
   const isMemosRoute = Boolean(matchRoute({ to: "/", fuzzy: false }));
+  const isTodoRoute = Boolean(matchRoute({ to: "/todo", fuzzy: false }));
 
   const ensureMemosRoute = (afterNavigate: () => void) => {
     if (isMemosRoute) {
@@ -355,12 +356,29 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   useHotkeys([
     {
+      hotkey: "Mod+N",
+      callback: () => {
+        if (isMemosRoute) {
+          focusComposer();
+        }
+      },
+      options: { ignoreInputs: false, preventDefault: true },
+    },
+    {
       hotkey: "N",
-      callback: () => ensureMemosRoute(focusComposer),
+      callback: () => {
+        if (!isTodoRoute) {
+          ensureMemosRoute(focusComposer);
+        }
+      },
     },
     {
       hotkey: "/",
-      callback: () => ensureMemosRoute(focusSearch),
+      callback: () => {
+        if (!isTodoRoute) {
+          ensureMemosRoute(focusSearch);
+        }
+      },
     },
     {
       hotkey: ["G", "T"],

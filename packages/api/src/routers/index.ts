@@ -7,6 +7,7 @@ import { memosRouter } from "./memos";
 import { preferencesRouter } from "./preferences";
 import { privacyRouter } from "./privacy";
 import { tagsRouter } from "./tags";
+import { todosRouter } from "./todos";
 
 export const appRouter = {
   healthCheck: publicProcedure.handler(() => "OK"),
@@ -21,6 +22,7 @@ export const appRouter = {
   linkPreviews: linkPreviewsRouter,
   notes: notesRouter,
   tasks: tasksRouter,
+  todos: todosRouter,
 };
 
 export type AppRouter = typeof appRouter;
