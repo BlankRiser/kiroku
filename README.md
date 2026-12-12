@@ -179,24 +179,86 @@ curl -fsSL https://raw.githubusercontent.com/blankriser/kiroku/main/scripts/inst
 
 ## Manual Docker Setup
 
-### Published container images
+### Host with the published images
 
-Each published GitHub release creates these GHCR images, tagged with the release version and `latest`:
+The first release publishes `ghcr.io/blankriser/kiroku-server` and `ghcr.io/blankriser/kiroku-web`. Release `v0.0.1` is available with the `0.0.1` tag. The workflow also publishes `0.0`, `0`, and `latest`; pinning `0.0.1` keeps your deployment on that release.
 
-- `ghcr.io/blankriser/kiroku-server`
-- `ghcr.io/blankriser/kiroku-web`
-
-Use them in your own Compose file:
+Create a directory for the deployment, then save the following as `compose.yaml` there:
 
 ```yaml
+name: kiroku
+
 services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: kiroku
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kiroku"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   server:
-    image: ghcr.io/blankriser/kiroku-server:latest
+    image: ghcr.io/blankriser/kiroku-server:0.0.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/kiroku
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test:
+        ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
   web:
-    image: ghcr.io/blankriser/kiroku-web:latest
+    image: ghcr.io/blankriser/kiroku-web:0.0.1
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "3001:80"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
 ```
 
-The web image is built with `VITE_SERVER_URL=http://localhost:3000`; rebuild it with the URL reachable by clients when hosting the API elsewhere. Set the GHCR packages' visibility to **Public** after their first release if users should be able to pull without authenticating.
+Create a `.env` file beside `compose.yaml`:
+
+```dotenv
+POSTGRES_PASSWORD=replace-with-a-long-random-password
+BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters
+BETTER_AUTH_URL=http://localhost:3000
+CORS_ORIGIN=http://localhost:3001
+```
+
+Generate strong values for the two secrets with `openssl rand -hex 32`, then start Kiroku:
+
+```bash
+docker compose up -d
+```
+
+Open the web app at [http://localhost:3001](http://localhost:3001). To update to a later release, change both image tags to that release version and run `docker compose pull && docker compose up -d`.
+
+This published web image has `VITE_SERVER_URL=http://localhost:3000` built in. That works when opening Kiroku from the Docker host. For access through a domain or another device, the web image must be rebuilt with `VITE_SERVER_URL` set to an API URL reachable by each user's browser; set `BETTER_AUTH_URL` and `CORS_ORIGIN` to the corresponding public API and web URLs. Also make the GHCR packages **Public** if Docker hosts should be able to pull without authenticating.
+
+### Build from a clone
 
 If you prefer cloning manually:
 
