@@ -7,6 +7,8 @@ RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=fals
 
 ARG VITE_SERVER_URL
 ENV VITE_SERVER_URL=${VITE_SERVER_URL}
+ARG VITE_APP_VERSION
+ENV VITE_APP_VERSION=${VITE_APP_VERSION}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=false --mount=type=secret,id=server_env,target=/app/apps/server/.env.local,required=false cd apps/web && bun run build
 

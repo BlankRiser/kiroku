@@ -29,10 +29,11 @@ import { cn } from "@kiroku/ui/lib/utils";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useDebouncedValue } from "@tanstack/react-pacer";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { motion } from "motion/react";
 import {
   Calendar as CalendarIcon,
+  CheckCheck,
   ChevronDown,
   FolderKanban,
   Pencil,
@@ -42,6 +43,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -59,17 +61,21 @@ import {
 } from "@/components/todo/todo-quick-add";
 import type { ListProgressStats } from "@/components/todo/todo-sidebar";
 import { todoListsCollection, todosCollection } from "@/lib/collections";
+import {
+  parseTodoFiltersFromSearch,
+  serializeTodoFiltersToSearch,
+  type TodoDateFilterPreset,
+} from "@/lib/todo-search-params";
+import { client } from "@/utils/orpc";
 
 type VirtualRow =
-  | { kind: "section"; id: string; label: string }
+  | { kind: "section"; id: string; label: string; count: number }
   | { kind: "todo"; id: string; todo: TodoItem };
 
 interface SelectedDateRange {
   from: Date | undefined;
   to?: Date | undefined;
 }
-
-type TodoDateFilterPreset = "active" | "incomplete" | DateFilterPreset;
 
 const DATE_PRESETS: readonly { id: TodoDateFilterPreset; label: string }[] = [
   { id: "active", label: "All active" },
@@ -140,14 +146,66 @@ export function TodoWorkspace() {
     q.from({ list: todoListsCollection })
   );
 
-  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const navigate = useNavigate({ from: "/todo" });
+  const routeSearch = useSearch({ from: "/todo" });
+  const initialFilters = useMemo(
+    () => parseTodoFiltersFromSearch(routeSearch),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const [selectedListId, setSelectedListId] = useState<string | null>(
+    initialFilters.selectedListId
+  );
   const [listFilterOpen, setListFilterOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialFilters.searchQuery);
   const [debouncedSearch] = useDebouncedValue(searchQuery, { wait: 160 });
-  const [datePreset, setDatePreset] = useState<TodoDateFilterPreset>("active");
-  const [customDateFrom, setCustomDateFrom] = useState("");
-  const [customDateTo, setCustomDateTo] = useState("");
+  const [datePreset, setDatePreset] = useState<TodoDateFilterPreset>(
+    initialFilters.datePreset
+  );
+  const [customDateFrom, setCustomDateFrom] = useState(
+    initialFilters.customDateFrom
+  );
+  const [customDateTo, setCustomDateTo] = useState(
+    initialFilters.customDateTo
+  );
   const [dateMenuOpen, setDateMenuOpen] = useState(false);
+  const [isClearingCompleted, setIsClearingCompleted] = useState(false);
+
+  useEffect(() => {
+    const nextSearch = serializeTodoFiltersToSearch({
+      searchQuery: debouncedSearch,
+      selectedListId,
+      datePreset,
+      customDateFrom,
+      customDateTo,
+    });
+    const isSame =
+      nextSearch.q === routeSearch.q &&
+      nextSearch.listId === routeSearch.listId &&
+      nextSearch.view === routeSearch.view &&
+      nextSearch.from === routeSearch.from &&
+      nextSearch.to === routeSearch.to;
+    if (!isSame) {
+      navigate({
+        search: nextSearch,
+        replace: true,
+        resetScroll: false,
+      });
+    }
+  }, [
+    customDateFrom,
+    customDateTo,
+    datePreset,
+    debouncedSearch,
+    navigate,
+    routeSearch.from,
+    routeSearch.listId,
+    routeSearch.q,
+    routeSearch.to,
+    routeSearch.view,
+    selectedListId,
+  ]);
 
   const [selectedTodoId, setSelectedTodoId] = useState<string | null>(null);
   const [expandedTodoId, setExpandedTodoId] = useState<string | null>(null);
@@ -284,15 +342,21 @@ export function TodoWorkspace() {
 
     const rows: VirtualRow[] = [];
     let currentDayKey = "";
+    let currentSection: Extract<VirtualRow, { kind: "section" }> | null = null;
     for (const item of filtered) {
       const dayKey = getTodoTargetDateKey(item);
       if (dayKey !== currentDayKey) {
         currentDayKey = dayKey;
-        rows.push({
+        currentSection = {
           kind: "section",
           id: `day-${dayKey}`,
           label: formatDateGroupLabel(dayKey),
-        });
+          count: 0,
+        };
+        rows.push(currentSection);
+      }
+      if (currentSection) {
+        currentSection.count += 1;
       }
       rows.push({ kind: "todo", id: item.id, todo: item });
     }
@@ -440,6 +504,39 @@ export function TodoWorkspace() {
     },
     [handleUpdateTodo]
   );
+
+  const handleCancelTodo = useCallback(
+    (item: TodoItem) => {
+      if (item.status !== "open") {
+        return;
+      }
+      handleUpdateTodo(item.id, {
+        status: "canceled",
+        completedAt: new Date().toISOString(),
+      });
+    },
+    [handleUpdateTodo]
+  );
+
+  const handleClearCompleted = useCallback(async () => {
+    if (isClearingCompleted) {
+      return;
+    }
+    setIsClearingCompleted(true);
+    try {
+      const { count } = await client.todos.clearCompleted();
+      await todosCollection.utils.refetch();
+      toast.success(
+        count === 1
+          ? "Cleared 1 completed to-do"
+          : `Cleared ${count} completed to-dos`
+      );
+    } catch {
+      toast.error("Could not clear completed to-dos");
+    } finally {
+      setIsClearingCompleted(false);
+    }
+  }, [isClearingCompleted]);
 
   const handleDeleteTodo = useCallback(
     (id: string) => {
@@ -647,6 +744,18 @@ export function TodoWorkspace() {
       },
     },
     {
+      hotkey: "C",
+      callback: () => {
+        if (!selectedTodoId || expandedTodoId) {
+          return;
+        }
+        const item = todos.find((t) => t.id === selectedTodoId);
+        if (item) {
+          handleCancelTodo(item);
+        }
+      },
+    },
+    {
       hotkey: "/",
       callback: () => {
         searchInputRef.current?.focus();
@@ -655,6 +764,14 @@ export function TodoWorkspace() {
     },
     {
       hotkey: "Backspace",
+      callback: () => {
+        if (selectedTodoId && !expandedTodoId) {
+          handleDeleteTodo(selectedTodoId);
+        }
+      },
+    },
+    {
+      hotkey: "Delete",
       callback: () => {
         if (selectedTodoId && !expandedTodoId) {
           handleDeleteTodo(selectedTodoId);
@@ -672,6 +789,19 @@ export function TodoWorkspace() {
       },
     },
   ]);
+
+  const completedOrCanceledCount = useMemo(
+    () => todos.filter((t) => t.status !== "open").length,
+    [todos]
+  );
+
+  const overdueCount = useMemo(
+    () =>
+      todos.filter(
+        (t) => t.status === "open" && getTodoTargetDateKey(t) < todayIso
+      ).length,
+    [todayIso, todos]
+  );
 
   const activeCustomList = selectedListId
     ? listMap.get(selectedListId)
@@ -966,6 +1096,65 @@ export function TodoWorkspace() {
               </Field>
             </FieldGroup>
 
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                aria-label="Quick to-do views"
+                className="flex flex-wrap items-center gap-1"
+                role="tablist"
+              >
+                {(
+                  [
+                    { id: "active", label: "Active" },
+                    { id: "today", label: "Today" },
+                    { id: "incomplete", label: "Incomplete" },
+                    { id: "all", label: "All" },
+                  ] as const
+                ).map((tab) => {
+                  const isActive = datePreset === tab.id;
+                  return (
+                    <button
+                      aria-selected={isActive}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium text-xs transition-colors",
+                        isActive
+                          ? "border-border/80 bg-secondary text-foreground"
+                          : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      )}
+                      key={tab.id}
+                      onClick={() => setDatePreset(tab.id)}
+                      role="tab"
+                      type="button"
+                    >
+                      <span>{tab.label}</span>
+                      {tab.id === "incomplete" && overdueCount > 0 ? (
+                        <span className="rounded-full bg-destructive/15 px-1.5 py-0.2 font-semibold text-[10px] text-destructive tabular-nums">
+                          {overdueCount}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {completedOrCanceledCount > 0 ? (
+                <Button
+                  className="gap-1.5 text-muted-foreground hover:text-foreground"
+                  disabled={isClearingCompleted}
+                  onClick={handleClearCompleted}
+                  size="xs"
+                  type="button"
+                  variant="ghost"
+                >
+                  <CheckCheck className="size-3.5" />
+                  <span>
+                    {isClearingCompleted
+                      ? "Clearing..."
+                      : `Clear completed (${completedOrCanceledCount})`}
+                  </span>
+                </Button>
+              ) : null}
+            </div>
+
             {/* Active Custom List Markdown Overview */}
             {activeCustomList && activeListStats ? (
               <div className="rounded-2xl border border-border/60 bg-card/60 px-4 py-3">
@@ -1082,8 +1271,14 @@ export function TodoWorkspace() {
                       }}
                     >
                       {row.kind === "section" ? (
-                        <div className="mb-2 border-border/50 border-b px-1 pt-3 pb-1.5 font-medium text-muted-foreground text-xs">
-                          {row.label}
+                        <div className="flex items-center gap-3 px-1 pt-4 pb-2 first:pt-1">
+                          <h2 className="font-heading font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
+                            {row.label}
+                          </h2>
+                          <span className="h-px flex-1 bg-border/75" />
+                          <span className="text-[11px] text-muted-foreground/75 tabular-nums">
+                            {row.count}
+                          </span>
                         </div>
                       ) : (
                         <TodoItemRow

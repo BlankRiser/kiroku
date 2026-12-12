@@ -1,8 +1,10 @@
+import { todoListSchema, todoSchema } from "@kiroku/shared/schemas/todo";
 import { Badge } from "@kiroku/ui/components/badge";
 import { Button } from "@kiroku/ui/components/button";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CheckCircle2,
+  CheckSquare,
   Download,
   FileSpreadsheet,
   Lock,
@@ -11,6 +13,7 @@ import {
 } from "lucide-react";
 import { type ChangeEvent, useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import z from "zod";
 
 import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { resetCollectionsForSessionChange } from "@/lib/collections";
@@ -41,8 +44,8 @@ interface ImportSummaryState {
   skippedCount: number;
 }
 
-function downloadCsvFile(csvContent: string, filename: string) {
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+function downloadFile(content: string, filename: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -51,6 +54,10 @@ function downloadCsvFile(csvContent: string, filename: string) {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+function downloadCsvFile(csvContent: string, filename: string) {
+  downloadFile(csvContent, filename, "text/csv;charset=utf-8;");
 }
 
 async function importItemsInChunks(
@@ -388,6 +395,220 @@ function ImportCsvSection() {
   );
 }
 
+const todoBackupSchema = z.object({
+  lists: z.array(todoListSchema).default([]),
+  todos: z.array(todoSchema),
+});
+
+function TodoBackupSection() {
+  const todoFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [summary, setSummary] = useState<{
+    importedTodos: number;
+    createdLists: number;
+    skippedTodos: number;
+  } | null>(null);
+
+  const handleExportTodos = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      const [lists, todos] = await Promise.all([
+        client.todos.lists.list(),
+        client.todos.list(),
+      ]);
+      const payload = JSON.stringify(
+        {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          lists,
+          todos,
+        },
+        null,
+        2
+      );
+      const dateSlug = new Date().toISOString().slice(0, 10);
+      downloadFile(
+        payload,
+        `kiroku-todos-${dateSlug}.json`,
+        "application/json;charset=utf-8;"
+      );
+      toast.success(
+        `Exported ${todos.length} to-dos and ${lists.length} lists`
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not export to-dos"
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  }, []);
+
+  const handleImportTodoFile = useCallback(
+    async (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) {
+        return;
+      }
+
+      setIsImporting(true);
+      setSummary(null);
+      try {
+        const rawText = await file.text();
+        const parsedJson = JSON.parse(rawText) as unknown;
+        const parsed = todoBackupSchema.safeParse(parsedJson);
+        if (!parsed.success) {
+          toast.error("Invalid to-do backup JSON file");
+          return;
+        }
+
+        const [existingLists, existingTodos] = await Promise.all([
+          client.todos.lists.list(),
+          client.todos.list(),
+        ]);
+
+        const listIdMap = new Map<string, string>();
+        const listsByTitle = new Map(
+          existingLists.map((l) => [l.title.toLowerCase(), l.id])
+        );
+        let createdLists = 0;
+
+        for (const list of parsed.data.lists) {
+          const existingById = existingLists.find((l) => l.id === list.id);
+          if (existingById) {
+            listIdMap.set(list.id, existingById.id);
+            continue;
+          }
+          const existingByTitle = listsByTitle.get(list.title.toLowerCase());
+          if (existingByTitle) {
+            listIdMap.set(list.id, existingByTitle);
+            continue;
+          }
+          const created = await client.todos.lists.create({
+            id: list.id,
+            title: list.title,
+            description: list.description,
+            color: list.color,
+            sortOrder: list.sortOrder,
+          });
+          listIdMap.set(list.id, created.id);
+          listsByTitle.set(created.title.toLowerCase(), created.id);
+          createdLists += 1;
+        }
+
+        const existingTodoIds = new Set(existingTodos.map((t) => t.id));
+        let importedTodos = 0;
+        let skippedTodos = 0;
+
+        for (const item of parsed.data.todos) {
+          if (existingTodoIds.has(item.id)) {
+            skippedTodos += 1;
+            continue;
+          }
+          await client.todos.create({
+            id: item.id,
+            listId: item.listId ? (listIdMap.get(item.listId) ?? null) : null,
+            heading: item.heading,
+            title: item.title,
+            notes: item.notes,
+            status: item.status,
+            whenBucket: item.whenBucket,
+            scheduledDate: item.scheduledDate,
+            deadline: item.deadline,
+            checklist: item.checklist,
+            tagIds: item.tagIds,
+            sortOrder: item.sortOrder,
+          });
+          importedTodos += 1;
+        }
+
+        await resetCollectionsForSessionChange();
+        setSummary({ importedTodos, createdLists, skippedTodos });
+        toast.success(
+          `Imported ${importedTodos} to-dos${createdLists > 0 ? ` and ${createdLists} lists` : ""}`
+        );
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : "Could not import to-do backup"
+        );
+      } finally {
+        setIsImporting(false);
+      }
+    },
+    []
+  );
+
+  return (
+    <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 text-foreground">
+          <CheckSquare className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div>
+            <h3 className="font-medium text-base text-foreground">
+              Export &amp; import to-dos (JSON)
+            </h3>
+            <p className="mt-0.5 text-muted-foreground text-xs">
+              Back up all to-dos, sub-checklists, notes, and custom lists to a
+              JSON file, or restore them into your workspace.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              disabled={isExporting || isImporting}
+              onClick={handleExportTodos}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <Download className="size-3.5" />
+              <span>{isExporting ? "Exporting..." : "Export to-dos JSON"}</span>
+            </Button>
+
+            <input
+              accept=".json,application/json"
+              className="hidden"
+              onChange={handleImportTodoFile}
+              ref={todoFileInputRef}
+              type="file"
+            />
+            <Button
+              disabled={isExporting || isImporting}
+              onClick={() => todoFileInputRef.current?.click()}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <Upload className="size-3.5" />
+              <span>{isImporting ? "Importing..." : "Import to-dos JSON"}</span>
+            </Button>
+          </div>
+
+          {summary ? (
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-foreground text-xs">
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>
+                Imported {summary.importedTodos} to-dos
+                {summary.createdLists > 0
+                  ? `, created ${summary.createdLists} lists`
+                  : ""}
+                {summary.skippedTodos > 0
+                  ? `, skipped ${summary.skippedTodos} duplicates`
+                  : ""}
+                .
+              </span>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ImportExportSettingsPage() {
   return (
     <section aria-labelledby="import-export-heading" className="space-y-6">
@@ -399,14 +620,15 @@ function ImportExportSettingsPage() {
           Import &amp; Export
         </h2>
         <p className="text-muted-foreground text-sm">
-          Back up your memos to a portable CSV file or restore them into any
-          Kiroku workspace using the same CSV schema.
+          Back up your memos and to-dos to portable files or restore them into
+          any Kiroku workspace.
         </p>
       </div>
 
       <div className="space-y-4">
         <ExportCsvSection />
         <ImportCsvSection />
+        <TodoBackupSection />
       </div>
     </section>
   );

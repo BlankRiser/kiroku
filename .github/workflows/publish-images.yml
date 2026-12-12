@@ -56,5 +56,6 @@ jobs:
           labels: ${{ steps.metadata.outputs.labels }}
           build-args: |
             VITE_SERVER_URL=http://localhost:3000
+            VITE_APP_VERSION=${{ github.ref_name }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}

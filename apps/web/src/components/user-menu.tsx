@@ -14,8 +14,8 @@ import {
   SidebarMenuItem,
 } from "@kiroku/ui/components/sidebar";
 import { Skeleton } from "@kiroku/ui/components/skeleton";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, LogIn, LogOut } from "lucide-react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { ChevronsUpDown, LogIn, LogOut, Star } from "lucide-react";
 import { useCallback } from "react";
 
 import { authClient } from "@/lib/auth-client";
@@ -35,6 +35,9 @@ function getInitials(name: string | null | undefined, email?: string | null) {
 
 export default function UserMenu() {
   const navigate = useNavigate();
+  const currentHref = useRouterState({
+    select: (state) => state.location.href,
+  });
   const { data: session, isPending } = authClient.useSession();
 
   const handleSignOut = useCallback(() => {
@@ -56,11 +59,20 @@ export default function UserMenu() {
   }
 
   if (!session) {
+    const redirectTarget =
+      currentHref && currentHref !== "/" && !currentHref.startsWith("/login")
+        ? currentHref
+        : undefined;
     return (
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton
-            render={<Link to="/login" />}
+            render={
+              <Link
+                search={redirectTarget ? { redirect: redirectTarget } : {}}
+                to="/login"
+              />
+            }
             tooltip="Sign in"
             variant="outline"
           >
@@ -124,6 +136,18 @@ export default function UserMenu() {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem
+                render={
+                  <a
+                    href="https://github.com/blankriser/kiroku"
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  />
+                }
+              >
+                <Star className="size-4" />
+                <span>Star us on GitHub</span>
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleSignOut} variant="destructive">
                 <LogOut className="size-4" />
                 <span>Sign Out</span>

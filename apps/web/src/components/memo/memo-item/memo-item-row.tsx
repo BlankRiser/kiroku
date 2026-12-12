@@ -15,6 +15,7 @@ import {
 } from "@kiroku/shared/utils/dates";
 import { Badge } from "@kiroku/ui/components/badge";
 import { Button } from "@kiroku/ui/components/button";
+import { Checkbox } from "@kiroku/ui/components/checkbox";
 import { ScrollArea } from "@kiroku/ui/components/scroll-area";
 import {
   Tooltip,
@@ -45,6 +46,8 @@ import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { memosCollection } from "@/lib/collections";
 
 interface MemoItemRowProps {
+  isBatchMode?: boolean;
+  isBatchSelected?: boolean;
   isEditing: boolean;
   isHighlighted: boolean;
   isPending: boolean;
@@ -53,6 +56,7 @@ interface MemoItemRowProps {
   onCancelEdit: () => void;
   onStartEdit: (memoId: string) => void;
   onTagClick: (tagId: string) => void;
+  onToggleBatchSelect?: (memoId: string) => void;
   onViewInTimeline?: (memoId: string) => void;
   previewLayout?: MemoPreviewLayout;
   selectedTagIds: readonly string[];
@@ -518,6 +522,9 @@ export const MemoItemRow = memo(function MemoItemRowInner({
   isEditing,
   isPending,
   isHighlighted,
+  isBatchMode = false,
+  isBatchSelected = false,
+  onToggleBatchSelect,
   onStartEdit,
   onCancelEdit,
   onTagClick,
@@ -756,19 +763,31 @@ export const MemoItemRow = memo(function MemoItemRowInner({
 
   return (
     <article
-      className={getMemoRowClassName(isSelected, isHighlighted)}
+      className={cn(
+        getMemoRowClassName(isSelected, isHighlighted),
+        isBatchSelected && "bg-primary/5 ring-1 ring-primary/40"
+      )}
       data-memo-id={item.id}
       data-selected={isSelected ? "true" : "false"}
     >
       <div className="mb-2 flex items-center justify-between gap-3">
-        <MemoHeaderMeta
-          dotClass={dotClass}
-          isLockedEntry={isLockedEntry}
-          isPending={isPending}
-          item={item}
-          onViewClick={handleViewClick}
-          onViewInTimeline={onViewInTimeline}
-        />
+        <div className="flex min-w-0 items-center gap-2.5">
+          {isBatchMode ? (
+            <Checkbox
+              aria-label="Select memo"
+              checked={isBatchSelected}
+              onCheckedChange={() => onToggleBatchSelect?.(item.id)}
+            />
+          ) : null}
+          <MemoHeaderMeta
+            dotClass={dotClass}
+            isLockedEntry={isLockedEntry}
+            isPending={isPending}
+            item={item}
+            onViewClick={handleViewClick}
+            onViewInTimeline={onViewInTimeline}
+          />
+        </div>
 
         {isEditing ? null : (
           <div className="flex items-center gap-0.5">

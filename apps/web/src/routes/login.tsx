@@ -1,17 +1,35 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { Feather } from "lucide-react";
 import { useState } from "react";
+import z from "zod";
 
 import { AuthThemeToggle } from "@/components/auth-theme-toggle";
 import SignInForm from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
 
+function sanitizeRedirectPath(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (!(trimmed.startsWith("/") && !trimmed.startsWith("//"))) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+const loginSearchSchema = z.object({
+  redirect: z.preprocess(sanitizeRedirectPath, z.string().optional()),
+});
+
 export const Route = createFileRoute("/login")({
+  validateSearch: loginSearchSchema,
   component: RouteComponent,
 });
 
 function RouteComponent() {
-  const [showSignIn, setShowSignIn] = useState(false);
+  const [showSignIn, setShowSignIn] = useState(true);
+  const { redirect } = useSearch({ from: "/login" });
 
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
@@ -45,9 +63,15 @@ function RouteComponent() {
 
           <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
             {showSignIn ? (
-              <SignInForm onSwitchToSignUp={() => setShowSignIn(false)} />
+              <SignInForm
+                onSwitchToSignUp={() => setShowSignIn(false)}
+                redirectTo={redirect}
+              />
             ) : (
-              <SignUpForm onSwitchToSignIn={() => setShowSignIn(true)} />
+              <SignUpForm
+                onSwitchToSignIn={() => setShowSignIn(true)}
+                redirectTo={redirect}
+              />
             )}
           </div>
 

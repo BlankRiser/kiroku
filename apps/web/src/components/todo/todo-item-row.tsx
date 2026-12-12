@@ -170,6 +170,20 @@ function TodoExpandedEditor({
     [onUpdate, todo.checklist, todo.id]
   );
 
+  const handleRenameChecklistItem = useCallback(
+    (itemId: string, nextTitle: string) => {
+      const trimmed = nextTitle.trim();
+      if (!trimmed) {
+        return;
+      }
+      const next = todo.checklist.map((item) =>
+        item.id === itemId ? { ...item, title: trimmed } : item
+      );
+      onUpdate(todo.id, { checklist: next });
+    },
+    [onUpdate, todo.checklist, todo.id]
+  );
+
   const handleSelectEndDatePreset = useCallback(
     (preset: EndDatePreset) => {
       setDatePresetId(preset.id);
@@ -333,14 +347,36 @@ function TodoExpandedEditor({
                   size="sm"
                   status={item.completed ? "completed" : "open"}
                 />
-                <span
+                <input
+                  aria-label="Checklist item title"
                   className={cn(
-                    "flex-1 text-[13px]",
+                    "min-w-0 flex-1 rounded-sm bg-transparent text-[13px] outline-none focus-visible:outline-2 focus-visible:outline-ring",
                     item.completed && "text-muted-foreground line-through"
                   )}
-                >
-                  {item.title}
-                </span>
+                  defaultValue={item.title}
+                  key={`${item.id}:${item.title}`}
+                  onBlur={(e) => {
+                    const trimmed = e.currentTarget.value.trim();
+                    if (!trimmed) {
+                      e.currentTarget.value = item.title;
+                      return;
+                    }
+                    if (trimmed !== item.title) {
+                      handleRenameChecklistItem(item.id, trimmed);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.currentTarget.value = item.title;
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  type="text"
+                />
                 <button
                   aria-label="Remove checklist item"
                   className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/check:opacity-100"
@@ -711,6 +747,13 @@ export const TodoItemRow = memo(function TodoItemRow({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
+                  {todo.status === "canceled" ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground">
+                      <Ban className="size-3" />
+                      <span>Canceled</span>
+                    </span>
+                  ) : null}
+
                   {isPastIncomplete ? (
                     <span className="inline-flex items-center gap-1 rounded-md bg-destructive/12 px-1.5 py-0.5 font-medium text-[11px] text-destructive">
                       <AlertTriangle className="size-3" />

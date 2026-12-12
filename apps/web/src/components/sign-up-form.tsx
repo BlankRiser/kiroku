@@ -13,8 +13,10 @@ import Loader from "./loader";
 
 export default function SignUpForm({
   onSwitchToSignIn,
+  redirectTo,
 }: {
   onSwitchToSignIn: () => void;
+  redirectTo?: string;
 }) {
   const navigate = useNavigate({
     from: "/",
@@ -36,9 +38,9 @@ export default function SignUpForm({
         },
         {
           onSuccess: () => {
-            void resetCollectionsForSessionChange();
+            resetCollectionsForSessionChange().catch(() => undefined);
             navigate({
-              to: "/",
+              href: redirectTo || "/",
             });
             toast.success("Sign up successful");
           },

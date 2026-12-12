@@ -1,3 +1,8 @@
+import {
+  deleteMemoOptimistic,
+  setMemoPrivacyOptimistic,
+  setMemoTagsOptimistic,
+} from "@kiroku/query-collections/mutations/memo-mutations";
 import type {
   MemoItem,
   MemoPreviewLayout,
@@ -9,23 +14,44 @@ import {
   getLocalDayKey,
 } from "@kiroku/shared/utils/dates";
 import { Button } from "@kiroku/ui/components/button";
+import { Calendar } from "@kiroku/ui/components/calendar";
 import { FieldGroup } from "@kiroku/ui/components/field";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@kiroku/ui/components/popover";
 import { ScrollArea } from "@kiroku/ui/components/scroll-area";
 import { Skeleton } from "@kiroku/ui/components/skeleton";
 import { and, eq, gte, type IR, ilike, lte } from "@tanstack/db";
 import { useLiveInfiniteQuery, useLiveQuery } from "@tanstack/react-db";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowUp, Loader2, Pin, Sparkles } from "lucide-react";
+import {
+  ArrowUp,
+  Calendar as CalendarIcon,
+  CheckSquare,
+  Hash,
+  History,
+  Loader2,
+  Lock,
+  LockOpen,
+  Pin,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { MemoComposer } from "@/components/memo/composer/memo-composer";
 import { handleDeleteMemoWithUndo } from "@/components/memo/memo-actions/memo-actions-menu";
 import { MemoItemRow } from "@/components/memo/memo-item/memo-item-row";
 import { SearchFilterBar } from "@/components/search/search-filter-bar";
+import { TagPickerPopover } from "@/components/tags/tag-picker-popover";
 import { useMemoWorkspace } from "@/hooks/use-memo-workspace";
 import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { memosCollection, tagsCollection } from "@/lib/collections";
@@ -155,10 +181,13 @@ function TimelineRowView({
   editingMemoId,
   hasActiveFilters,
   highlightedMemoId,
+  isBatchMode,
+  isBatchSelected,
   isFetchingNextPage,
   onCancelEdit,
   onFetchNextClick,
   onStartEditMemo,
+  onToggleBatchSelect,
   onToggleTagFilter,
   onViewInTimeline,
   pendingMemoIds,
@@ -171,10 +200,13 @@ function TimelineRowView({
   editingMemoId: string | null;
   hasActiveFilters: boolean;
   highlightedMemoId: string | null;
+  isBatchMode: boolean;
+  isBatchSelected: boolean;
   isFetchingNextPage: boolean;
   onCancelEdit: () => void;
   onFetchNextClick: () => void;
   onStartEditMemo: (memoId: string) => void;
+  onToggleBatchSelect: (memoId: string) => void;
   onToggleTagFilter: (tagId: string) => void;
   onViewInTimeline: (memoId: string) => void;
   pendingMemoIds: ReadonlySet<string>;
@@ -217,6 +249,8 @@ function TimelineRowView({
     return (
       <div className="pb-1">
         <MemoItemRow
+          isBatchMode={isBatchMode}
+          isBatchSelected={isBatchSelected}
           isEditing={editingMemoId === row.memo.id}
           isHighlighted={highlightedMemoId === row.memo.id}
           isPending={pendingMemoIds.has(row.memo.id)}
@@ -225,6 +259,7 @@ function TimelineRowView({
           onCancelEdit={onCancelEdit}
           onStartEdit={onStartEditMemo}
           onTagClick={onToggleTagFilter}
+          onToggleBatchSelect={onToggleBatchSelect}
           onViewInTimeline={hasActiveFilters ? onViewInTimeline : undefined}
           previewLayout={previewLayout}
           selectedTagIds={selectedTagIds}
@@ -331,6 +366,9 @@ export function MemoTimeline() {
     datePreset,
     customDateFrom,
     customDateTo,
+    setDatePreset,
+    setCustomDateFrom,
+    setCustomDateTo,
     focusedMemoId,
     hasActiveFilters,
     clearFilters,
@@ -344,11 +382,18 @@ export function MemoTimeline() {
     composerRef,
   } = useMemoWorkspace();
 
+  const queryClient = useQueryClient();
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
   const [showReturnToLatest, setShowReturnToLatest] = useState(false);
   const [pendingScrollToMemoId, setPendingScrollToMemoId] = useState<
     string | null
   >(null);
+  const [jumpDateOpen, setJumpDateOpen] = useState(false);
+  const [dismissedOnThisDay, setDismissedOnThisDay] = useState(false);
+  const [isBatchMode, setIsBatchMode] = useState(false);
+  const [batchSelectedIds, setBatchSelectedIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const memoDefaultsQuery = useQuery({
     ...orpc.preferences.getMemoDefaults.queryOptions(),
@@ -377,7 +422,7 @@ export function MemoTimeline() {
     [tags]
   );
 
-  const { isUnlocked } = usePrivateMemos();
+  const { isSignedIn, isUnlocked, ensurePinReady } = usePrivateMemos();
 
   const liveQueryKey = useMemo(
     () => [
@@ -745,6 +790,140 @@ export function MemoTimeline() {
     setEditingMemoId(null);
   }, [setEditingMemoId]);
 
+  const handleToggleBatchMode = useCallback(() => {
+    setIsBatchMode((prev) => {
+      if (prev) {
+        setBatchSelectedIds(new Set());
+      }
+      return !prev;
+    });
+  }, []);
+
+  const handleToggleBatchSelect = useCallback((memoId: string) => {
+    setBatchSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(memoId)) {
+        next.delete(memoId);
+      } else {
+        next.add(memoId);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleBatchSelectAll = useCallback(() => {
+    setBatchSelectedIds(new Set(displayMemos.map((m) => m.id)));
+  }, [displayMemos]);
+
+  const handleBatchClear = useCallback(() => {
+    setBatchSelectedIds(new Set());
+  }, []);
+
+  const handleBatchAddTags = useCallback(
+    (tagIdsToAdd: string[]) => {
+      if (tagIdsToAdd.length === 0 || batchSelectedIds.size === 0) {
+        return;
+      }
+      const selected = displayMemos.filter((m) => batchSelectedIds.has(m.id));
+      for (const item of selected) {
+        const mergedTagIds = [...new Set([...item.tagIds, ...tagIdsToAdd])];
+        const tagNames = mergedTagIds
+          .map((id) => tagsById.get(id)?.name ?? "")
+          .filter(Boolean);
+        setMemoTagsOptimistic(
+          memosCollection,
+          item.id,
+          mergedTagIds,
+          tagNames
+        );
+      }
+      toast.success(`Updated tags on ${selected.length} memos`);
+    },
+    [batchSelectedIds, displayMemos, tagsById]
+  );
+
+  const handleBatchSetPrivacy = useCallback(
+    async (nextPrivate: boolean) => {
+      if (!isSignedIn || batchSelectedIds.size === 0) {
+        return;
+      }
+      if (nextPrivate) {
+        const ready = await ensurePinReady();
+        if (!ready) {
+          return;
+        }
+      }
+      const selected = displayMemos.filter(
+        (m) => batchSelectedIds.has(m.id) && !m.isLocked
+      );
+      await Promise.allSettled(
+        selected.map((item) =>
+          setMemoPrivacyOptimistic(memosCollection, item.id, {
+            isPrivate: nextPrivate,
+            isUnlocked,
+          }).when("settled")
+        )
+      );
+      await queryClient.invalidateQueries({ queryKey: ["privacy"] });
+      toast.success(
+        nextPrivate
+          ? `Marked ${selected.length} memos private`
+          : `Made ${selected.length} memos public`
+      );
+    },
+    [
+      batchSelectedIds,
+      displayMemos,
+      ensurePinReady,
+      isSignedIn,
+      isUnlocked,
+      queryClient,
+    ]
+  );
+
+  const handleBatchDelete = useCallback(() => {
+    if (batchSelectedIds.size === 0) {
+      return;
+    }
+    const count = batchSelectedIds.size;
+    for (const id of batchSelectedIds) {
+      deleteMemoOptimistic(memosCollection, id);
+    }
+    setBatchSelectedIds(new Set());
+    setIsBatchMode(false);
+    toast.success(`Deleted ${count} ${count === 1 ? "memo" : "memos"}`);
+  }, [batchSelectedIds]);
+
+  const handleJumpToDate = useCallback(
+    (date: Date | undefined) => {
+      if (!date) {
+        return;
+      }
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      const dayKey = `${year}-${month}-${day}`;
+      setDatePreset("custom");
+      setCustomDateFrom(dayKey);
+      setCustomDateTo(dayKey);
+      setJumpDateOpen(false);
+    },
+    [setCustomDateFrom, setCustomDateTo, setDatePreset]
+  );
+
+  const onThisDayMemos = useMemo(() => {
+    if (hasActiveFilters || dismissedOnThisDay) {
+      return [];
+    }
+    const todayKey = getLocalDayKey(new Date().toISOString());
+    const todayYear = todayKey.slice(0, 4);
+    const todayMonthDay = todayKey.slice(5);
+    return displayMemos.filter((m) => {
+      const key = getLocalDayKey(m.createdAt);
+      return key.slice(5) === todayMonthDay && key.slice(0, 4) < todayYear;
+    });
+  }, [dismissedOnThisDay, displayMemos, hasActiveFilters]);
+
   const totalSize = virtualizer.getTotalSize();
   const containerStyle = useMemo(
     () => ({ height: `${totalSize}px` }),
@@ -768,7 +947,175 @@ export function MemoTimeline() {
                 resultCount={displayMemos.length}
                 tagsById={tagsById}
               />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Popover onOpenChange={setJumpDateOpen} open={jumpDateOpen}>
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          className="gap-1.5 text-muted-foreground hover:text-foreground"
+                          size="xs"
+                          type="button"
+                          variant="ghost"
+                        />
+                      }
+                    >
+                      <CalendarIcon className="size-3.5" />
+                      <span>Jump to date</span>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-auto p-2.5">
+                      <Calendar
+                        mode="single"
+                        onSelect={handleJumpToDate}
+                      />
+                    </PopoverContent>
+                  </Popover>
+
+                  <Button
+                    aria-pressed={isBatchMode}
+                    className={
+                      isBatchMode
+                        ? "gap-1.5 bg-secondary text-foreground"
+                        : "gap-1.5 text-muted-foreground hover:text-foreground"
+                    }
+                    onClick={handleToggleBatchMode}
+                    size="xs"
+                    type="button"
+                    variant={isBatchMode ? "secondary" : "ghost"}
+                  >
+                    <CheckSquare className="size-3.5" />
+                    <span>{isBatchMode ? "Done selecting" : "Select"}</span>
+                  </Button>
+                </div>
+
+                {isBatchMode ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="px-1 text-muted-foreground text-xs tabular-nums">
+                      {batchSelectedIds.size} selected
+                    </span>
+                    <Button
+                      onClick={handleBatchSelectAll}
+                      size="xs"
+                      type="button"
+                      variant="ghost"
+                    >
+                      All
+                    </Button>
+                    {batchSelectedIds.size > 0 ? (
+                      <>
+                        <Button
+                          onClick={handleBatchClear}
+                          size="xs"
+                          type="button"
+                          variant="ghost"
+                        >
+                          Clear
+                        </Button>
+                        <TagPickerPopover
+                          align="end"
+                          onChange={handleBatchAddTags}
+                          selectedTagIds={[]}
+                          trigger={
+                            <Button
+                              className="gap-1"
+                              size="xs"
+                              type="button"
+                              variant="outline"
+                            >
+                              <Hash className="size-3" />
+                              <span>Tag</span>
+                            </Button>
+                          }
+                        />
+                        {isSignedIn ? (
+                          <>
+                            <Button
+                              className="gap-1"
+                              onClick={() => {
+                                handleBatchSetPrivacy(true).catch(
+                                  () => undefined
+                                );
+                              }}
+                              size="xs"
+                              type="button"
+                              variant="outline"
+                            >
+                              <Lock className="size-3" />
+                              <span>Private</span>
+                            </Button>
+                            <Button
+                              className="gap-1"
+                              onClick={() => {
+                                handleBatchSetPrivacy(false).catch(
+                                  () => undefined
+                                );
+                              }}
+                              size="xs"
+                              type="button"
+                              variant="outline"
+                            >
+                              <LockOpen className="size-3" />
+                              <span>Public</span>
+                            </Button>
+                          </>
+                        ) : null}
+                        <Button
+                          className="gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={handleBatchDelete}
+                          size="xs"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Trash2 className="size-3" />
+                          <span>Delete</span>
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </FieldGroup>
+
+            {onThisDayMemos.length > 0 ? (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-accent/35 px-3.5 py-2.5 text-xs">
+                <div className="flex items-center gap-2 text-foreground">
+                  <History className="size-4 shrink-0 text-primary" />
+                  <span>
+                    <strong className="font-medium">On this day:</strong>{" "}
+                    {onThisDayMemos.length}{" "}
+                    {onThisDayMemos.length === 1 ? "memo" : "memos"} from
+                    previous years
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    onClick={() => {
+                      const first = onThisDayMemos[0];
+                      if (first) {
+                        const dayKey = getLocalDayKey(first.createdAt);
+                        setDatePreset("custom");
+                        setCustomDateFrom(dayKey);
+                        setCustomDateTo(dayKey);
+                      }
+                    }}
+                    size="xs"
+                    type="button"
+                    variant="outline"
+                  >
+                    View
+                  </Button>
+                  <button
+                    aria-label="Dismiss on this day"
+                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => setDismissedOnThisDay(true)}
+                    type="button"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
             {isInitialLoading ? (
               <div className="space-y-4 pt-2">
@@ -817,10 +1164,17 @@ export function MemoTimeline() {
                         editingMemoId={editingMemoId}
                         hasActiveFilters={hasActiveFilters}
                         highlightedMemoId={highlightedMemoId}
+                        isBatchMode={isBatchMode}
+                        isBatchSelected={
+                          row.type === "memo"
+                            ? batchSelectedIds.has(row.memo.id)
+                            : false
+                        }
                         isFetchingNextPage={isFetchingNextPage}
                         onCancelEdit={handleCancelEdit}
                         onFetchNextClick={handleFetchNextClick}
                         onStartEditMemo={handleStartEditMemo}
+                        onToggleBatchSelect={handleToggleBatchSelect}
                         onToggleTagFilter={toggleTagFilter}
                         onViewInTimeline={handleViewInTimeline}
                         pendingMemoIds={pendingMemoIds}

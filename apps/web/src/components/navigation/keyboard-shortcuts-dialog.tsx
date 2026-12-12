@@ -51,8 +51,10 @@ export const TODO_SHORTCUT_ITEMS: readonly ShortcutDefinition[] = [
   { key: "E", description: "Expand / collapse selected to-do" },
   { key: "Space", description: "Complete / reopen selected to-do" },
   { key: "X", description: "Complete / reopen selected to-do" },
+  { key: "C", description: "Cancel selected to-do" },
   { key: "/", description: "Focus to-do search" },
   { key: "Backspace", description: "Delete selected to-do" },
+  { key: "Delete", description: "Delete selected to-do" },
   { key: "Escape", description: "Collapse editor or clear search" },
   { key: "?", description: "Show keyboard shortcuts" },
 ] as const;

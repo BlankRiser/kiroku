@@ -5,6 +5,7 @@ import {
   setMemoTagsOptimistic,
 } from "@kiroku/query-collections/mutations/memo-mutations";
 import type { MemoItem, TagItem } from "@kiroku/shared/schemas/memo";
+import type { TodoChecklistItem } from "@kiroku/shared/schemas/todo";
 import { Button } from "@kiroku/ui/components/button";
 import {
   DropdownMenu,
@@ -13,7 +14,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@kiroku/ui/components/dropdown-menu";
+import { useNavigate } from "@tanstack/react-router";
 import {
+  CheckSquare,
   Copy,
   Hash,
   Link2,
@@ -27,7 +30,61 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 
 import { TagPickerPopover } from "@/components/tags/tag-picker-popover";
-import { memosCollection } from "@/lib/collections";
+import { getTodayIsoDate } from "@/components/todo/todo-constants";
+import { memosCollection, todosCollection } from "@/lib/collections";
+
+const TASK_LINE_REGEX = /^\s*[-*+]\s+\[([ xX])\]\s+(.+)$/;
+const HEADING_OR_BULLET_PREFIX_REGEX = /^(?:#+\s+|[-*+]\s+)/;
+
+function buildTodoFromMemoContent(rawContent: string): {
+  checklist: TodoChecklistItem[];
+  notes: string;
+  title: string;
+} {
+  const checklist: TodoChecklistItem[] = [];
+  const textLines: string[] = [];
+
+  for (const line of rawContent.split("\n")) {
+    const taskMatch = TASK_LINE_REGEX.exec(line);
+    if (taskMatch) {
+      const marker = taskMatch[1] ?? " ";
+      const itemTitle = (taskMatch[2] ?? "").trim();
+      if (itemTitle) {
+        checklist.push({
+          id: crypto.randomUUID(),
+          title: itemTitle,
+          completed: marker.toLowerCase() === "x",
+        });
+      }
+      continue;
+    }
+    textLines.push(line);
+  }
+
+  const firstNonEmptyIndex = textLines.findIndex(
+    (line) => line.trim().length > 0
+  );
+
+  if (firstNonEmptyIndex === -1) {
+    return {
+      title: "To-do from memo",
+      notes: "",
+      checklist,
+    };
+  }
+
+  const rawTitle = textLines[firstNonEmptyIndex]?.trim() ?? "";
+  const cleanedTitle = rawTitle
+    .replace(HEADING_OR_BULLET_PREFIX_REGEX, "")
+    .trim();
+  const title = cleanedTitle || "To-do from memo";
+  const notes = textLines
+    .slice(firstNonEmptyIndex + 1)
+    .join("\n")
+    .trim();
+
+  return { title, notes, checklist };
+}
 
 interface MemoActionsMenuProps {
   memo: MemoItem;
@@ -77,6 +134,8 @@ export function MemoActionsMenu({
   tagsById,
   onEdit,
 }: MemoActionsMenuProps) {
+  const navigate = useNavigate();
+
   const handleCopyContent = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(memo.content);
@@ -129,6 +188,40 @@ export function MemoActionsMenu({
       toast.error(nextPinned ? "Could not pin memo" : "Could not unpin memo");
     });
   }, [memo.id, memo.isPinned]);
+
+  const handleCreateTodo = useCallback(() => {
+    const { title, notes, checklist } = buildTodoFromMemoContent(memo.content);
+    const now = new Date().toISOString();
+    const todayIso = getTodayIsoDate();
+
+    todosCollection.insert({
+      id: crypto.randomUUID(),
+      userId: "local-workspace",
+      listId: null,
+      heading: null,
+      title,
+      notes,
+      status: "open",
+      whenBucket: "today",
+      scheduledDate: todayIso,
+      deadline: todayIso,
+      checklist,
+      tagIds: [],
+      sortOrder: 0,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    toast.success("Created to-do from memo", {
+      action: {
+        label: "View",
+        onClick: () => {
+          navigate({ to: "/todo" });
+        },
+      },
+    });
+  }, [memo.content, navigate]);
 
   return (
     <div className="flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/memo:opacity-100 sm:group-focus-within/memo:opacity-100">
@@ -186,6 +279,10 @@ export function MemoActionsMenu({
           <DropdownMenuItem onClick={handleEditClick}>
             <Pencil className="size-3.5" />
             <span>Edit</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={handleCreateTodo}>
+            <CheckSquare className="size-3.5" />
+            <span>Create to-do</span>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={handleCopyContent}>
             <Copy className="size-3.5" />
