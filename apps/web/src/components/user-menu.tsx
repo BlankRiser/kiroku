@@ -15,7 +15,7 @@ import {
 } from "@kiroku/ui/components/sidebar";
 import { Skeleton } from "@kiroku/ui/components/skeleton";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, LogIn, LogOut, Settings } from "lucide-react";
+import { ChevronsUpDown, LogIn, LogOut } from "lucide-react";
 import { useCallback } from "react";
 
 import { authClient } from "@/lib/auth-client";
@@ -123,11 +123,6 @@ export default function UserMenu() {
                   </span>
                 </div>
               </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem render={<Link to="/settings" />}>
-                <Settings className="size-4" />
-                <span>Settings</span>
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut} variant="destructive">
                 <LogOut className="size-4" />

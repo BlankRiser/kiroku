@@ -47,7 +47,7 @@ export const TODO_SHORTCUT_ITEMS: readonly ShortcutDefinition[] = [
   { key: "N", description: "Focus new to-do input" },
   { key: "J", description: "Move to next to-do" },
   { key: "K", description: "Move to previous to-do" },
-  { key: "Enter", description: "Expand / collapse selected to-do" },
+  { key: "Enter", description: "Complete / reopen selected to-do" },
   { key: "E", description: "Expand / collapse selected to-do" },
   { key: "Space", description: "Complete / reopen selected to-do" },
   { key: "X", description: "Complete / reopen selected to-do" },

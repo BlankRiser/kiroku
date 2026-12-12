@@ -10,6 +10,7 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Outlet,
+  useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { MotionConfig } from "motion/react";
@@ -113,6 +114,9 @@ function ThemedToaster() {
 function RootComponent() {
   const [client] = useState<AppRouterClient>(() => createORPCClient(link));
   useState(() => createTanstackQueryUtils(client));
+  const isLoginRoute = useRouterState({
+    select: (state) => state.location.pathname === "/login",
+  });
 
   return (
     <>
@@ -130,9 +134,13 @@ function RootComponent() {
             <TooltipProvider delay={250}>
               <PrivateMemosProvider>
                 <MemoWorkspaceProvider>
-                  <AppShell>
+                  {isLoginRoute ? (
                     <Outlet />
-                  </AppShell>
+                  ) : (
+                    <AppShell>
+                      <Outlet />
+                    </AppShell>
+                  )}
                   <PrivatePinDialogs />
                 </MemoWorkspaceProvider>
               </PrivateMemosProvider>

@@ -443,12 +443,31 @@ export function TodoWorkspace() {
   const handleDeleteTodo = useCallback(
     (id: string) => {
       const snapshot = todos.find((t) => t.id === id);
+      let nextSelectedId: string | null = null;
+      if (selectedTodoId === id) {
+        const currentIndex = selectableTodoIds.indexOf(id);
+        if (currentIndex !== -1) {
+          nextSelectedId =
+            selectableTodoIds[currentIndex + 1] ??
+            selectableTodoIds[currentIndex - 1] ??
+            null;
+        }
+      }
+
       todosCollection.delete(id);
       if (expandedTodoId === id) {
         setExpandedTodoId(null);
       }
       if (selectedTodoId === id) {
-        setSelectedTodoId(null);
+        setSelectedTodoId(nextSelectedId);
+        if (nextSelectedId) {
+          const rowIndex = virtualRows.findIndex(
+            (r) => r.kind === "todo" && r.todo.id === nextSelectedId
+          );
+          if (rowIndex >= 0) {
+            virtualizer.scrollToIndex(rowIndex, { align: "auto" });
+          }
+        }
       }
       if (snapshot) {
         toast.success("To-do deleted", {
@@ -461,7 +480,14 @@ export function TodoWorkspace() {
         });
       }
     },
-    [expandedTodoId, selectedTodoId, todos]
+    [
+      expandedTodoId,
+      selectableTodoIds,
+      selectedTodoId,
+      todos,
+      virtualRows,
+      virtualizer,
+    ]
   );
 
   const handleSaveList = useCallback(
@@ -575,12 +601,13 @@ export function TodoWorkspace() {
     {
       hotkey: "Enter",
       callback: () => {
-        if (!selectedTodoId) {
+        if (!selectedTodoId || expandedTodoId) {
           return;
         }
-        setExpandedTodoId((prev) =>
-          prev === selectedTodoId ? null : selectedTodoId
-        );
+        const item = todos.find((t) => t.id === selectedTodoId);
+        if (item) {
+          handleToggleComplete(item);
+        }
       },
     },
     {

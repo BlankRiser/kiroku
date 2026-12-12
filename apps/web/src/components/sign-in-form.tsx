@@ -59,11 +59,18 @@ export default function SignInForm({
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-6 text-center font-bold text-3xl">Welcome Back</h1>
+    <div className="w-full">
+      <div className="mb-7">
+        <h1 className="font-heading font-semibold text-2xl tracking-tight">
+          Welcome back
+        </h1>
+        <p className="mt-2 text-muted-foreground text-sm">
+          Sign in to pick up where your thoughts left off.
+        </p>
+      </div>
 
       <form
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -77,9 +84,11 @@ export default function SignInForm({
                 <Label htmlFor={field.name}>Email</Label>
                 <Input
                   id={field.name}
+                  autoComplete="email"
                   name={field.name}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="you@example.com"
                   type="email"
                   value={field.state.value}
                 />
@@ -100,9 +109,11 @@ export default function SignInForm({
                 <Label htmlFor={field.name}>Password</Label>
                 <Input
                   id={field.name}
+                  autoComplete="current-password"
                   name={field.name}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="Your password"
                   type="password"
                   value={field.state.value}
                 />
@@ -134,10 +145,17 @@ export default function SignInForm({
         </form.Subscribe>
       </form>
 
-      <div className="mt-4 text-center">
-        <Button onClick={onSwitchToSignUp} variant="link">
-          Need an account? Sign Up
-        </Button>
+      <div className="mt-6 border-border/70 border-t pt-5 text-center">
+        <p className="text-muted-foreground text-sm">
+          New to Kiroku?{" "}
+          <Button
+            className="h-auto p-0 font-medium text-primary underline-offset-4 hover:underline"
+            onClick={onSwitchToSignUp}
+            variant="link"
+          >
+            Create an account
+          </Button>
+        </p>
       </div>
     </div>
   );

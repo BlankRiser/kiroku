@@ -10,7 +10,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@kiroku/ui/components/popover";
+import { Separator } from "@kiroku/ui/components/separator";
 import { Textarea } from "@kiroku/ui/components/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@kiroku/ui/components/tooltip";
 import { cn } from "@kiroku/ui/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import {
@@ -177,122 +183,125 @@ export function TodoQuickAdd({
 
   return (
     <form
-      className="rounded-2xl border border-border/80 bg-card/90 p-3.5 shadow-xs transition-colors focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15"
+      aria-label="New to-do composer"
+      className="rounded-2xl border border-border bg-card/85 transition-all duration-150 hover:border-border/90 focus-within:border-ring/80 focus-within:shadow-sm focus-within:ring-3 focus-within:ring-ring/15"
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
         form.handleSubmit();
       }}
     >
-      <div className="flex items-center gap-2.5">
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <Plus className="size-3.5" />
-        </span>
-        <form.Field name="title">
-          {(field) => (
-            <input
-              aria-label="New to-do title"
-              className="w-full bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground/65"
-              onChange={(e) => field.handleChange(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  inputRef.current?.blur();
-                }
-              }}
-              placeholder="What needs to be done? (Ctrl/Cmd+N)"
-              ref={inputRef}
-              type="text"
-              value={field.state.value}
-            />
-          )}
-        </form.Field>
-      </div>
-
-      {/* Inline Sub-list Builder */}
-      {showSublist || checklist.length > 0 ? (
-        <div className="mt-2.5 ml-2.5 space-y-1.5 border-border/40 border-l pl-3">
-          {checklist.map((item) => (
-            <div
-              className="flex items-center justify-between gap-2 text-xs"
-              key={item.id}
-            >
-              <div className="flex items-center gap-2 text-foreground/85">
-                <span className="size-3 rounded-[3px] border border-muted-foreground/45" />
-                <span>{item.title}</span>
-              </div>
-              <button
-                aria-label="Remove sub-item"
-                className="rounded p-0.5 text-muted-foreground hover:text-destructive"
-                onClick={() => handleRemoveSubItem(item.id)}
-                type="button"
-              >
-                <X className="size-3" />
-              </button>
-            </div>
-          ))}
-          <div className="flex items-center gap-2">
-            <Plus className="size-3 shrink-0 text-muted-foreground/70" />
-            <input
-              className="w-full bg-transparent text-foreground text-xs outline-none placeholder:text-muted-foreground/60"
-              onChange={(e) => setSubItemDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleAddSubItem();
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  setShowSublist(false);
-                }
-              }}
-              placeholder="Add sub-item and press Enter..."
-              ref={sublistInputRef}
-              type="text"
-              value={subItemDraft}
-            />
-            {subItemDraft.trim() ? (
-              <Button
-                onClick={handleAddSubItem}
-                size="xs"
-                type="button"
-                variant="secondary"
-              >
-                Add
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {/* Inline Markdown Notes */}
-      {showNotes ? (
-        <form.Field name="notes">
-          {(field) => (
-            <div className="mt-2.5 pl-7.5">
-              <Textarea
-                className="min-h-16 resize-y border-border/60 bg-background/60 text-xs leading-relaxed"
+      <div className="px-3.5 pt-3 pb-2.5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <Plus className="size-3.5" />
+          </span>
+          <form.Field name="title">
+            {(field) => (
+              <input
+                aria-label="New to-do title"
+                className="w-full bg-transparent text-[15px] text-foreground leading-[1.6] outline-none placeholder:text-muted-foreground/65"
                 onChange={(e) => field.handleChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                  if (e.key === "Escape") {
                     e.preventDefault();
-                    form.handleSubmit();
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    setShowNotes(false);
+                    inputRef.current?.blur();
                   }
                 }}
-                placeholder="Notes in Markdown (**bold**, `code`, - lists, [link](url)...)"
-                ref={notesRef}
+                placeholder="What needs to be done?"
+                ref={inputRef}
+                type="text"
                 value={field.state.value}
               />
+            )}
+          </form.Field>
+        </div>
+
+        {/* Inline Sub-list Builder */}
+        {showSublist || checklist.length > 0 ? (
+          <div className="mt-2.5 ml-2.5 space-y-1.5 border-border/50 border-l pl-3">
+            {checklist.map((item) => (
+              <div
+                className="flex items-center justify-between gap-2 text-xs"
+                key={item.id}
+              >
+                <div className="flex items-center gap-2 text-foreground/85">
+                  <span className="size-3 rounded-[3px] border border-muted-foreground/45" />
+                  <span>{item.title}</span>
+                </div>
+                <button
+                  aria-label="Remove sub-item"
+                  className="rounded p-0.5 text-muted-foreground hover:text-destructive"
+                  onClick={() => handleRemoveSubItem(item.id)}
+                  type="button"
+                >
+                  <X className="size-3" />
+                </button>
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <Plus className="size-3 shrink-0 text-muted-foreground/70" />
+              <input
+                className="w-full bg-transparent text-foreground text-xs outline-none placeholder:text-muted-foreground/60"
+                onChange={(e) => setSubItemDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddSubItem();
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    setShowSublist(false);
+                  }
+                }}
+                placeholder="Add sub-item and press Enter..."
+                ref={sublistInputRef}
+                type="text"
+                value={subItemDraft}
+              />
+              {subItemDraft.trim() ? (
+                <Button
+                  onClick={handleAddSubItem}
+                  size="xs"
+                  type="button"
+                  variant="secondary"
+                >
+                  Add
+                </Button>
+              ) : null}
             </div>
-          )}
-        </form.Field>
-      ) : null}
+          </div>
+        ) : null}
+
+        {/* Inline Markdown Notes */}
+        {showNotes ? (
+          <form.Field name="notes">
+            {(field) => (
+              <div className="mt-2.5 pl-7.5">
+                <Textarea
+                  className="min-h-16 resize-y border-border/60 bg-background/60 text-xs leading-relaxed"
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      form.handleSubmit();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      setShowNotes(false);
+                    }
+                  }}
+                  placeholder="Notes in Markdown (**bold**, `code`, - lists, [link](url)...)"
+                  ref={notesRef}
+                  value={field.state.value}
+                />
+              </div>
+            )}
+          </form.Field>
+        ) : null}
+      </div>
 
       {/* Composer Toolbar */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-border/50 border-t pt-2.5">
-        <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-border/60 border-t px-3 py-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           <form.Subscribe selector={(s) => s.values.deadline}>
             {(deadline) => {
               const selectedDate = deadline
@@ -425,53 +434,97 @@ export function TodoQuickAdd({
             }}
           </form.Subscribe>
 
-          <Button
-            className={cn(
-              "gap-1 text-muted-foreground hover:text-foreground",
-              (showSublist || checklist.length > 0) &&
-                "bg-muted text-foreground"
-            )}
-            onClick={handleToggleSublist}
-            size="xs"
-            type="button"
-            variant="ghost"
-          >
-            <ListChecks className="size-3.5" />
-            <span>
-              {checklist.length > 0
-                ? `Sub-list (${checklist.length})`
-                : "Sub-list"}
-            </span>
-          </Button>
+          <Separator
+            className="mx-0.5 h-3.5 bg-border/70 data-vertical:self-center"
+            orientation="vertical"
+          />
 
-          <Button
-            className={cn(
-              "gap-1 text-muted-foreground hover:text-foreground",
-              showNotes && "bg-muted text-foreground"
-            )}
-            onClick={handleToggleNotes}
-            size="xs"
-            type="button"
-            variant="ghost"
-          >
-            <FileText className="size-3.5" />
-            <span>Notes</span>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-pressed={showSublist || checklist.length > 0}
+                  className={cn(
+                    "gap-1 border",
+                    showSublist || checklist.length > 0
+                      ? "border-border/80 bg-secondary text-foreground"
+                      : "border-transparent text-muted-foreground hover:border-border/60 hover:text-foreground"
+                  )}
+                  onClick={handleToggleSublist}
+                  size="xs"
+                  type="button"
+                  variant={
+                    showSublist || checklist.length > 0 ? "secondary" : "ghost"
+                  }
+                />
+              }
+            >
+              <ListChecks className="size-3.5" />
+              <span>
+                {checklist.length > 0
+                  ? `Sub-list (${checklist.length})`
+                  : "Sub-list"}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              Add checklist sub-items
+            </TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-pressed={showNotes}
+                  className={cn(
+                    "gap-1 border",
+                    showNotes
+                      ? "border-border/80 bg-secondary text-foreground"
+                      : "border-transparent text-muted-foreground hover:border-border/60 hover:text-foreground"
+                  )}
+                  onClick={handleToggleNotes}
+                  size="xs"
+                  type="button"
+                  variant={showNotes ? "secondary" : "ghost"}
+                />
+              }
+            >
+              <FileText className="size-3.5" />
+              <span>Notes</span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              Add Markdown notes to this to-do
+            </TooltipContent>
+          </Tooltip>
         </div>
 
-        <form.Subscribe selector={(s) => s.values.title}>
-          {(title) => (
-            <Button
-              className="gap-1"
-              disabled={!title.trim()}
-              size="xs"
-              type="submit"
-            >
-              <span>Add</span>
-              <CornerDownLeft className="size-3 opacity-75" />
-            </Button>
-          )}
-        </form.Subscribe>
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+            Enter ↵
+          </span>
+          <form.Subscribe selector={(s) => s.values.title}>
+            {(title) => (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      className="gap-1"
+                      disabled={!title.trim()}
+                      size="xs"
+                      type="submit"
+                    />
+                  }
+                >
+                  <span>Add</span>
+                  <CornerDownLeft className="size-3" />
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Add to-do (Enter · Ctrl/Cmd+N to focus)
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </form.Subscribe>
+        </div>
       </div>
     </form>
   );

@@ -62,11 +62,18 @@ export default function SignUpForm({
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-6 text-center font-bold text-3xl">Create Account</h1>
+    <div className="w-full">
+      <div className="mb-7">
+        <h1 className="font-heading font-semibold text-2xl tracking-tight">
+          Create your space
+        </h1>
+        <p className="mt-2 text-muted-foreground text-sm">
+          Start a private stream for everything worth remembering.
+        </p>
+      </div>
 
       <form
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -80,9 +87,11 @@ export default function SignUpForm({
                 <Label htmlFor={field.name}>Name</Label>
                 <Input
                   id={field.name}
+                  autoComplete="name"
                   name={field.name}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="Your name"
                   value={field.state.value}
                 />
                 {field.state.meta.errors.map((error) => (
@@ -102,9 +111,11 @@ export default function SignUpForm({
                 <Label htmlFor={field.name}>Email</Label>
                 <Input
                   id={field.name}
+                  autoComplete="email"
                   name={field.name}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="you@example.com"
                   type="email"
                   value={field.state.value}
                 />
@@ -125,9 +136,11 @@ export default function SignUpForm({
                 <Label htmlFor={field.name}>Password</Label>
                 <Input
                   id={field.name}
+                  autoComplete="new-password"
                   name={field.name}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="At least 8 characters"
                   type="password"
                   value={field.state.value}
                 />
@@ -159,10 +172,17 @@ export default function SignUpForm({
         </form.Subscribe>
       </form>
 
-      <div className="mt-4 text-center">
-        <Button onClick={onSwitchToSignIn} variant="link">
-          Already have an account? Sign In
-        </Button>
+      <div className="mt-6 border-border/70 border-t pt-5 text-center">
+        <p className="text-muted-foreground text-sm">
+          Already have an account?{" "}
+          <Button
+            className="h-auto p-0 font-medium text-primary underline-offset-4 hover:underline"
+            onClick={onSwitchToSignIn}
+            variant="link"
+          >
+            Sign in
+          </Button>
+        </p>
       </div>
     </div>
   );

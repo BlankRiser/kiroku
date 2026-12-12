@@ -12,14 +12,19 @@ import {
   PopoverTrigger,
 } from "@kiroku/ui/components/popover";
 import { Textarea } from "@kiroku/ui/components/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@kiroku/ui/components/tooltip";
 import { cn } from "@kiroku/ui/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useDebouncer } from "@tanstack/react-pacer";
 import {
   AlertTriangle,
+  Ban,
   Calendar as CalendarIcon,
   Check,
-  Eye,
   FileText,
   FolderKanban,
   ListChecks,
@@ -27,7 +32,6 @@ import {
   Plus,
   Trash2,
   X,
-  XCircle,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -92,9 +96,6 @@ function TodoExpandedEditor({
   onUpdate: (id: string, patch: TodoPatch) => void;
   todo: TodoItem;
 }) {
-  const [notesPreview, setNotesPreview] = useState(
-    Boolean(todo.notes.trim().length > 0)
-  );
   const [newCheckItem, setNewCheckItem] = useState("");
   const [dateOpen, setDateOpen] = useState(false);
   const [datePresetId, setDatePresetId] = useState<EndDatePreset["id"]>(
@@ -203,15 +204,15 @@ function TodoExpandedEditor({
   return (
     <motion.div
       animate={{ opacity: 1, y: 0 }}
-      className="my-1.5 rounded-2xl border border-ring/65 bg-card p-4 shadow-sm ring-2 ring-ring/15"
+      className="my-1.5 rounded-2xl border border-ring/65 bg-card px-3.5 py-3 shadow-sm ring-2 ring-ring/15 sm:px-4"
       exit={{ opacity: 0, y: -3 }}
       initial={{ opacity: 0, y: -3 }}
       onClick={(e) => e.stopPropagation()}
       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* Title Row */}
-      <div className="flex items-start gap-3">
-        <div className="pt-0.5">
+      <div className="flex items-center gap-3">
+        <div className="shrink-0">
           <TodoCheckbox
             accentColor={
               activeList
@@ -222,128 +223,99 @@ function TodoExpandedEditor({
             status={todo.status}
           />
         </div>
-        <form.Field name="title">
-          {(field) => (
-            <input
-              className={cn(
-                "w-full bg-transparent font-medium text-[15px] text-foreground outline-none placeholder:text-muted-foreground/60",
-                todo.status !== "open" && "text-muted-foreground line-through"
-              )}
-              onBlur={() => {
-                field.handleBlur();
-                textSaveDebouncer.cancel();
-                const trimmed = field.state.value.trim();
-                if (trimmed && trimmed !== todo.title) {
-                  onUpdate(todo.id, { title: trimmed });
-                }
-              }}
-              onChange={(e) => {
-                field.handleChange(e.target.value);
-                textSaveDebouncer.maybeExecute({ title: e.target.value });
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  onCollapse();
-                } else if (e.key === "Enter") {
-                  e.preventDefault();
+        <div className="min-w-0 flex-1">
+          <form.Field name="title">
+            {(field) => (
+              <input
+                className={cn(
+                  "w-full min-w-0 rounded-sm bg-transparent font-medium text-[15px] text-foreground outline-none placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-ring",
+                  todo.status !== "open" &&
+                    "text-muted-foreground line-through"
+                )}
+                onBlur={() => {
+                  field.handleBlur();
                   textSaveDebouncer.cancel();
                   const trimmed = field.state.value.trim();
                   if (trimmed && trimmed !== todo.title) {
                     onUpdate(todo.id, { title: trimmed });
                   }
-                  onCollapse();
-                }
-              }}
-              placeholder="To-do title..."
-              ref={titleInputRef}
-              type="text"
-              value={field.state.value}
-            />
-          )}
-        </form.Field>
-        <Button
-          aria-label="Done editing"
-          onClick={onCollapse}
-          size="xs"
-          type="button"
-          variant="ghost"
-        >
-          <Check className="size-3.5" />
-          <span>Done</span>
-        </Button>
-      </div>
-
-      {/* Markdown Notes */}
-      <div className="mt-3 pl-7.5">
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className="flex items-center gap-1.5 font-medium text-[11px] text-muted-foreground">
-            <FileText className="size-3" />
-            Notes (Markdown)
-          </span>
-          <button
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            onClick={() => setNotesPreview((prev) => !prev)}
-            type="button"
-          >
-            {notesPreview ? (
-              <>
-                <Pencil className="size-3" />
-                Edit
-              </>
-            ) : (
-              <>
-                <Eye className="size-3" />
-                Preview
-              </>
-            )}
-          </button>
-        </div>
-
-        <form.Field name="notes">
-          {(field) =>
-            notesPreview ? (
-              <div
-                className="min-h-10 cursor-text rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-sm"
-                onClick={() => {
-                  if (!field.state.value.trim()) {
-                    setNotesPreview(false);
-                  }
-                }}
-              >
-                {field.state.value.trim() ? (
-                  <MemoMarkdown content={field.state.value} />
-                ) : (
-                  <p className="text-muted-foreground/70 text-xs">
-                    Click to add Markdown notes...
-                  </p>
-                )}
-              </div>
-            ) : (
-              <Textarea
-                className="min-h-20 resize-y border-border/60 bg-background/70 text-xs leading-relaxed"
-                onBlur={() => {
-                  field.handleBlur();
-                  textSaveDebouncer.cancel();
-                  if (field.state.value !== todo.notes) {
-                    onUpdate(todo.id, { notes: field.state.value });
-                  }
                 }}
                 onChange={(e) => {
                   field.handleChange(e.target.value);
-                  textSaveDebouncer.maybeExecute({ notes: e.target.value });
+                  textSaveDebouncer.maybeExecute({ title: e.target.value });
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
                     e.preventDefault();
                     onCollapse();
+                  } else if (e.key === "Enter") {
+                    e.preventDefault();
+                    textSaveDebouncer.cancel();
+                    const trimmed = field.state.value.trim();
+                    if (trimmed && trimmed !== todo.title) {
+                      onUpdate(todo.id, { title: trimmed });
+                    }
+                    onCollapse();
                   }
                 }}
-                placeholder="Write notes in Markdown (**bold**, `code`, - lists, [links](https://...))"
+                placeholder="To-do title..."
+                ref={titleInputRef}
+                type="text"
                 value={field.state.value}
               />
-            )
-          }
+            )}
+          </form.Field>
+        </div>
+        <Button
+          aria-label="Save changes"
+          onClick={async () => {
+            textSaveDebouncer.cancel();
+            await form.handleSubmit();
+            onCollapse();
+          }}
+          size="xs"
+          type="button"
+          variant="ghost"
+        >
+          <Check className="size-3.5" />
+          <span>Save</span>
+        </Button>
+      </div>
+
+      {/* Markdown Notes */}
+      <div className="mt-3 pl-7.5">
+        <div className="mb-1.5 flex items-center">
+          <span className="flex items-center gap-1.5 font-medium text-[11px] text-muted-foreground">
+            <FileText className="size-3" />
+            Notes (Markdown)
+          </span>
+        </div>
+
+        <form.Field name="notes">
+          {(field) => (
+            <Textarea
+              className="min-h-20 resize-y border-border/60 bg-background/70 text-xs leading-relaxed"
+              onBlur={() => {
+                field.handleBlur();
+                textSaveDebouncer.cancel();
+                if (field.state.value !== todo.notes) {
+                  onUpdate(todo.id, { notes: field.state.value });
+                }
+              }}
+              onChange={(e) => {
+                field.handleChange(e.target.value);
+                textSaveDebouncer.maybeExecute({ notes: e.target.value });
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  onCollapse();
+                }
+              }}
+              placeholder="Write notes in Markdown (**bold**, `code`, - lists, [links](https://...))"
+              value={field.state.value}
+            />
+          )}
         </form.Field>
       </div>
 
@@ -385,7 +357,7 @@ function TodoExpandedEditor({
         <div className="flex items-center gap-2 pt-0.5">
           <Plus className="size-3.5 shrink-0 text-muted-foreground/70" />
           <input
-            className="w-full bg-transparent text-foreground text-xs outline-none placeholder:text-muted-foreground/60"
+            className="w-full rounded-sm bg-transparent text-foreground text-xs outline-none placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-ring"
             onChange={(e) => setNewCheckItem(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -541,36 +513,89 @@ function TodoExpandedEditor({
 
         <div className="flex items-center gap-1">
           {todo.status === "open" ? (
-            <Button
-              className="gap-1 text-muted-foreground hover:text-foreground"
-              onClick={() =>
-                onUpdate(todo.id, {
-                  status: "canceled",
-                  completedAt: new Date().toISOString(),
-                })
-              }
-              size="xs"
-              title="Cancel to-do"
-              type="button"
-              variant="ghost"
-            >
-              <XCircle className="size-3.5" />
-              <span>Cancel</span>
-            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    aria-label="Cancel to-do"
+                    className="text-muted-foreground hover:text-foreground"
+                    onClick={() =>
+                      onUpdate(todo.id, {
+                        status: "canceled",
+                        completedAt: new Date().toISOString(),
+                      })
+                    }
+                    size="xs"
+                    type="button"
+                    variant="ghost"
+                  />
+                }
+              >
+                <Ban className="size-3.5" />
+                <span>Cancel</span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                Mark this to-do as canceled without deleting it
+              </TooltipContent>
+            </Tooltip>
           ) : null}
-          <Button
-            className="text-muted-foreground hover:text-destructive"
-            onClick={() => onDelete(todo.id)}
-            size="xs"
-            title="Delete to-do"
-            type="button"
-            variant="ghost"
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label="Delete to-do"
+                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => onDelete(todo.id)}
+                  size="xs"
+                  type="button"
+                  variant="ghost"
+                />
+              }
+            >
+              <Trash2 className="size-3.5" />
+              <span>Delete</span>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              Permanently delete this to-do
+            </TooltipContent>
+          </Tooltip>
         </div>
       </div>
     </motion.div>
+  );
+}
+
+function TodoNotesPreview({ notes }: { notes: string }) {
+  if (notes.trim().length === 0) {
+    return null;
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label="Preview notes"
+        className="inline-flex shrink-0 items-center justify-center rounded p-0.5 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        closeDelay={150}
+        delay={180}
+        onClick={(e) => e.stopPropagation()}
+        openOnHover
+        type="button"
+      >
+        <FileText className="size-3.5" />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="max-h-64 w-80 overflow-y-auto p-3 text-xs leading-relaxed"
+        onClick={(e) => e.stopPropagation()}
+        side="bottom"
+      >
+        <div className="mb-1.5 flex items-center gap-1.5 font-medium text-[11px] text-muted-foreground">
+          <FileText className="size-3" />
+          <span>Notes</span>
+        </div>
+        <MemoMarkdown content={notes} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -661,12 +686,7 @@ export const TodoItemRow = memo(function TodoItemRow({
                     {todo.title}
                   </span>
 
-                  {todo.notes.trim().length > 0 ? (
-                    <FileText
-                      aria-label="Has notes"
-                      className="size-3.5 shrink-0 text-muted-foreground/70"
-                    />
-                  ) : null}
+                  <TodoNotesPreview notes={todo.notes} />
 
                   {totalChecks > 0 ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted/80 px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground tabular-nums">
@@ -690,7 +710,7 @@ export const TodoItemRow = memo(function TodoItemRow({
                   ) : null}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1">
                   {isPastIncomplete ? (
                     <span className="inline-flex items-center gap-1 rounded-md bg-destructive/12 px-1.5 py-0.5 font-medium text-[11px] text-destructive">
                       <AlertTriangle className="size-3" />
@@ -698,18 +718,50 @@ export const TodoItemRow = memo(function TodoItemRow({
                     </span>
                   ) : null}
 
-                  <button
-                    aria-label="Edit to-do"
-                    className="rounded-md p-1 text-muted-foreground opacity-0 transition-all hover:bg-muted hover:text-foreground group-hover:opacity-100"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onExpand(todo.id);
-                    }}
-                    title="Edit to-do"
-                    type="button"
-                  >
-                    <Pencil className="size-3.5" />
-                  </button>
+                  {todo.status === "open" ? (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            aria-label="Cancel to-do"
+                            className="rounded-md p-1 text-muted-foreground opacity-0 transition-all hover:bg-muted hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onUpdate(todo.id, {
+                                status: "canceled",
+                                completedAt: new Date().toISOString(),
+                              });
+                            }}
+                            type="button"
+                          />
+                        }
+                      >
+                        <Ban className="size-3.5" />
+                      </TooltipTrigger>
+                      <TooltipContent side="top">
+                        Mark as canceled
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : null}
+
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          aria-label="Edit to-do"
+                          className="rounded-md p-1 text-muted-foreground opacity-0 transition-all hover:bg-muted hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onExpand(todo.id);
+                          }}
+                          type="button"
+                        />
+                      }
+                    >
+                      <Pencil className="size-3.5" />
+                    </TooltipTrigger>
+                    <TooltipContent side="top">Edit to-do</TooltipContent>
+                  </Tooltip>
                 </div>
               </div>
 

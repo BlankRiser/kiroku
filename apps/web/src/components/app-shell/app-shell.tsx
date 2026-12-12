@@ -53,26 +53,34 @@ const PRIMARY_NAV = [
     label: "Memos",
     icon: MessageSquareText,
     soon: false,
+    devOnly: false,
   },
   {
     to: "/notes",
     label: "Notes",
     icon: FileText,
     soon: true,
+    devOnly: true,
   },
   {
     to: "/todo",
     label: "To-do",
     icon: CheckSquare,
     soon: false,
+    devOnly: false,
   },
   {
     to: "/calendar",
     label: "Calendar",
     icon: CalendarDays,
     soon: true,
+    devOnly: true,
   },
 ] as const;
+
+const VISIBLE_PRIMARY_NAV = PRIMARY_NAV.filter(
+  (item) => import.meta.env.DEV || !item.devOnly
+);
 
 const SETTINGS_NAV = [
   {
@@ -114,8 +122,14 @@ const SETTINGS_NAV = [
 
 function AppSidebar() {
   const { setIsShortcutsOpen } = useMemoWorkspace();
-  const { isSignedIn, isUnlocked, privateMemoCount, toggleGlobalPrivateView } =
-    usePrivateMemos();
+  const {
+    hasPin,
+    isSignedIn,
+    isLoadingStatus,
+    isUnlocked,
+    privateMemoCount,
+    toggleGlobalPrivateView,
+  } = usePrivateMemos();
   const { setOpenMobile } = useSidebar();
   const matchRoute = useMatchRoute();
   const isMemosRoute = Boolean(matchRoute({ to: "/", fuzzy: false }));
@@ -134,6 +148,21 @@ function AppSidebar() {
     setOpenMobile(false);
     setIsShortcutsOpen(true);
   }, [setIsShortcutsOpen, setOpenMobile]);
+
+  const privateMemoActionLabel = isLoadingStatus
+    ? "Checking private memo status"
+    : !hasPin
+      ? "Set up a PIN for private memos"
+      : isUnlocked
+        ? "Hide private memos"
+        : "Unlock private memos";
+  const privateMemoStatus = isLoadingStatus
+    ? "Checking privacy status"
+    : !hasPin
+      ? "Set up a PIN to view them"
+      : isUnlocked
+        ? "Visible in your timeline"
+        : "Hidden until unlocked with PIN";
 
   return (
     <Sidebar collapsible="offcanvas">
@@ -214,7 +243,7 @@ function AppSidebar() {
             <SidebarGroup>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {PRIMARY_NAV.map((item) => {
+                  {VISIBLE_PRIMARY_NAV.map((item) => {
                     const Icon = item.icon;
                     const isActive = Boolean(
                       matchRoute({
@@ -290,10 +319,9 @@ function AppSidebar() {
 
         {isSignedIn ? (
           <Toggle
-            aria-label={
-              isUnlocked ? "Hide private memos" : "Show private memos"
-            }
-            className="h-8 w-full justify-between rounded-xl px-2.5 font-normal text-xs aria-pressed:border-primary/30 aria-pressed:bg-primary/12 aria-pressed:text-primary"
+            aria-label={privateMemoActionLabel}
+            className="h-auto min-h-12 w-full justify-between rounded-xl px-2.5 py-2 text-left aria-pressed:border-primary/30 aria-pressed:bg-primary/12"
+            disabled={isLoadingStatus}
             onPressedChange={handlePrivacyToggleChange}
             pressed={isUnlocked}
             size="sm"
@@ -305,13 +333,18 @@ function AppSidebar() {
               ) : (
                 <Lock className="size-3.5 shrink-0" />
               )}
-              <span className="truncate">Show private</span>
-            </span>
-            {privateMemoCount > 0 ? (
-              <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
-                {privateMemoCount}
+              <span className="grid min-w-0 gap-0.5">
+                <span className="truncate font-medium text-foreground text-xs">
+                  Private memos
+                </span>
+                <span className="truncate font-normal text-[10px] text-muted-foreground">
+                  {privateMemoStatus}
+                </span>
               </span>
-            ) : null}
+            </span>
+            <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+              {privateMemoCount}
+            </span>
           </Toggle>
         ) : null}
 
