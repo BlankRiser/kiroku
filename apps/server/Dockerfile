@@ -3,14 +3,14 @@ COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 
 COPY . .
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local \
-    --mount=type=secret,id=server_env,target=/app/apps/server/.env.local \
+RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=false \
+    --mount=type=secret,id=server_env,target=/app/apps/server/.env.local,required=false \
     --mount=type=cache,target=/root/.bun/install/cache \
     bun install
 
 ENV NODE_ENV=production
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local \
-    --mount=type=secret,id=server_env,target=/app/apps/server/.env.local \
+RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=false \
+    --mount=type=secret,id=server_env,target=/app/apps/server/.env.local,required=false \
     cd apps/server && bun run build
 
 FROM oven/bun:1-slim AS runner

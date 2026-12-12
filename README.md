@@ -179,6 +179,25 @@ curl -fsSL https://raw.githubusercontent.com/blankriser/kiroku/main/scripts/inst
 
 ## Manual Docker Setup
 
+### Published container images
+
+Each published GitHub release creates these GHCR images, tagged with the release version and `latest`:
+
+- `ghcr.io/blankriser/kiroku-server`
+- `ghcr.io/blankriser/kiroku-web`
+
+Use them in your own Compose file:
+
+```yaml
+services:
+  server:
+    image: ghcr.io/blankriser/kiroku-server:latest
+  web:
+    image: ghcr.io/blankriser/kiroku-web:latest
+```
+
+The web image is built with `VITE_SERVER_URL=http://localhost:3000`; rebuild it with the URL reachable by clients when hosting the API elsewhere. Set the GHCR packages' visibility to **Public** after their first release if users should be able to pull without authenticating.
+
 If you prefer cloning manually:
 
 ```bash

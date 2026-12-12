@@ -3,12 +3,12 @@ COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 
 COPY . .
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
+RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=false --mount=type=secret,id=server_env,target=/app/apps/server/.env.local,required=false --mount=type=cache,target=/root/.bun/install/cache bun install
 
 ARG VITE_SERVER_URL
 ENV VITE_SERVER_URL=${VITE_SERVER_URL}
 ENV NODE_ENV=production
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && bun run build
+RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=false --mount=type=secret,id=server_env,target=/app/apps/server/.env.local,required=false cd apps/web && bun run build
 
 FROM nginx:alpine AS runner
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
