@@ -246,7 +246,9 @@ POSTGRES_PASSWORD=replace-with-a-long-random-password
 BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters
 API_PORT=3000
 WEB_PORT=3001
+# Must use the same host port as API_PORT.
 BETTER_AUTH_URL=http://localhost:3000
+# Must use the same host port as WEB_PORT.
 CORS_ORIGIN=http://localhost:3001
 ```
 
@@ -256,7 +258,7 @@ Generate strong values for the two secrets with `openssl rand -hex 32`, then sta
 docker compose up -d
 ```
 
-Open the web app at [http://localhost:3001](http://localhost:3001). Set `API_PORT` and `WEB_PORT` in `.env` to choose different host ports, for example `API_PORT=3300` and `WEB_PORT=3301`. These map to container ports `3000` and `80`, which stay fixed. Update `BETTER_AUTH_URL` and `CORS_ORIGIN` to use your chosen ports, then apply the changes with `docker compose up -d`.
+Open the web app at [http://localhost:3001](http://localhost:3001). Set `API_PORT` and `WEB_PORT` in `.env` to choose different host ports, for example `API_PORT=3300` and `WEB_PORT=3301`. These map to container ports `3000` and `80`, which stay fixed. Set `BETTER_AUTH_URL` to the server URL using `API_PORT`, and `CORS_ORIGIN` to the web URL using `WEB_PORT`, then apply the changes with `docker compose up -d`.
 
 This published web image has `VITE_SERVER_URL=http://localhost:3000` built in. Changing `API_PORT` requires rebuilding the web image with `VITE_SERVER_URL` set to the matching API URL, since the browser calls that URL directly. This also means the default image is intended for access from the Docker host. For access through a domain or another device, rebuild the web image with an API URL reachable by each user's browser, and set `BETTER_AUTH_URL` and `CORS_ORIGIN` to the corresponding public API and web URLs. Also make the GHCR packages **Public** if Docker hosts should be able to pull without authenticating.
 
