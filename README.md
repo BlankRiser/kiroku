@@ -181,7 +181,7 @@ curl -fsSL https://raw.githubusercontent.com/blankriser/kiroku/main/scripts/inst
 
 ### Host with the published images
 
-The first release publishes `ghcr.io/blankriser/kiroku-server` and `ghcr.io/blankriser/kiroku-web`. Release `v0.0.1` is available with the `0.0.1` tag. The workflow also publishes `0.0`, `0`, and `latest`; pinning `0.0.1` keeps your deployment on that release.
+Releases publish `ghcr.io/blankriser/kiroku-server` and `ghcr.io/blankriser/kiroku-web` to GHCR with `latest` as well as version tags (e.g. `0.0.1`, `0.0`, `0`). The example below uses `latest` so you stay on the newest release; replace `latest` with a specific version tag if you prefer to pin a release.
 
 Create a directory for the deployment, then save the following as `compose.yaml` there:
 
@@ -205,7 +205,7 @@ services:
     restart: unless-stopped
 
   server:
-    image: ghcr.io/blankriser/kiroku-server:0.0.1
+    image: ghcr.io/blankriser/kiroku-server:latest
     depends_on:
       postgres:
         condition: service_healthy
@@ -227,7 +227,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ghcr.io/blankriser/kiroku-web:0.0.1
+    image: ghcr.io/blankriser/kiroku-web:latest
     depends_on:
       server:
         condition: service_healthy
