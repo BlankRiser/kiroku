@@ -39,13 +39,67 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       {
         name: "description",
         content:
-          "Minimal, keyboard-first personal productivity workspace for capturing thoughts, links, and Markdown memos.",
+          "Kiroku is a minimal, keyboard-first personal workspace to capture, organize, and protect the things worth remembering.",
+      },
+      {
+        name: "theme-color",
+        content: "#36493D",
+      },
+      {
+        property: "og:type",
+        content: "website",
+      },
+      {
+        property: "og:site_name",
+        content: "Kiroku",
+      },
+      {
+        property: "og:title",
+        content: "Kiroku — Personal Memo Stream",
+      },
+      {
+        property: "og:description",
+        content:
+          "Minimal, keyboard-first personal workspace for capturing thoughts, links, rich previews, and private PIN-protected memos.",
+      },
+      {
+        property: "og:image",
+        content: "/og-image.png",
+      },
+      {
+        name: "twitter:card",
+        content: "summary_large_image",
+      },
+      {
+        name: "twitter:title",
+        content: "Kiroku — Personal Memo Stream",
+      },
+      {
+        name: "twitter:description",
+        content:
+          "Minimal, keyboard-first personal workspace for capturing thoughts, links, rich previews, and private PIN-protected memos.",
+      },
+      {
+        name: "twitter:image",
+        content: "/og-image.png",
       },
     ],
     links: [
       {
         rel: "icon",
-        href: "/favicon.ico",
+        type: "image/svg+xml",
+        href: "/favicon.svg",
+      },
+      {
+        rel: "icon",
+        type: "image/png",
+        sizes: "192x192",
+        href: "/favicon-192.png",
+      },
+      {
+        rel: "apple-touch-icon",
+        sizes: "180x180",
+        href: "/apple-touch-icon.png",
       },
     ],
   }),

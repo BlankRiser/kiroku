@@ -1,55 +1,92 @@
 <!doctype html>
-<html lang="en" data-theme="paper">
+<html data-theme="paper" lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>kiroku</title>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>Kiroku — Personal Memo Stream</title>
+    <meta
+      content="Kiroku is a minimal, keyboard-first personal workspace to capture, organize, and protect the things worth remembering."
+      name="description"
+    >
+    <meta content="Kiroku" name="application-name">
+    <meta content="#36493D" name="theme-color">
+
+    <!-- Favicons -->
+    <link href="/favicon.svg" rel="icon" type="image/svg+xml">
+    <link href="/favicon-192.png" rel="icon" sizes="192x192" type="image/png">
+    <link href="/apple-touch-icon.png" rel="apple-touch-icon" sizes="180x180">
+
+    <!-- Open Graph -->
+    <meta content="website" property="og:type">
+    <meta content="Kiroku" property="og:site_name">
+    <meta content="Kiroku — Personal Memo Stream" property="og:title">
+    <meta
+      content="Minimal, keyboard-first personal workspace for capturing thoughts, links, rich previews, and private PIN-protected memos."
+      property="og:description"
+    >
+    <meta content="/og-image.png" property="og:image">
+    <meta content="1200" property="og:image:width">
+    <meta content="630" property="og:image:height">
+    <meta content="Kiroku feather logo and tagline" property="og:image:alt">
+
+    <!-- Twitter -->
+    <meta content="summary_large_image" name="twitter:card">
+    <meta content="Kiroku — Personal Memo Stream" name="twitter:title">
+    <meta
+      content="Minimal, keyboard-first personal workspace for capturing thoughts, links, rich previews, and private PIN-protected memos."
+      name="twitter:description"
+    >
+    <meta content="/og-image.png" name="twitter:image">
     <script>
-      (function () {
-        var themes = [
-          "paper",
-          "midnight",
-          "latte",
-          "mist",
-          "dusk",
-          "catppuccin",
-          "dracula",
-          "vesper",
-          "t3-chat",
-          "tokyo-night",
-          "nord",
-        ];
-        var modes = ["light", "dark", "system"];
-        var theme = "paper";
-        var mode = "light";
-        try {
-          var raw = localStorage.getItem("kiroku-theme-preferences");
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === "object") {
-              if (themes.indexOf(parsed.theme) !== -1) {
-                theme = parsed.theme;
-              }
-              if (modes.indexOf(parsed.mode) !== -1) {
-                mode = parsed.mode;
-              }
+    "use strict";
+    (() => {
+      const themes = [
+        "paper",
+        "midnight",
+        "latte",
+        "mist",
+        "dusk",
+        "catppuccin",
+        "dracula",
+        "vesper",
+        "t3-chat",
+        "tokyo-night",
+        "nord",
+      ];
+      const modes = ["light", "dark", "system"];
+      let theme = "paper";
+      let mode = "light";
+      try {
+        const raw = localStorage.getItem("kiroku-theme-preferences");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            const { theme: savedTheme, mode: savedMode } = parsed;
+            if (themes.includes(savedTheme)) {
+              theme = savedTheme;
+            }
+            if (modes.includes(savedMode)) {
+              mode = savedMode;
             }
           }
-        } catch (e) {}
-        var isDark =
-          mode === "dark" ||
-          (mode === "system" &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches);
-        var root = document.documentElement;
-        root.dataset.theme = theme;
-        root.classList.toggle("dark", isDark);
-        root.style.colorScheme = isDark ? "dark" : "light";
-      })();
+        }
+      } catch {
+        // Ignore storage read errors before hydration
+      }
+      const isDark =
+        mode === "dark" ||
+        (mode === "system" &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const root = document.documentElement;
+      root.dataset.theme = theme;
+      root.classList.toggle("dark", isDark);
+      root.style.colorScheme = isDark ? "dark" : "light";
+    })();
     </script>
   </head>
 
   <body>
     <div id="app"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script src="/src/main.tsx" type="module"></script>
   </body>
 </html>

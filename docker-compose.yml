@@ -1,6 +1,56 @@
 name: kiroku
 
 services:
+  postgres:
+    image: postgres:18
+    container_name: kiroku-postgres
+    environment:
+      POSTGRES_DB: kiroku
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - kiroku_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+      secrets:
+        - web_env
+        - server_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-3000}:3000"
+    env_file:
+      - path: apps/server/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/kiroku
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
   web:
     build:
       context: .
@@ -9,10 +59,13 @@ services:
         - web_env
         - server_env
       args:
-        VITE_SERVER_URL: http://localhost:3000
+        VITE_SERVER_URL: ${VITE_SERVER_URL:-http://localhost:3000}
     init: true
+    depends_on:
+      server:
+        condition: service_healthy
     ports:
-      - "3001:80"
+      - "${WEB_PORT:-3001}:80"
     env_file:
       - path: apps/web/.env
         required: false
@@ -22,24 +75,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    restart: unless-stopped
-
-  postgres:
-    image: postgres:18
-    container_name: kiroku-postgres
-    environment:
-      POSTGRES_DB: kiroku
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-    ports:
-      - "5432:5432"
-    volumes:
-      - kiroku_postgres_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     restart: unless-stopped
 
 volumes:
