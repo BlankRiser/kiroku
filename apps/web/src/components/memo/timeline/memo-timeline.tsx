@@ -1,4 +1,8 @@
-import type { MemoItem, TagItem } from "@kiroku/shared/schemas/memo";
+import type {
+  MemoItem,
+  MemoPreviewLayout,
+  TagItem,
+} from "@kiroku/shared/schemas/memo";
 import {
   formatDateGroupLabel,
   getDateRangeForPreset,
@@ -6,10 +10,11 @@ import {
 } from "@kiroku/shared/utils/dates";
 import { Button } from "@kiroku/ui/components/button";
 import { Skeleton } from "@kiroku/ui/components/skeleton";
-import { and, gte, type IR, ilike, lte } from "@tanstack/db";
+import { and, eq, gte, type IR, ilike, lte } from "@tanstack/db";
 import { useLiveInfiniteQuery, useLiveQuery } from "@tanstack/react-db";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useDebouncedValue } from "@tanstack/react-pacer";
+import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowUp, Loader2, Pin, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
@@ -22,6 +27,7 @@ import { SearchFilterBar } from "@/components/search/search-filter-bar";
 import { useMemoWorkspace } from "@/hooks/use-memo-workspace";
 import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { memosCollection, tagsCollection } from "@/lib/collections";
+import { orpc } from "@/utils/orpc";
 
 type TimelineRow =
   | {
@@ -154,6 +160,7 @@ function TimelineRowView({
   onToggleTagFilter,
   onViewInTimeline,
   pendingMemoIds,
+  previewLayout,
   row,
   selectedMemoId,
   selectedTagIds,
@@ -169,6 +176,7 @@ function TimelineRowView({
   onToggleTagFilter: (tagId: string) => void;
   onViewInTimeline: (memoId: string) => void;
   pendingMemoIds: ReadonlySet<string>;
+  previewLayout: MemoPreviewLayout;
   row: TimelineRow;
   selectedMemoId: string | null;
   selectedTagIds: readonly string[];
@@ -216,6 +224,7 @@ function TimelineRowView({
           onStartEdit={onStartEditMemo}
           onTagClick={onToggleTagFilter}
           onViewInTimeline={hasActiveFilters ? onViewInTimeline : undefined}
+          previewLayout={previewLayout}
           selectedTagIds={selectedTagIds}
           tagsById={tagsById}
         />
@@ -244,7 +253,75 @@ function TimelineRowView({
   );
 }
 
-export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
+function TimelineEmptyState({
+  clearFilters,
+  focusedMemoId,
+  hasActiveFilters,
+  onStartWritingClick,
+}: {
+  clearFilters: () => void;
+  focusedMemoId: string | null;
+  hasActiveFilters: boolean;
+  onStartWritingClick: () => void;
+}) {
+  return (
+    <motion.div
+      animate={{ opacity: 1, y: 0 }}
+      className="rounded-2xl border border-border/70 border-dashed bg-muted/25 px-6 py-10 text-center"
+      initial={{ opacity: 0, y: 6 }}
+      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+    >
+      {hasActiveFilters ? (
+        <div className="space-y-3">
+          <p className="font-medium text-foreground text-sm">
+            {focusedMemoId
+              ? "Linked memo could not be found"
+              : "No memos match your current filters"}
+          </p>
+          <p className="text-muted-foreground text-xs">
+            {focusedMemoId
+              ? "It may have been deleted or belong to another account."
+              : "Try adjusting your search query, tags, or date range."}
+          </p>
+          <Button
+            onClick={clearFilters}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            {focusedMemoId ? "Show all memos" : "Clear filters"}
+          </Button>
+        </div>
+      ) : (
+        <div className="mx-auto max-w-sm space-y-2.5">
+          <div className="mx-auto flex size-9 items-center justify-center rounded-xl bg-accent/60 text-primary">
+            <Sparkles className="size-4" />
+          </div>
+          <p className="font-medium text-foreground text-sm">
+            Your stream starts here
+          </p>
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            Type a quick thought, link, or Markdown checklist above and press{" "}
+            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
+              Enter
+            </kbd>{" "}
+            to save it immediately.
+          </p>
+          <Button
+            onClick={onStartWritingClick}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Start writing
+          </Button>
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+export function MemoTimeline() {
   const {
     searchQuery,
     selectedTagIds,
@@ -252,6 +329,7 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
     datePreset,
     customDateFrom,
     customDateTo,
+    focusedMemoId,
     hasActiveFilters,
     clearFilters,
     selectedMemoId,
@@ -268,13 +346,14 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
   const [showReturnToLatest, setShowReturnToLatest] = useState(false);
   const [pendingScrollToMemoId, setPendingScrollToMemoId] = useState<
     string | null
-  >(initialMemoId ?? null);
+  >(null);
 
-  useEffect(() => {
-    if (initialMemoId) {
-      setPendingScrollToMemoId(initialMemoId);
-    }
-  }, [initialMemoId]);
+  const memoDefaultsQuery = useQuery({
+    ...orpc.preferences.getMemoDefaults.queryOptions(),
+    staleTime: 30_000,
+  });
+  const previewLayout: MemoPreviewLayout =
+    memoDefaultsQuery.data?.memoPreviewLayout ?? "inline";
 
   const [debouncedSearchQuery, searchDebouncer] = useDebouncedValue(
     searchQuery,
@@ -301,13 +380,14 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
   const liveQueryKey = useMemo(
     () => [
       "memo-timeline",
+      focusedMemoId ?? "",
       trimmedSearch,
       [...selectedTagIds].sort().join(","),
       dateFrom ?? "",
       dateTo ?? "",
       isUnlocked ? "unlocked" : "locked",
     ],
-    [dateFrom, dateTo, isUnlocked, selectedTagIds, trimmedSearch]
+    [dateFrom, dateTo, focusedMemoId, isUnlocked, selectedTagIds, trimmedSearch]
   );
 
   const {
@@ -319,6 +399,14 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
   } = useLiveInfiniteQuery(
     (q) => {
       const base = q.from({ m: memosCollection });
+
+      if (focusedMemoId) {
+        return base
+          .where(({ m }) => eq(m.id, focusedMemoId))
+          .orderBy(({ m }) => m.isPinned, "desc")
+          .orderBy(({ m }) => m.createdAt, "desc")
+          .orderBy(({ m }) => m.id, "desc");
+      }
 
       const hasQueryFilters = Boolean(
         trimmedSearch || selectedTagIds.length > 0 || dateFrom || dateTo
@@ -484,6 +572,12 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
   const scrollToLatest = useCallback(() => {
     scrollParentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
+
+  useEffect(() => {
+    if (focusedMemoId) {
+      setSelectedMemoId(focusedMemoId);
+    }
+  }, [focusedMemoId, setSelectedMemoId]);
 
   useEffect(() => {
     if (!pendingScrollToMemoId) {
@@ -688,56 +782,12 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
           ) : null}
 
           {!isLoading && memos.length === 0 ? (
-            <motion.div
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-2xl border border-border/70 border-dashed bg-muted/25 px-6 py-10 text-center"
-              initial={{ opacity: 0, y: 6 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            >
-              {hasActiveFilters ? (
-                <div className="space-y-3">
-                  <p className="font-medium text-foreground text-sm">
-                    No memos match your current filters
-                  </p>
-                  <p className="text-muted-foreground text-xs">
-                    Try adjusting your search query, tags, or date range.
-                  </p>
-                  <Button
-                    onClick={clearFilters}
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                  >
-                    Clear filters
-                  </Button>
-                </div>
-              ) : (
-                <div className="mx-auto max-w-sm space-y-2.5">
-                  <div className="mx-auto flex size-9 items-center justify-center rounded-xl bg-accent/60 text-primary">
-                    <Sparkles className="size-4" />
-                  </div>
-                  <p className="font-medium text-foreground text-sm">
-                    Your stream starts here
-                  </p>
-                  <p className="text-muted-foreground text-xs leading-relaxed">
-                    Type a quick thought, link, or Markdown checklist above and
-                    press{" "}
-                    <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
-                      Enter
-                    </kbd>{" "}
-                    to save it immediately.
-                  </p>
-                  <Button
-                    onClick={handleStartWritingClick}
-                    size="xs"
-                    type="button"
-                    variant="outline"
-                  >
-                    Start writing
-                  </Button>
-                </div>
-              )}
-            </motion.div>
+            <TimelineEmptyState
+              clearFilters={clearFilters}
+              focusedMemoId={focusedMemoId}
+              hasActiveFilters={hasActiveFilters}
+              onStartWritingClick={handleStartWritingClick}
+            />
           ) : null}
 
           {rows.length > 0 ? (
@@ -769,6 +819,7 @@ export function MemoTimeline({ initialMemoId }: { initialMemoId?: string }) {
                       onToggleTagFilter={toggleTagFilter}
                       onViewInTimeline={handleViewInTimeline}
                       pendingMemoIds={pendingMemoIds}
+                      previewLayout={previewLayout}
                       row={row}
                       selectedMemoId={selectedMemoId}
                       selectedTagIds={selectedTagIds}

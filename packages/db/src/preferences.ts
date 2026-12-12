@@ -101,9 +101,18 @@ export async function upsertUserThemePreferences(
   };
 }
 
+export type MemoPreviewLayout = "inline" | "bottom";
+
 export interface StoredMemoDefaults {
   defaultMemoPrivate: boolean;
   defaultTagId: string | null;
+  memoPreviewLayout: MemoPreviewLayout;
+}
+
+function normalizeMemoPreviewLayout(
+  value: string | null | undefined
+): MemoPreviewLayout {
+  return value === "bottom" ? "bottom" : "inline";
 }
 
 export async function getUserMemoDefaults(
@@ -114,6 +123,7 @@ export async function getUserMemoDefaults(
     .select({
       defaultMemoPrivate: userPreferences.defaultMemoPrivate,
       defaultTagId: userPreferences.defaultTagId,
+      memoPreviewLayout: userPreferences.memoPreviewLayout,
     })
     .from(userPreferences)
     .where(eq(userPreferences.userId, userId))
@@ -122,13 +132,18 @@ export async function getUserMemoDefaults(
   return {
     defaultMemoPrivate: Boolean(row?.defaultMemoPrivate),
     defaultTagId: row?.defaultTagId ?? null,
+    memoPreviewLayout: normalizeMemoPreviewLayout(row?.memoPreviewLayout),
   };
 }
 
 export async function upsertUserMemoDefaults(
   db: Database,
   userId: string,
-  defaults: { defaultMemoPrivate: boolean; defaultTagId: string | null }
+  defaults: {
+    defaultMemoPrivate: boolean;
+    defaultTagId: string | null;
+    memoPreviewLayout?: MemoPreviewLayout;
+  }
 ): Promise<StoredMemoDefaults> {
   await ensureWorkspaceUser(db, userId);
 
@@ -142,27 +157,37 @@ export async function upsertUserMemoDefaults(
     validTagId = ownedTag?.id ?? null;
   }
 
+  const nextPreviewLayout = normalizeMemoPreviewLayout(
+    defaults.memoPreviewLayout
+  );
+
   const [row] = await db
     .insert(userPreferences)
     .values({
       userId,
       defaultMemoPrivate: defaults.defaultMemoPrivate,
       defaultTagId: validTagId,
+      memoPreviewLayout: nextPreviewLayout,
     })
     .onConflictDoUpdate({
       target: userPreferences.userId,
       set: {
         defaultMemoPrivate: defaults.defaultMemoPrivate,
         defaultTagId: validTagId,
+        ...(defaults.memoPreviewLayout === undefined
+          ? {}
+          : { memoPreviewLayout: nextPreviewLayout }),
       },
     })
     .returning({
       defaultMemoPrivate: userPreferences.defaultMemoPrivate,
       defaultTagId: userPreferences.defaultTagId,
+      memoPreviewLayout: userPreferences.memoPreviewLayout,
     });
 
   return {
     defaultMemoPrivate: Boolean(row?.defaultMemoPrivate),
     defaultTagId: row?.defaultTagId ?? null,
+    memoPreviewLayout: normalizeMemoPreviewLayout(row?.memoPreviewLayout),
   };
 }

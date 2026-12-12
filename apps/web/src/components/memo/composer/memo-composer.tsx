@@ -1,5 +1,5 @@
 import { insertMemoOptimistic } from "@kiroku/query-collections/mutations/memo-mutations";
-import type { TagItem } from "@kiroku/shared/schemas/memo";
+import type { MemoPreviewLayout, TagItem } from "@kiroku/shared/schemas/memo";
 import { Button } from "@kiroku/ui/components/button";
 import { ScrollArea } from "@kiroku/ui/components/scroll-area";
 import { cn } from "@kiroku/ui/lib/utils";
@@ -22,11 +22,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  LinkPreviewListView,
-  useResolvedLinkPreviews,
-} from "@/components/memo/link-preview/link-preview-list";
-import { MemoMarkdown } from "@/components/memo/markdown/memo-markdown";
+import { MemoRichContent } from "@/components/memo/link-preview/link-preview-list";
 import { TagBadge } from "@/components/tags/tag-badge";
 import { TagPickerPopover } from "@/components/tags/tag-picker-popover";
 import {
@@ -322,18 +318,13 @@ function ComposerToolbar({
   );
 }
 
-function ComposerMarkdownPreview({ content }: { content: string }) {
-  const {
-    classifiedUrls,
-    failedMediaUrls,
-    hasLoadingGenericLinks,
-    markMediaFailed,
-    markTweetUnavailable,
-    previewsByUrl,
-    resolvedUrlSet,
-    unavailableTweetUrls,
-  } = useResolvedLinkPreviews(content);
-
+function ComposerMarkdownPreview({
+  content,
+  previewLayout,
+}: {
+  content: string;
+  previewLayout: MemoPreviewLayout;
+}) {
   if (!content.trim()) {
     return (
       <div className="min-h-36 py-1">
@@ -346,18 +337,7 @@ function ComposerMarkdownPreview({ content }: { content: string }) {
 
   return (
     <ScrollArea className="max-h-72 min-h-36 py-1 pr-3">
-      <div className="space-y-2.5">
-        <MemoMarkdown content={content} hiddenBareUrls={resolvedUrlSet} />
-        <LinkPreviewListView
-          classifiedUrls={classifiedUrls}
-          failedMediaUrls={failedMediaUrls}
-          hasLoadingGenericLinks={hasLoadingGenericLinks}
-          onMediaError={markMediaFailed}
-          onTweetUnavailable={markTweetUnavailable}
-          previewsByUrl={previewsByUrl}
-          unavailableTweetUrls={unavailableTweetUrls}
-        />
-      </div>
+      <MemoRichContent content={content} previewLayout={previewLayout} />
     </ScrollArea>
   );
 }
@@ -390,7 +370,6 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
 
   const memoDefaultsQuery = useQuery({
     ...orpc.preferences.getMemoDefaults.queryOptions(),
-    enabled: isSignedIn,
     staleTime: 30_000,
   });
 
@@ -712,7 +691,12 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
       >
         <div className="px-3.5 pt-3 pb-1.5">
           {showPreview ? (
-            <ComposerMarkdownPreview content={content} />
+            <ComposerMarkdownPreview
+              content={content}
+              previewLayout={
+                memoDefaultsQuery.data?.memoPreviewLayout ?? "inline"
+              }
+            />
           ) : (
             <textarea
               aria-label="Capture a memo"

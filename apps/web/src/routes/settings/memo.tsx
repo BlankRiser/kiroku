@@ -1,5 +1,7 @@
 import { insertTagOptimistic } from "@kiroku/query-collections/mutations/memo-mutations";
 import type { TagColor } from "@kiroku/shared/constants/tags";
+import type { MemoPreviewLayout } from "@kiroku/shared/schemas/memo";
+import { Badge } from "@kiroku/ui/components/badge";
 import { Button } from "@kiroku/ui/components/button";
 import { Input } from "@kiroku/ui/components/input";
 import { Label } from "@kiroku/ui/components/label";
@@ -8,7 +10,15 @@ import { cn } from "@kiroku/ui/lib/utils";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, Lock, Plus, StickyNote, Tag } from "lucide-react";
+import {
+  Check,
+  LayoutList,
+  Lock,
+  Plus,
+  Rows3,
+  StickyNote,
+  Tag,
+} from "lucide-react";
 import { type ChangeEvent, useCallback, useState } from "react";
 import { toast } from "sonner";
 
@@ -23,8 +33,108 @@ export const Route = createFileRoute("/settings/memo")({
   component: MemoSettingsPage,
 });
 
+const PREVIEW_LAYOUT_OPTIONS: readonly {
+  description: string;
+  id: MemoPreviewLayout;
+  isDefault: boolean;
+  label: string;
+}[] = [
+  {
+    id: "inline",
+    label: "Inline with memo text",
+    isDefault: true,
+    description:
+      "Render each link, video, or image right where it appears between paragraphs to keep reading continuity. Images and videos display individually in place.",
+  },
+  {
+    id: "bottom",
+    label: "Grouped at bottom",
+    isDefault: false,
+    description:
+      "Keep memo text together at the top and group link cards plus a media carousel underneath each memo.",
+  },
+];
+
+function PreviewLayoutSection({
+  isPending,
+  onSelectLayout,
+  value,
+}: {
+  isPending: boolean;
+  onSelectLayout: (layout: MemoPreviewLayout) => void;
+  value: MemoPreviewLayout;
+}) {
+  const handleOptionClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { layoutId } = event.currentTarget.dataset;
+      if (layoutId === "inline" || layoutId === "bottom") {
+        onSelectLayout(layoutId);
+      }
+    },
+    [onSelectLayout]
+  );
+
+  return (
+    <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 text-foreground">
+          <LayoutList className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-4">
+          <div>
+            <h3 className="font-medium text-base text-foreground">
+              Rich preview placement
+            </h3>
+            <p className="mt-0.5 text-muted-foreground text-xs">
+              Choose whether rich link cards, videos, and images render inline
+              with surrounding text or grouped below the memo.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {PREVIEW_LAYOUT_OPTIONS.map((option) => {
+              const isSelected = value === option.id;
+              return (
+                <button
+                  aria-pressed={isSelected}
+                  className={cn(
+                    "flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors",
+                    isSelected
+                      ? "border-primary bg-primary/8 ring-1 ring-primary/30"
+                      : "border-border/80 bg-background/60 hover:bg-muted/50"
+                  )}
+                  data-layout-id={option.id}
+                  disabled={isPending}
+                  key={option.id}
+                  onClick={handleOptionClick}
+                  type="button"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-medium text-foreground text-sm">
+                      <Rows3 className="size-3.5 text-muted-foreground" />
+                      <span>{option.label}</span>
+                    </div>
+                    {option.isDefault ? (
+                      <Badge className="text-[10px]" variant="secondary">
+                        Default
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    {option.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MemoSettingsPage() {
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session } = authClient.useSession();
   const isSignedIn = Boolean(session?.user);
   const { hasPin } = usePrivateMemos();
   const queryClient = useQueryClient();
@@ -39,7 +149,6 @@ function MemoSettingsPage() {
 
   const memoDefaultsQuery = useQuery({
     ...orpc.preferences.getMemoDefaults.queryOptions(),
-    enabled: isSignedIn,
     staleTime: 30_000,
   });
 
@@ -56,6 +165,42 @@ function MemoSettingsPage() {
     memoDefaultsQuery.data?.defaultMemoPrivate
   );
   const defaultTagId = memoDefaultsQuery.data?.defaultTagId ?? null;
+  const memoPreviewLayout: MemoPreviewLayout =
+    memoDefaultsQuery.data?.memoPreviewLayout ?? "inline";
+
+  const handleSelectPreviewLayout = useCallback(
+    (nextLayout: MemoPreviewLayout) => {
+      if (nextLayout === memoPreviewLayout) {
+        return;
+      }
+      updateDefaultsMutation
+        .mutateAsync({
+          defaultMemoPrivate,
+          defaultTagId,
+          memoPreviewLayout: nextLayout,
+        })
+        .then(() => {
+          toast.success(
+            nextLayout === "inline"
+              ? "Rich previews will render inline with memo text"
+              : "Rich previews will render grouped at the bottom"
+          );
+        })
+        .catch((err) => {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : "Could not update preview placement"
+          );
+        });
+    },
+    [
+      defaultMemoPrivate,
+      defaultTagId,
+      memoPreviewLayout,
+      updateDefaultsMutation,
+    ]
+  );
 
   const handleToggleDefaultPrivate = useCallback(
     async (checked: boolean) => {
@@ -63,6 +208,7 @@ function MemoSettingsPage() {
         await updateDefaultsMutation.mutateAsync({
           defaultMemoPrivate: checked,
           defaultTagId,
+          memoPreviewLayout,
         });
         toast.success(
           checked
@@ -77,7 +223,7 @@ function MemoSettingsPage() {
         );
       }
     },
-    [defaultTagId, updateDefaultsMutation]
+    [defaultTagId, memoPreviewLayout, updateDefaultsMutation]
   );
 
   const selectDefaultTag = useCallback(
@@ -86,6 +232,7 @@ function MemoSettingsPage() {
         await updateDefaultsMutation.mutateAsync({
           defaultMemoPrivate,
           defaultTagId: nextTagId,
+          memoPreviewLayout,
         });
         toast.success(
           nextTagId ? "Default memo tag updated" : "Default memo tag cleared"
@@ -96,7 +243,7 @@ function MemoSettingsPage() {
         );
       }
     },
-    [defaultMemoPrivate, updateDefaultsMutation]
+    [defaultMemoPrivate, memoPreviewLayout, updateDefaultsMutation]
   );
 
   const handleClearDefaultTag = useCallback(() => {
@@ -148,6 +295,7 @@ function MemoSettingsPage() {
         await updateDefaultsMutation.mutateAsync({
           defaultMemoPrivate,
           defaultTagId: tag.id,
+          memoPreviewLayout,
         });
         setNewTagName("");
         setNewTagColor("sage");
@@ -162,6 +310,7 @@ function MemoSettingsPage() {
     },
     [
       defaultMemoPrivate,
+      memoPreviewLayout,
       newTagColor,
       newTagName,
       selectDefaultTag,
@@ -170,50 +319,12 @@ function MemoSettingsPage() {
     ]
   );
 
-  if (isPending) {
-    return (
-      <section aria-labelledby="memo-settings-heading" className="space-y-4">
-        <h2
-          className="font-heading font-semibold text-foreground text-lg tracking-tight"
-          id="memo-settings-heading"
-        >
-          Memo
-        </h2>
-        <div className="h-32 animate-pulse rounded-xl border border-border/60 bg-muted/40" />
-      </section>
-    );
-  }
-
-  if (!isSignedIn) {
-    return (
-      <section aria-labelledby="memo-settings-heading" className="space-y-4">
-        <div className="space-y-1">
-          <h2
-            className="font-heading font-semibold text-foreground text-lg tracking-tight"
-            id="memo-settings-heading"
-          >
-            Memo
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            Configure default visibility and tags applied to new memos.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
-          <p className="text-muted-foreground text-sm">
-            Sign in to save account-wide memo composer defaults.
-          </p>
-          <Button
-            className="mt-4"
-            render={<Link to="/login" />}
-            size="sm"
-            variant="secondary"
-          >
-            Sign in
-          </Button>
-        </div>
-      </section>
-    );
+  let privateDescription =
+    "Sign in and set a 6-digit PIN in Account settings before enabling private defaults.";
+  if (isSignedIn) {
+    privateDescription = hasPin
+      ? "Every new memo starts locked as private unless you toggle it off in the composer."
+      : "Set up a 6-digit PIN in Account settings before enabling private defaults.";
   }
 
   return (
@@ -226,10 +337,16 @@ function MemoSettingsPage() {
           Memo
         </h2>
         <p className="text-muted-foreground text-sm">
-          Choose the initial privacy mode and default tag prefilled whenever you
-          start writing a new memo.
+          Customize how rich previews render inside memos and configure composer
+          defaults for new entries.
         </p>
       </div>
+
+      <PreviewLayoutSection
+        isPending={updateDefaultsMutation.isPending}
+        onSelectLayout={handleSelectPreviewLayout}
+        value={memoPreviewLayout}
+      />
 
       <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
         <div className="flex items-start gap-3">
@@ -242,23 +359,31 @@ function MemoSettingsPage() {
                 Make new memos private by default
               </Label>
               <p className="text-muted-foreground text-xs">
-                {hasPin
-                  ? "Every new memo starts locked as private unless you toggle it off in the composer."
-                  : "Set up a 6-digit PIN in Account settings before enabling private defaults."}
+                {privateDescription}
               </p>
-              {hasPin ? null : (
+              {isSignedIn && !hasPin ? (
                 <Link
                   className="inline-block font-medium text-primary text-xs underline-offset-4 hover:underline"
                   to="/settings/account"
                 >
                   Set up a 6-digit PIN
                 </Link>
+              ) : null}
+              {isSignedIn ? null : (
+                <Link
+                  className="inline-block font-medium text-primary text-xs underline-offset-4 hover:underline"
+                  to="/login"
+                >
+                  Sign in to use private memos
+                </Link>
               )}
             </div>
 
             <Switch
               checked={defaultMemoPrivate}
-              disabled={!hasPin || updateDefaultsMutation.isPending}
+              disabled={
+                !(isSignedIn && hasPin) || updateDefaultsMutation.isPending
+              }
               id="default-memo-private-switch"
               onCheckedChange={handleToggleDefaultPrivate}
             />

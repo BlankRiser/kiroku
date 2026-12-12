@@ -5,6 +5,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -20,15 +21,22 @@ import { Toggle } from "@kiroku/ui/components/toggle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import {
+  ArrowLeft,
+  ArrowLeftRight,
   CalendarDays,
   CheckSquare,
   Feather,
   FileText,
+  Info,
   Keyboard,
   Lock,
   LockOpen,
   MessageSquareText,
+  Palette,
   Settings,
+  StickyNote,
+  UserCog,
+  Workflow,
 } from "lucide-react";
 import { useCallback } from "react";
 
@@ -63,6 +71,44 @@ const PRIMARY_NAV = [
     label: "Calendar",
     icon: CalendarDays,
     soon: true,
+  },
+] as const;
+
+const SETTINGS_NAV = [
+  {
+    to: "/settings/personalization",
+    label: "Personalisation",
+    icon: Palette,
+  },
+  {
+    to: "/settings/account",
+    label: "Account",
+    icon: UserCog,
+  },
+  {
+    to: "/settings/memo",
+    label: "Memo",
+    icon: StickyNote,
+  },
+  {
+    to: "/settings/rules",
+    label: "Rules",
+    icon: Workflow,
+  },
+  {
+    to: "/settings/import-export",
+    label: "Import & Export",
+    icon: ArrowLeftRight,
+  },
+  {
+    to: "/settings/shortcuts",
+    label: "Shortcuts",
+    icon: Keyboard,
+  },
+  {
+    to: "/settings/about",
+    label: "About",
+    icon: Info,
   },
 ] as const;
 
@@ -113,78 +159,134 @@ function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="px-1 py-2">
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {PRIMARY_NAV.map((item) => {
-                const Icon = item.icon;
-                const isActive = Boolean(
-                  matchRoute({
-                    to: item.to,
-                    fuzzy: item.to !== "/",
-                  })
-                );
-
-                return (
-                  <SidebarMenuItem key={item.to}>
+        {isSettingsRoute ? (
+          <>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem>
                     <SidebarMenuButton
-                      isActive={isActive}
                       onClick={closeMobile}
-                      render={<Link to={item.to} />}
-                      tooltip={item.label}
+                      render={<Link to="/" />}
+                      tooltip="Back to Memos"
                     >
-                      <Icon className="size-4 shrink-0" />
-                      <span>{item.label}</span>
+                      <ArrowLeft className="size-4 shrink-0" />
+                      <span>Back to Memos</span>
                     </SidebarMenuButton>
-                    {item.soon ? (
-                      <SidebarMenuBadge className="pointer-events-none">
-                        <Badge
-                          className="h-4 px-1.5 text-[10px] text-muted-foreground"
-                          variant="outline"
-                        >
-                          Soon
-                        </Badge>
-                      </SidebarMenuBadge>
-                    ) : null}
                   </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
 
-        {isMemosRoute ? <TagSidebarSection /> : null}
+            <SidebarGroup>
+              <SidebarGroupLabel>Settings</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {SETTINGS_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = Boolean(
+                      matchRoute({
+                        to: item.to,
+                        fuzzy: false,
+                      })
+                    );
+
+                    return (
+                      <SidebarMenuItem key={item.to}>
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          onClick={closeMobile}
+                          render={<Link to={item.to} />}
+                          tooltip={item.label}
+                        >
+                          <Icon className="size-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </>
+        ) : (
+          <>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {PRIMARY_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = Boolean(
+                      matchRoute({
+                        to: item.to,
+                        fuzzy: item.to !== "/",
+                      })
+                    );
+
+                    return (
+                      <SidebarMenuItem key={item.to}>
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          onClick={closeMobile}
+                          render={<Link to={item.to} />}
+                          tooltip={item.label}
+                        >
+                          <Icon className="size-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </SidebarMenuButton>
+                        {item.soon ? (
+                          <SidebarMenuBadge className="pointer-events-none">
+                            <Badge
+                              className="h-4 px-1.5 text-[10px] text-muted-foreground"
+                              variant="outline"
+                            >
+                              Soon
+                            </Badge>
+                          </SidebarMenuBadge>
+                        ) : null}
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+
+            {isMemosRoute ? <TagSidebarSection /> : null}
+          </>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="border-sidebar-border/70 border-t px-2 pt-2 pb-3">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              isActive={isSettingsRoute}
-              onClick={closeMobile}
-              render={<Link to="/settings" />}
-              size="sm"
-            >
-              <Settings className="size-3.5" />
-              <span>Settings</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={handleOpenShortcuts}
-              size="sm"
-              type="button"
-            >
-              <Keyboard className="size-3.5" />
-              <span>Shortcuts</span>
-            </SidebarMenuButton>
-            <SidebarMenuBadge>
-              <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
-                ?
-              </kbd>
-            </SidebarMenuBadge>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {isSettingsRoute ? null : (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={isSettingsRoute}
+                onClick={closeMobile}
+                render={<Link to="/settings" />}
+                size="sm"
+              >
+                <Settings className="size-3.5" />
+                <span>Settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={handleOpenShortcuts}
+                size="sm"
+                type="button"
+              >
+                <Keyboard className="size-3.5" />
+                <span>Shortcuts</span>
+              </SidebarMenuButton>
+              <SidebarMenuBadge>
+                <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
+                  ?
+                </kbd>
+              </SidebarMenuBadge>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
 
         {isSignedIn ? (
           <Toggle

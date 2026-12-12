@@ -1,18 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import z from "zod";
 
 import { MemoTimeline } from "@/components/memo/timeline/memo-timeline";
-
-const memoSearchSchema = z.object({
-  memoId: z.string().optional(),
-});
+import { memoRouteSearchSchema } from "@/lib/memo-search-params";
 
 export const Route = createFileRoute("/")({
-  validateSearch: memoSearchSchema,
+  validateSearch: memoRouteSearchSchema,
   component: MemosPage,
 });
 
 function MemosPage() {
-  const { memoId } = Route.useSearch();
-  return <MemoTimeline initialMemoId={memoId} />;
+  return <MemoTimeline />;
 }

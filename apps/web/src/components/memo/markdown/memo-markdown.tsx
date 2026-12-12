@@ -66,6 +66,7 @@ function prepareDisplayMarkdown(
 }
 
 interface MemoMarkdownProps {
+  checkboxOffset?: number;
   className?: string;
   content: string;
   hiddenBareUrls?: ReadonlySet<string>;
@@ -135,11 +136,14 @@ export const MemoMarkdown = memo(function MemoMarkdownInner({
   className,
   hiddenBareUrls,
   onToggleCheckbox,
+  checkboxOffset = 0,
 }: MemoMarkdownProps) {
   const toggleRef = useRef(onToggleCheckbox);
   toggleRef.current = onToggleCheckbox;
   const hiddenUrlsRef = useRef(hiddenBareUrls);
   hiddenUrlsRef.current = hiddenBareUrls;
+  const checkboxCounterRef = useRef(checkboxOffset);
+  checkboxCounterRef.current = checkboxOffset;
 
   const displayContent = useMemo(
     () => prepareDisplayMarkdown(content, hiddenBareUrls),
@@ -157,10 +161,8 @@ export const MemoMarkdown = memo(function MemoMarkdownInner({
     []
   );
 
-  const components = useMemo<Components>(() => {
-    let checkboxCounter = 0;
-
-    return {
+  const components = useMemo<Components>(
+    () => ({
       h1: ({ children }) => (
         <h1 className="mt-3 mb-1.5 font-heading font-semibold text-foreground text-lg first:mt-0">
           {children}
@@ -246,8 +248,8 @@ export const MemoMarkdown = memo(function MemoMarkdownInner({
         if (type !== "checkbox") {
           return null;
         }
-        const currentIndex = checkboxCounter;
-        checkboxCounter += 1;
+        const currentIndex = checkboxCounterRef.current;
+        checkboxCounterRef.current += 1;
         const isChecked = Boolean(checked);
 
         return (
@@ -310,8 +312,9 @@ export const MemoMarkdown = memo(function MemoMarkdownInner({
           {children}
         </td>
       ),
-    };
-  }, [handleCheckboxChange]);
+    }),
+    [handleCheckboxChange]
+  );
 
   if (!displayContent) {
     return null;

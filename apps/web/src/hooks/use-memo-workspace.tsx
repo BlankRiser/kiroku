@@ -1,12 +1,22 @@
 import type { DateFilterPreset } from "@kiroku/shared/schemas/memo";
+import { useMatchRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+
+import {
+  buildMemoRouteSearch,
+  DEFAULT_MEMO_FILTERS,
+  type MemoFilterState,
+  type MemoRouteSearch,
+  parseMemoFiltersFromSearch,
+} from "@/lib/memo-search-params";
 
 export interface FailedMemoDraft {
   content: string;
@@ -20,6 +30,7 @@ export interface FailedMemoDraft {
 
 interface MemoWorkspaceContextValue {
   clearFilters: () => void;
+  clearFocusedMemo: () => void;
   composerRef: React.RefObject<HTMLTextAreaElement | null>;
   customDateFrom: string;
   customDateTo: string;
@@ -28,6 +39,7 @@ interface MemoWorkspaceContextValue {
   editingMemoId: string | null;
   failedDrafts: FailedMemoDraft[];
   focusComposer: () => void;
+  focusedMemoId: string | null;
   focusSearch: () => void;
   focusTagSearch: () => void;
   hasActiveFilters: boolean;
@@ -45,6 +57,7 @@ interface MemoWorkspaceContextValue {
   setCustomDateTo: (value: string) => void;
   setDatePreset: (preset: DateFilterPreset) => void;
   setEditingMemoId: (id: string | null) => void;
+  setFocusedMemoId: (id: string | null) => void;
   setHighlightedMemoId: (id: string | null) => void;
   setIsMobileNavOpen: (open: boolean) => void;
   setIsShortcutsOpen: (open: boolean) => void;
@@ -68,11 +81,131 @@ export function MemoWorkspaceProvider({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const tagSearchRef = useRef<HTMLInputElement | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
-  const [datePreset, setDatePreset] = useState<DateFilterPreset>("all");
-  const [customDateFrom, setCustomDateFrom] = useState("");
-  const [customDateTo, setCustomDateTo] = useState("");
+  const matchRoute = useMatchRoute();
+  const isMemosRoute = Boolean(matchRoute({ to: "/", fuzzy: false }));
+  const rawSearch = useSearch({ strict: false }) as MemoRouteSearch;
+  const navigate = useNavigate();
+
+  const urlFilters = useMemo<MemoFilterState>(
+    () =>
+      isMemosRoute
+        ? parseMemoFiltersFromSearch(rawSearch)
+        : DEFAULT_MEMO_FILTERS,
+    [isMemosRoute, rawSearch]
+  );
+
+  const [searchQuery, setSearchQueryState] = useState(urlFilters.searchQuery);
+  const lastCommittedSearchRef = useRef(urlFilters.searchQuery);
+
+  useEffect(() => {
+    if (urlFilters.searchQuery !== lastCommittedSearchRef.current) {
+      lastCommittedSearchRef.current = urlFilters.searchQuery;
+      setSearchQueryState(urlFilters.searchQuery);
+    }
+  }, [urlFilters.searchQuery]);
+
+  const filtersRef = useRef(urlFilters);
+  filtersRef.current = urlFilters;
+
+  const commitFilters = useCallback(
+    (updater: (prev: MemoFilterState) => MemoFilterState) => {
+      const next = updater(filtersRef.current);
+      filtersRef.current = next;
+      lastCommittedSearchRef.current = next.searchQuery;
+      setSearchQueryState(next.searchQuery);
+      navigate({
+        to: "/",
+        search: buildMemoRouteSearch(next),
+        replace: isMemosRoute,
+      }).catch(() => undefined);
+    },
+    [isMemosRoute, navigate]
+  );
+
+  const setSearchQuery = useCallback(
+    (query: string) => {
+      setSearchQueryState(query);
+      commitFilters((prev) => ({
+        ...prev,
+        searchQuery: query,
+      }));
+    },
+    [commitFilters]
+  );
+
+  const setSelectedTagIds = useCallback(
+    (ids: string[]) => {
+      commitFilters((prev) => ({
+        ...prev,
+        selectedTagIds: ids,
+      }));
+    },
+    [commitFilters]
+  );
+
+  const toggleTagFilter = useCallback(
+    (tagId: string) => {
+      commitFilters((prev) => ({
+        ...prev,
+        selectedTagIds: prev.selectedTagIds.includes(tagId)
+          ? prev.selectedTagIds.filter((id) => id !== tagId)
+          : [...prev.selectedTagIds, tagId],
+      }));
+    },
+    [commitFilters]
+  );
+
+  const setDatePreset = useCallback(
+    (preset: DateFilterPreset) => {
+      commitFilters((prev) => ({
+        ...prev,
+        datePreset: preset,
+      }));
+    },
+    [commitFilters]
+  );
+
+  const setCustomDateFrom = useCallback(
+    (nextDate: string) => {
+      commitFilters((prev) => ({
+        ...prev,
+        customDateFrom: nextDate,
+      }));
+    },
+    [commitFilters]
+  );
+
+  const setCustomDateTo = useCallback(
+    (nextDate: string) => {
+      commitFilters((prev) => ({
+        ...prev,
+        customDateTo: nextDate,
+      }));
+    },
+    [commitFilters]
+  );
+
+  const setFocusedMemoId = useCallback(
+    (id: string | null) => {
+      commitFilters((prev) => ({
+        ...prev,
+        focusedMemoId: id,
+      }));
+    },
+    [commitFilters]
+  );
+
+  const clearFocusedMemo = useCallback(() => {
+    commitFilters((prev) => ({
+      ...prev,
+      focusedMemoId: null,
+    }));
+  }, [commitFilters]);
+
+  const clearFilters = useCallback(() => {
+    commitFilters(() => DEFAULT_MEMO_FILTERS);
+  }, [commitFilters]);
+
   const [selectedMemoId, setSelectedMemoId] = useState<string | null>(null);
   const [editingMemoId, setEditingMemoId] = useState<string | null>(null);
   const [highlightedMemoId, setHighlightedMemoId] = useState<string | null>(
@@ -106,22 +239,6 @@ export function MemoWorkspaceProvider({
     });
   }, []);
 
-  const toggleTagFilter = useCallback((tagId: string) => {
-    setSelectedTagIds((prev) =>
-      prev.includes(tagId)
-        ? prev.filter((id) => id !== tagId)
-        : [...prev, tagId]
-    );
-  }, []);
-
-  const clearFilters = useCallback(() => {
-    setSearchQuery("");
-    setSelectedTagIds([]);
-    setDatePreset("all");
-    setCustomDateFrom("");
-    setCustomDateTo("");
-  }, []);
-
   const markPendingMemo = useCallback((id: string, pending: boolean) => {
     setPendingMemoIds((prev) => {
       const next = new Set(prev);
@@ -146,7 +263,10 @@ export function MemoWorkspaceProvider({
   }, []);
 
   const hasActiveFilters = Boolean(
-    searchQuery.trim() || selectedTagIds.length > 0 || datePreset !== "all"
+    searchQuery.trim() ||
+      urlFilters.selectedTagIds.length > 0 ||
+      urlFilters.datePreset !== "all" ||
+      urlFilters.focusedMemoId
   );
 
   const value = useMemo<MemoWorkspaceContextValue>(
@@ -156,15 +276,18 @@ export function MemoWorkspaceProvider({
       tagSearchRef,
       searchQuery,
       setSearchQuery,
-      selectedTagIds,
+      selectedTagIds: urlFilters.selectedTagIds,
       setSelectedTagIds,
       toggleTagFilter,
-      datePreset,
+      datePreset: urlFilters.datePreset,
       setDatePreset,
-      customDateFrom,
-      setCustomDateFrom,
-      customDateTo,
+      customDateFrom: urlFilters.customDateFrom,
       setCustomDateTo,
+      customDateTo: urlFilters.customDateTo,
+      setCustomDateFrom,
+      focusedMemoId: urlFilters.focusedMemoId,
+      setFocusedMemoId,
+      clearFocusedMemo,
       clearFilters,
       hasActiveFilters,
       selectedMemoId,
@@ -188,9 +311,7 @@ export function MemoWorkspaceProvider({
     }),
     [
       clearFilters,
-      customDateFrom,
-      customDateTo,
-      datePreset,
+      clearFocusedMemo,
       dismissFailedDraft,
       editingMemoId,
       failedDrafts,
@@ -206,8 +327,18 @@ export function MemoWorkspaceProvider({
       recordFailedDraft,
       searchQuery,
       selectedMemoId,
-      selectedTagIds,
+      setCustomDateFrom,
+      setCustomDateTo,
+      setDatePreset,
+      setFocusedMemoId,
+      setSearchQuery,
+      setSelectedTagIds,
       toggleTagFilter,
+      urlFilters.customDateFrom,
+      urlFilters.customDateTo,
+      urlFilters.datePreset,
+      urlFilters.focusedMemoId,
+      urlFilters.selectedTagIds,
     ]
   );
 
@@ -218,7 +349,7 @@ export function MemoWorkspaceProvider({
   );
 }
 
-export function useMemoWorkspace(): MemoWorkspaceContextValue {
+export function useMemoWorkspace() {
   const ctx = useContext(MemoWorkspaceContext);
   if (!ctx) {
     throw new Error(

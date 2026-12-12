@@ -4,7 +4,11 @@ import {
   setMemoTagsOptimistic,
   updateMemoContentOptimistic,
 } from "@kiroku/query-collections/mutations/memo-mutations";
-import type { MemoItem, TagItem } from "@kiroku/shared/schemas/memo";
+import type {
+  MemoItem,
+  MemoPreviewLayout,
+  TagItem,
+} from "@kiroku/shared/schemas/memo";
 import {
   formatMemoFullDateTime,
   formatMemoTime,
@@ -34,11 +38,7 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  LinkPreviewListView,
-  useResolvedLinkPreviews,
-} from "@/components/memo/link-preview/link-preview-list";
-import { MemoMarkdown } from "@/components/memo/markdown/memo-markdown";
+import { MemoRichContent } from "@/components/memo/link-preview/link-preview-list";
 import { MemoActionsMenu } from "@/components/memo/memo-actions/memo-actions-menu";
 import { TagBadge } from "@/components/tags/tag-badge";
 import { usePrivateMemos } from "@/hooks/use-private-memos";
@@ -54,6 +54,7 @@ interface MemoItemRowProps {
   onStartEdit: (memoId: string) => void;
   onTagClick: (tagId: string) => void;
   onViewInTimeline?: (memoId: string) => void;
+  previewLayout?: MemoPreviewLayout;
   selectedTagIds: readonly string[];
   tagsById: ReadonlyMap<string, TagItem>;
 }
@@ -284,6 +285,7 @@ function MemoReadOnlyBody({
   onTagClick,
   onRemoveTag,
   onToggleCheckbox,
+  previewLayout,
 }: {
   isExpanded: boolean;
   item: MemoItem;
@@ -291,19 +293,10 @@ function MemoReadOnlyBody({
   onRemoveTag: (tagId: string, event: React.MouseEvent) => void;
   onTagClick: (tagId: string, event: React.MouseEvent) => void;
   onToggleCheckbox: (checkboxIndex: number) => void;
+  previewLayout: MemoPreviewLayout;
   resolvedTags: readonly TagItem[];
   selectedTagIds: readonly string[];
 }) {
-  const {
-    classifiedUrls,
-    failedMediaUrls,
-    hasLoadingGenericLinks,
-    markMediaFailed,
-    markTweetUnavailable,
-    previewsByUrl,
-    resolvedUrlSet,
-    unavailableTweetUrls,
-  } = useResolvedLinkPreviews(item.content);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -331,21 +324,11 @@ function MemoReadOnlyBody({
   }, [isExpanded, onOverflowChange]);
 
   const bodyContent = (
-    <div className="space-y-3" ref={contentRef}>
-      <MemoMarkdown
+    <div ref={contentRef}>
+      <MemoRichContent
         content={item.content}
-        hiddenBareUrls={resolvedUrlSet}
         onToggleCheckbox={onToggleCheckbox}
-      />
-
-      <LinkPreviewListView
-        classifiedUrls={classifiedUrls}
-        failedMediaUrls={failedMediaUrls}
-        hasLoadingGenericLinks={hasLoadingGenericLinks}
-        onMediaError={markMediaFailed}
-        onTweetUnavailable={markTweetUnavailable}
-        previewsByUrl={previewsByUrl}
-        unavailableTweetUrls={unavailableTweetUrls}
+        previewLayout={previewLayout}
       />
     </div>
   );
@@ -539,6 +522,7 @@ export const MemoItemRow = memo(function MemoItemRowInner({
   onCancelEdit,
   onTagClick,
   onViewInTimeline,
+  previewLayout = "inline",
 }: MemoItemRowProps) {
   const [draftContent, setDraftContent] = useState(item.content);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -844,6 +828,7 @@ export const MemoItemRow = memo(function MemoItemRowInner({
           onRemoveTag={handleRemoveTag}
           onTagClick={handleTagClick}
           onToggleCheckbox={handleToggleCheckbox}
+          previewLayout={previewLayout}
           resolvedTags={resolvedTags}
           selectedTagIds={selectedTagIds}
         />

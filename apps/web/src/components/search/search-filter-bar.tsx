@@ -86,14 +86,18 @@ function SecondaryFilterChips({
   selectedTags,
   datePreset,
   activeDateLabel,
+  focusedMemoId,
+  onClearFocusedMemo,
   onRemoveTag,
   onClearDatePreset,
   onClearAll,
 }: {
   activeDateLabel: string;
   datePreset: DateFilterPreset;
+  focusedMemoId: string | null;
   onClearAll: () => void;
   onClearDatePreset: () => void;
+  onClearFocusedMemo: () => void;
   onRemoveTag: (tagId: string) => void;
   resultCount: number;
   selectedTags: readonly TagItem[];
@@ -103,6 +107,19 @@ function SecondaryFilterChips({
       <span className="text-muted-foreground tabular-nums">
         Showing {resultCount} {resultCount === 1 ? "memo" : "memos"}
       </span>
+      {focusedMemoId ? (
+        <Badge className="gap-1 pr-1" variant="secondary">
+          <span>Linked memo</span>
+          <button
+            aria-label="Show all memos"
+            className="rounded-full p-0.5 hover:bg-background"
+            onClick={onClearFocusedMemo}
+            type="button"
+          >
+            <X className="size-2.5" />
+          </button>
+        </Badge>
+      ) : null}
       {selectedTags.map((tag) => (
         <TagBadge key={tag.id} onRemove={onRemoveTag} tag={tag} />
       ))}
@@ -124,7 +141,7 @@ function SecondaryFilterChips({
         onClick={onClearAll}
         type="button"
       >
-        Clear all
+        Show all memos
       </button>
     </div>
   );
@@ -151,6 +168,8 @@ export function SearchFilterBar({
     setCustomDateFrom,
     customDateTo,
     setCustomDateTo,
+    focusedMemoId,
+    clearFocusedMemo,
     clearFilters,
   } = useMemoWorkspace();
 
@@ -184,7 +203,9 @@ export function SearchFilterBar({
     customDateTo
   );
 
-  const hasSecondaryFilters = selectedTags.length > 0 || datePreset !== "all";
+  const hasSecondaryFilters = Boolean(
+    selectedTags.length > 0 || datePreset !== "all" || focusedMemoId
+  );
 
   const handleSearchChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -386,8 +407,10 @@ export function SearchFilterBar({
         <SecondaryFilterChips
           activeDateLabel={activeDateLabel}
           datePreset={datePreset}
+          focusedMemoId={focusedMemoId}
           onClearAll={clearFilters}
           onClearDatePreset={handleClearDatePreset}
+          onClearFocusedMemo={clearFocusedMemo}
           onRemoveTag={handleRemoveSelectedTag}
           resultCount={resultCount}
           selectedTags={selectedTags}

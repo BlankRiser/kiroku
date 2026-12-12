@@ -1,4 +1,7 @@
-import type { LinkPreviewItem } from "@kiroku/shared/schemas/memo";
+import type {
+  LinkPreviewItem,
+  MemoPreviewLayout,
+} from "@kiroku/shared/schemas/memo";
 import {
   classifyMemoUrl,
   decodeHtmlEntities,
@@ -15,6 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@kiroku/ui/components/tooltip";
+import { cn } from "@kiroku/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Check, Copy, Globe } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
@@ -30,18 +34,13 @@ import {
 } from "@/components/memo/link-preview/pinterest-preview-card";
 import { TweetPreviewCard } from "@/components/memo/link-preview/tweet-preview-card";
 import { YouTubePreviewCard } from "@/components/memo/link-preview/youtube-preview-card";
+import { MemoMarkdown } from "@/components/memo/markdown/memo-markdown";
+import { buildInlineMemoSegments } from "@/lib/memo-inline-segments";
+import { normalizePreviewUrlKey } from "@/lib/preview-url-key";
 import { orpc } from "@/utils/orpc";
 
 const IMAGE_MIME_REGEX = /^image\/[a-z0-9.+-]+$/i;
 const VIDEO_MIME_REGEX = /^video\/[a-z0-9.+-]+$/i;
-
-export function normalizePreviewUrlKey(rawUrl: string): string {
-  try {
-    return new URL(rawUrl).toString();
-  } catch {
-    return rawUrl;
-  }
-}
 
 function useVerifiedImageSrc(src: string | null): boolean {
   const [loaded, setLoaded] = useState(false);
@@ -576,5 +575,139 @@ export const LinkPreviewList = memo(function LinkPreviewListInner({
       previewsByUrl={previewsByUrl}
       unavailableTweetUrls={unavailableTweetUrls}
     />
+  );
+});
+
+function renderStandaloneInlinePreview(
+  entry: ClassifiedMemoUrl,
+  options: Omit<LinkPreviewListViewProps, "classifiedUrls">
+): React.ReactNode {
+  const mediaItem = resolveMediaGalleryItem(
+    entry,
+    options.previewsByUrl,
+    options.failedMediaUrls
+  );
+  if (mediaItem) {
+    return (
+      <MediaPreviewGallery
+        items={[mediaItem]}
+        key={entry.normalized}
+        onError={options.onMediaError}
+      />
+    );
+  }
+  return renderNonMediaEntry(entry, options);
+}
+
+export const MemoRichContent = memo(function MemoRichContentInner({
+  className,
+  content,
+  onToggleCheckbox,
+  previewLayout = "inline",
+}: {
+  className?: string;
+  content: string;
+  onToggleCheckbox?: (checkboxIndex: number) => void;
+  previewLayout?: MemoPreviewLayout;
+}) {
+  const {
+    classifiedUrls,
+    failedMediaUrls,
+    hasLoadingGenericLinks,
+    markMediaFailed,
+    markTweetUnavailable,
+    previewsByUrl,
+    resolvedUrlSet,
+    unavailableTweetUrls,
+  } = useResolvedLinkPreviews(content);
+
+  const visibleInlineUrls = useMemo(() => {
+    const next = new Set(resolvedUrlSet);
+    if (hasLoadingGenericLinks) {
+      for (const entry of classifiedUrls) {
+        if (
+          (entry.kind === "link" || entry.kind === "pinterest") &&
+          !previewsByUrl.has(entry.normalized)
+        ) {
+          next.add(entry.normalized);
+        }
+      }
+    }
+    return next;
+  }, [classifiedUrls, hasLoadingGenericLinks, previewsByUrl, resolvedUrlSet]);
+
+  const entryByNormalized = useMemo(
+    () =>
+      new Map<string, ClassifiedMemoUrl>(
+        classifiedUrls.map((entry) => [entry.normalized, entry])
+      ),
+    [classifiedUrls]
+  );
+
+  const inlineSegments = useMemo(
+    () =>
+      previewLayout === "inline"
+        ? buildInlineMemoSegments(content, visibleInlineUrls)
+        : [],
+    [content, previewLayout, visibleInlineUrls]
+  );
+
+  if (previewLayout === "bottom") {
+    return (
+      <div className={cn("space-y-3", className)}>
+        <MemoMarkdown
+          content={content}
+          hiddenBareUrls={resolvedUrlSet}
+          onToggleCheckbox={onToggleCheckbox}
+        />
+
+        <LinkPreviewListView
+          classifiedUrls={classifiedUrls}
+          failedMediaUrls={failedMediaUrls}
+          hasLoadingGenericLinks={hasLoadingGenericLinks}
+          onMediaError={markMediaFailed}
+          onTweetUnavailable={markTweetUnavailable}
+          previewsByUrl={previewsByUrl}
+          unavailableTweetUrls={unavailableTweetUrls}
+        />
+      </div>
+    );
+  }
+
+  const options: Omit<LinkPreviewListViewProps, "classifiedUrls"> = {
+    failedMediaUrls,
+    hasLoadingGenericLinks,
+    onMediaError: markMediaFailed,
+    onTweetUnavailable: markTweetUnavailable,
+    previewsByUrl,
+    unavailableTweetUrls,
+  };
+
+  return (
+    <div className={cn("space-y-3", className)}>
+      {inlineSegments.map((segment) => {
+        if (segment.type === "markdown") {
+          return (
+            <MemoMarkdown
+              checkboxOffset={segment.checkboxOffset}
+              content={segment.text}
+              hiddenBareUrls={resolvedUrlSet}
+              key={segment.key}
+              onToggleCheckbox={onToggleCheckbox}
+            />
+          );
+        }
+
+        const entry = entryByNormalized.get(segment.normalizedUrl);
+        if (!entry) {
+          return null;
+        }
+        return (
+          <div key={segment.key}>
+            {renderStandaloneInlinePreview(entry, options)}
+          </div>
+        );
+      })}
+    </div>
   );
 });

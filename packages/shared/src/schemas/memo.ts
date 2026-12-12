@@ -123,6 +123,10 @@ export const dateFilterPresetSchema = z.enum([
 
 export type DateFilterPreset = z.infer<typeof dateFilterPresetSchema>;
 
+export const MEMO_PREVIEW_LAYOUTS = ["inline", "bottom"] as const;
+export const memoPreviewLayoutSchema = z.enum(MEMO_PREVIEW_LAYOUTS);
+export type MemoPreviewLayout = z.infer<typeof memoPreviewLayoutSchema>;
+
 // Future section schemas (Notes & Tasks)
 export const noteSchema = z.object({
   id: z.string().min(1),

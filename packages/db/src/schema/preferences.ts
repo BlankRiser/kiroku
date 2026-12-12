@@ -14,6 +14,7 @@ export const userPreferences = pgTable("user_preferences", {
   defaultTagId: text("default_tag_id").references(() => tag.id, {
     onDelete: "set null",
   }),
+  memoPreviewLayout: text("memo_preview_layout").default("inline").notNull(),
   privatePinHash: text("private_pin_hash"),
   privatePinUpdatedAt: timestamp("private_pin_updated_at", {
     withTimezone: true,
