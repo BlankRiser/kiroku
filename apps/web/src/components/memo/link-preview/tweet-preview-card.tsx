@@ -1,9 +1,7 @@
 import { useEffect } from "react";
 import { EmbeddedTweet, TweetSkeleton, useTweet } from "react-tweet";
 
-import { ENV } from "@/env";
-
-const TRAILING_SLASH_REGEX = /\/$/;
+import { getServerUrl } from "@/lib/runtime-env";
 
 interface TweetPreviewCardProps {
   onUnavailable?: (url: string) => void;
@@ -16,7 +14,7 @@ export function TweetPreviewCard({
   tweetId,
   onUnavailable,
 }: TweetPreviewCardProps) {
-  const apiUrl = `${ENV.VITE_SERVER_URL.replace(TRAILING_SLASH_REGEX, "")}/api/tweet/${tweetId}`;
+  const apiUrl = `${getServerUrl()}/api/tweet/${tweetId}`;
   const { data, error, isLoading } = useTweet(undefined, apiUrl);
 
   const isUnavailable = !isLoading && (Boolean(error) || !data);

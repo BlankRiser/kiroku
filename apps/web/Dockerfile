@@ -13,5 +13,7 @@ RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=fals
 FROM nginx:alpine AS runner
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/docker-entrypoint.d/40-env-config.sh /docker-entrypoint.d/40-env-config.sh
+RUN chmod +x /docker-entrypoint.d/40-env-config.sh
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
