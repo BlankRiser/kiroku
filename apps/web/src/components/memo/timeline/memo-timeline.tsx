@@ -205,19 +205,21 @@ function TimelineRowView({
 
   if (row.type === "memo") {
     return (
-      <MemoItemRow
-        isEditing={editingMemoId === row.memo.id}
-        isHighlighted={highlightedMemoId === row.memo.id}
-        isPending={pendingMemoIds.has(row.memo.id)}
-        isSelected={selectedMemoId === row.memo.id}
-        memo={row.memo}
-        onCancelEdit={onCancelEdit}
-        onStartEdit={onStartEditMemo}
-        onTagClick={onToggleTagFilter}
-        onViewInTimeline={hasActiveFilters ? onViewInTimeline : undefined}
-        selectedTagIds={selectedTagIds}
-        tagsById={tagsById}
-      />
+      <div className="pb-1">
+        <MemoItemRow
+          isEditing={editingMemoId === row.memo.id}
+          isHighlighted={highlightedMemoId === row.memo.id}
+          isPending={pendingMemoIds.has(row.memo.id)}
+          isSelected={selectedMemoId === row.memo.id}
+          memo={row.memo}
+          onCancelEdit={onCancelEdit}
+          onStartEdit={onStartEditMemo}
+          onTagClick={onToggleTagFilter}
+          onViewInTimeline={hasActiveFilters ? onViewInTimeline : undefined}
+          selectedTagIds={selectedTagIds}
+          tagsById={tagsById}
+        />
+      </div>
     );
   }
 

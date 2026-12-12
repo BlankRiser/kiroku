@@ -115,8 +115,10 @@ export function YouTubePreviewCard({
                 width={info.isShort ? 360 : 640}
               />
               <div className="absolute inset-0 bg-black/20 transition-colors duration-150 group-hover/yt:bg-black/30" />
-              <span className="absolute top-1/2 left-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/75 text-white shadow-lg backdrop-blur-xs transition-transform duration-150 group-hover/yt:scale-105 group-hover/yt:bg-red-600">
-                <Play className="ml-0.5 size-5 fill-current" />
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <span className="flex size-12 items-center justify-center rounded-full border border-white/25 bg-black/75 text-white shadow-lg backdrop-blur-xs transition-transform duration-150 group-hover/yt:scale-105 group-hover/yt:bg-red-600">
+                  <Play className="ml-0.5 size-5 fill-current" />
+                </span>
               </span>
             </button>
           )}

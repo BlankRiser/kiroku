@@ -1,8 +1,10 @@
 import {
   createMemo,
   deleteMemo,
+  exportMemosForCsv,
   getMemoById,
   getMemoPrivacyInfo,
+  importMemosFromCsv,
   listMemos,
   updateMemo,
 } from "@kiroku/db/memos";
@@ -202,6 +204,57 @@ export const memosRouter = {
           cursor: input.cursor,
         },
         { privateUnlocked }
+      );
+    }),
+
+  exportCsvData: workspaceProcedure.handler(async ({ context }) => {
+    const privateUnlocked = await resolvePrivateUnlocked(context);
+    return exportMemosForCsv(context.db, context.workspaceUserId, {
+      privateUnlocked,
+    });
+  }),
+
+  importCsvData: workspaceProcedure
+    .input(
+      z.object({
+        items: z
+          .array(
+            z.object({
+              id: z.string().min(1).optional(),
+              content: z.string().trim().min(1),
+              tags: z
+                .array(
+                  z.object({
+                    name: z.string().trim().min(1).max(64),
+                    color: z.string().optional(),
+                  })
+                )
+                .optional(),
+              isPrivate: z.boolean().optional(),
+              isPinned: z.boolean().optional(),
+              createdAt: z.string().optional(),
+              updatedAt: z.string().optional(),
+              editedAt: z.string().nullable().optional(),
+            })
+          )
+          .max(1000),
+      })
+    )
+    .handler(async ({ context, input }) => {
+      let allowPrivate = false;
+      if (context.session?.user) {
+        const privacyState = await getUserPrivacyState(
+          context.db,
+          context.session.user.id
+        );
+        allowPrivate = privacyState.hasPin;
+      }
+
+      return importMemosFromCsv(
+        context.db,
+        context.workspaceUserId,
+        input.items,
+        { allowPrivate }
       );
     }),
 };

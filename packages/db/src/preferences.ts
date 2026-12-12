@@ -1,6 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type { Database } from "./index";
+import { ensureWorkspaceUser } from "./memos";
+import { tag } from "./schema/memos";
 import { userPreferences } from "./schema/preferences";
 
 export const KIROKU_THEME_IDS = [
@@ -96,5 +98,71 @@ export async function upsertUserThemePreferences(
     theme: normalizeTheme(row?.theme ?? preferences.theme),
     mode: normalizeMode(row?.mode ?? preferences.mode),
     persisted: true,
+  };
+}
+
+export interface StoredMemoDefaults {
+  defaultMemoPrivate: boolean;
+  defaultTagId: string | null;
+}
+
+export async function getUserMemoDefaults(
+  db: Database,
+  userId: string
+): Promise<StoredMemoDefaults> {
+  const [row] = await db
+    .select({
+      defaultMemoPrivate: userPreferences.defaultMemoPrivate,
+      defaultTagId: userPreferences.defaultTagId,
+    })
+    .from(userPreferences)
+    .where(eq(userPreferences.userId, userId))
+    .limit(1);
+
+  return {
+    defaultMemoPrivate: Boolean(row?.defaultMemoPrivate),
+    defaultTagId: row?.defaultTagId ?? null,
+  };
+}
+
+export async function upsertUserMemoDefaults(
+  db: Database,
+  userId: string,
+  defaults: { defaultMemoPrivate: boolean; defaultTagId: string | null }
+): Promise<StoredMemoDefaults> {
+  await ensureWorkspaceUser(db, userId);
+
+  let validTagId: string | null = null;
+  if (defaults.defaultTagId) {
+    const [ownedTag] = await db
+      .select({ id: tag.id })
+      .from(tag)
+      .where(and(eq(tag.id, defaults.defaultTagId), eq(tag.userId, userId)))
+      .limit(1);
+    validTagId = ownedTag?.id ?? null;
+  }
+
+  const [row] = await db
+    .insert(userPreferences)
+    .values({
+      userId,
+      defaultMemoPrivate: defaults.defaultMemoPrivate,
+      defaultTagId: validTagId,
+    })
+    .onConflictDoUpdate({
+      target: userPreferences.userId,
+      set: {
+        defaultMemoPrivate: defaults.defaultMemoPrivate,
+        defaultTagId: validTagId,
+      },
+    })
+    .returning({
+      defaultMemoPrivate: userPreferences.defaultMemoPrivate,
+      defaultTagId: userPreferences.defaultTagId,
+    });
+
+  return {
+    defaultMemoPrivate: Boolean(row?.defaultMemoPrivate),
+    defaultTagId: row?.defaultTagId ?? null,
   };
 }

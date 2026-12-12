@@ -178,10 +178,10 @@ function CarouselArrows({
   onPrev: (event: React.MouseEvent) => void;
 }) {
   return (
-    <>
+    <div className="pointer-events-none absolute inset-y-0 right-2.5 left-2.5 z-10 flex items-center justify-between">
       <Button
         aria-label="Previous media item"
-        className="absolute top-1/2 left-2.5 z-10 size-8 -translate-y-1/2 rounded-full border border-border/75 bg-background/85 text-foreground shadow-sm backdrop-blur-xs transition-all duration-150 hover:scale-105 hover:bg-background active:scale-95"
+        className="pointer-events-auto size-8 rounded-full border border-border/75 bg-background/85 text-foreground shadow-sm backdrop-blur-xs transition-all duration-150 hover:scale-105 hover:bg-background active:scale-95"
         onClick={onPrev}
         size="icon-sm"
         type="button"
@@ -191,7 +191,7 @@ function CarouselArrows({
       </Button>
       <Button
         aria-label="Next media item"
-        className="absolute top-1/2 right-2.5 z-10 size-8 -translate-y-1/2 rounded-full border border-border/75 bg-background/85 text-foreground shadow-sm backdrop-blur-xs transition-all duration-150 hover:scale-105 hover:bg-background active:scale-95"
+        className="pointer-events-auto size-8 rounded-full border border-border/75 bg-background/85 text-foreground shadow-sm backdrop-blur-xs transition-all duration-150 hover:scale-105 hover:bg-background active:scale-95"
         onClick={onNext}
         size="icon-sm"
         type="button"
@@ -199,7 +199,7 @@ function CarouselArrows({
       >
         <ChevronRight className="size-4" />
       </Button>
-    </>
+    </div>
   );
 }
 

@@ -73,9 +73,7 @@ function AppSidebar() {
   const { setOpenMobile } = useSidebar();
   const matchRoute = useMatchRoute();
   const isMemosRoute = Boolean(matchRoute({ to: "/", fuzzy: false }));
-  const isSettingsRoute = Boolean(
-    matchRoute({ to: "/settings", fuzzy: false })
-  );
+  const isSettingsRoute = Boolean(matchRoute({ to: "/settings", fuzzy: true }));
 
   const handlePrivacyToggleChange = useCallback(() => {
     setOpenMobile(false);

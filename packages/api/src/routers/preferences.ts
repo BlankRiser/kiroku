@@ -1,16 +1,25 @@
 import {
   COLOR_MODE_IDS,
+  getUserMemoDefaults,
   getUserThemePreferences,
   KIROKU_THEME_IDS,
+  upsertUserMemoDefaults,
   upsertUserThemePreferences,
 } from "@kiroku/db/preferences";
+import { getUserPrivacyState } from "@kiroku/db/privacy";
+import { ORPCError } from "@orpc/server";
 import z from "zod";
 
-import { protectedProcedure } from "../index";
+import { protectedProcedure, workspaceProcedure } from "../index";
 
 export const themePreferencesInputSchema = z.object({
   theme: z.enum(KIROKU_THEME_IDS),
   mode: z.enum(COLOR_MODE_IDS),
+});
+
+export const memoDefaultsInputSchema = z.object({
+  defaultMemoPrivate: z.boolean(),
+  defaultTagId: z.string().min(1).nullable(),
 });
 
 export const preferencesRouter = {
@@ -28,4 +37,31 @@ export const preferencesRouter = {
           input
         )
     ),
+  getMemoDefaults: workspaceProcedure.handler(
+    async ({ context }) =>
+      await getUserMemoDefaults(context.db, context.workspaceUserId)
+  ),
+  updateMemoDefaults: workspaceProcedure
+    .input(memoDefaultsInputSchema)
+    .handler(async ({ context, input }) => {
+      if (input.defaultMemoPrivate) {
+        if (!context.session?.user) {
+          throw new ORPCError("UNAUTHORIZED", {
+            message: "Sign in to make new memos private by default.",
+          });
+        }
+        const privacyState = await getUserPrivacyState(
+          context.db,
+          context.session.user.id
+        );
+        if (!privacyState.hasPin) {
+          throw new ORPCError("PRECONDITION_FAILED", {
+            message:
+              "Create a 6-digit PIN in Account settings before enabling private by default.",
+          });
+        }
+      }
+
+      return upsertUserMemoDefaults(context.db, context.workspaceUserId, input);
+    }),
 };

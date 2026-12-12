@@ -801,3 +801,271 @@ export async function upsertLinkPreview(
     fetchedAt: (row?.fetchedAt ?? now).toISOString(),
   };
 }
+
+export interface CsvMemoTagEntry {
+  color: TagColor;
+  name: string;
+}
+
+export interface CsvMemoRow {
+  content: string;
+  createdAt: string;
+  editedAt: string | null;
+  id: string;
+  isPinned: boolean;
+  isPrivate: boolean;
+  tags: CsvMemoTagEntry[];
+  updatedAt: string;
+}
+
+export async function exportMemosForCsv(
+  db: Database,
+  userId: string,
+  options: { privateUnlocked?: boolean } = {}
+): Promise<{ memos: CsvMemoRow[]; skippedLockedCount: number }> {
+  const privateUnlocked = Boolean(options.privateUnlocked);
+  const rows = await db
+    .select()
+    .from(memo)
+    .where(eq(memo.userId, userId))
+    .orderBy(desc(memo.isPinned), desc(memo.createdAt), desc(memo.id));
+
+  const visibleRows = privateUnlocked
+    ? rows
+    : rows.filter((row) => !row.isPrivate);
+  const skippedLockedCount = rows.length - visibleRows.length;
+
+  const memoIds = visibleRows.map((row) => row.id);
+  const tagsByMemo = new Map<string, CsvMemoTagEntry[]>();
+
+  if (memoIds.length > 0) {
+    const tagRows = await db
+      .select({
+        memoId: memoTag.memoId,
+        name: tag.name,
+        color: tag.color,
+      })
+      .from(memoTag)
+      .innerJoin(tag, eq(memoTag.tagId, tag.id))
+      .where(inArray(memoTag.memoId, memoIds));
+
+    for (const row of tagRows) {
+      const list = tagsByMemo.get(row.memoId) ?? [];
+      list.push({ name: row.name, color: normalizeTagColor(row.color) });
+      tagsByMemo.set(row.memoId, list);
+    }
+  }
+
+  return {
+    skippedLockedCount,
+    memos: visibleRows.map((row) => ({
+      id: row.id,
+      content: row.content,
+      tags: tagsByMemo.get(row.id) ?? [],
+      isPrivate: row.isPrivate,
+      isPinned: row.isPinned,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+    })),
+  };
+}
+
+function parseSafeDate(raw: string | null | undefined): Date | null {
+  if (!raw) {
+    return null;
+  }
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export interface CsvImportItemInput {
+  content: string;
+  createdAt?: string;
+  editedAt?: string | null;
+  id?: string;
+  isPinned?: boolean;
+  isPrivate?: boolean;
+  tags?: { color?: string; name: string }[];
+  updatedAt?: string;
+}
+
+async function loadExistingMemoOwnership(
+  db: Database,
+  userId: string,
+  items: readonly CsvImportItemInput[]
+): Promise<{ existingIds: Set<string>; otherOwnerIds: Set<string> }> {
+  const existingIds = new Set<string>();
+  const otherOwnerIds = new Set<string>();
+  const candidateIds = items
+    .map((item) => item.id?.trim())
+    .filter((id): id is string => Boolean(id));
+
+  if (candidateIds.length === 0) {
+    return { existingIds, otherOwnerIds };
+  }
+
+  const existingMemos = await db
+    .select({ id: memo.id, userId: memo.userId })
+    .from(memo)
+    .where(inArray(memo.id, candidateIds));
+
+  for (const row of existingMemos) {
+    if (row.userId === userId) {
+      existingIds.add(row.id);
+    } else {
+      otherOwnerIds.add(row.id);
+    }
+  }
+  return { existingIds, otherOwnerIds };
+}
+
+function resolveImportMemoId(
+  candidateId: string | undefined,
+  otherOwnerIds: Set<string>
+): string {
+  if (candidateId && !otherOwnerIds.has(candidateId)) {
+    return candidateId;
+  }
+  return crypto.randomUUID();
+}
+
+function collectMemoTagRelations(params: {
+  memoId: string;
+  newTagRows: Array<{
+    color: TagColor;
+    id: string;
+    name: string;
+    userId: string;
+  }>;
+  rawTags: readonly { color?: string; name: string }[];
+  tagIdByLowerName: Map<string, string>;
+  userId: string;
+}): Array<{ memoId: string; tagId: string }> {
+  const relations: Array<{ memoId: string; tagId: string }> = [];
+  const seenTagIds = new Set<string>();
+
+  for (const rawTag of params.rawTags) {
+    const tagName = rawTag.name.trim().slice(0, 64);
+    if (!tagName) {
+      continue;
+    }
+    const key = tagName.toLowerCase();
+    let tagId = params.tagIdByLowerName.get(key);
+    if (!tagId) {
+      tagId = crypto.randomUUID();
+      params.newTagRows.push({
+        id: tagId,
+        userId: params.userId,
+        name: tagName,
+        color: normalizeTagColor(rawTag.color ?? "sage"),
+      });
+      params.tagIdByLowerName.set(key, tagId);
+    }
+    if (!seenTagIds.has(tagId)) {
+      seenTagIds.add(tagId);
+      relations.push({ memoId: params.memoId, tagId });
+    }
+  }
+
+  return relations;
+}
+
+export async function importMemosFromCsv(
+  db: Database,
+  userId: string,
+  items: readonly CsvImportItemInput[],
+  options: { allowPrivate?: boolean } = {}
+): Promise<{
+  createdTagsCount: number;
+  importedCount: number;
+  skippedCount: number;
+}> {
+  await ensureWorkspaceUser(db, userId);
+
+  const existingTags = await db
+    .select({ id: tag.id, name: tag.name })
+    .from(tag)
+    .where(eq(tag.userId, userId));
+  const tagIdByLowerName = new Map<string, string>(
+    existingTags.map((t) => [t.name.trim().toLowerCase(), t.id])
+  );
+  const { existingIds, otherOwnerIds } = await loadExistingMemoOwnership(
+    db,
+    userId,
+    items
+  );
+
+  const newTagRows: Array<{
+    color: TagColor;
+    id: string;
+    name: string;
+    userId: string;
+  }> = [];
+  const newMemoRows: Array<{
+    content: string;
+    createdAt: Date;
+    editedAt: Date | null;
+    id: string;
+    isPinned: boolean;
+    isPrivate: boolean;
+    updatedAt: Date;
+    userId: string;
+  }> = [];
+  const newMemoTagRows: Array<{ memoId: string; tagId: string }> = [];
+  let skippedCount = 0;
+
+  for (const item of items) {
+    const trimmedContent = item.content.trim();
+    const candidateId = item.id?.trim();
+    if (!trimmedContent || (candidateId && existingIds.has(candidateId))) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const memoId = resolveImportMemoId(candidateId, otherOwnerIds);
+    existingIds.add(memoId);
+
+    const createdAt = parseSafeDate(item.createdAt) ?? new Date();
+    const updatedAt = parseSafeDate(item.updatedAt) ?? createdAt;
+
+    newMemoRows.push({
+      id: memoId,
+      userId,
+      content: trimmedContent,
+      isPrivate: Boolean(options.allowPrivate && item.isPrivate),
+      isPinned: Boolean(item.isPinned),
+      createdAt,
+      updatedAt,
+      editedAt: parseSafeDate(item.editedAt),
+    });
+
+    if (item.tags && item.tags.length > 0) {
+      newMemoTagRows.push(
+        ...collectMemoTagRelations({
+          memoId,
+          rawTags: item.tags,
+          tagIdByLowerName,
+          newTagRows,
+          userId,
+        })
+      );
+    }
+  }
+
+  if (newTagRows.length > 0) {
+    await db.insert(tag).values(newTagRows);
+  }
+  if (newMemoRows.length > 0) {
+    await db.insert(memo).values(newMemoRows);
+  }
+  if (newMemoTagRows.length > 0) {
+    await db.insert(memoTag).values(newMemoTagRows).onConflictDoNothing();
+  }
+
+  return {
+    importedCount: newMemoRows.length,
+    skippedCount,
+    createdTagsCount: newTagRows.length,
+  };
+}

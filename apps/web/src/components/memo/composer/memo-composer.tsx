@@ -5,6 +5,7 @@ import { ScrollArea } from "@kiroku/ui/components/scroll-area";
 import { cn } from "@kiroku/ui/lib/utils";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useHotkey } from "@tanstack/react-hotkeys";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
   CornerDownLeft,
@@ -35,7 +36,7 @@ import {
 import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { authClient } from "@/lib/auth-client";
 import { memosCollection, tagsCollection } from "@/lib/collections";
-import { queryClient } from "@/utils/orpc";
+import { orpc, queryClient } from "@/utils/orpc";
 
 interface MemoComposerProps {
   onMemoCreated?: (memoId: string) => void;
@@ -373,7 +374,7 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
 
   const { data: session } = authClient.useSession();
   const userId = session?.user?.id ?? "local-workspace";
-  const { isSignedIn, isUnlocked, ensurePinReady } = usePrivateMemos();
+  const { isSignedIn, hasPin, isUnlocked, ensurePinReady } = usePrivateMemos();
 
   const [content, setContent] = useState("");
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
@@ -382,7 +383,16 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
   const [showPreview, setShowPreview] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
 
+  const hasUserModifiedPrivacyRef = useRef<boolean>(false);
+  const hasUserModifiedTagsRef = useRef<boolean>(false);
+
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const memoDefaultsQuery = useQuery({
+    ...orpc.preferences.getMemoDefaults.queryOptions(),
+    enabled: isSignedIn,
+    staleTime: 30_000,
+  });
 
   const { data: allTags = [] } = useLiveQuery((q) =>
     q.from({ tag: tagsCollection }).orderBy(({ tag }) => tag.name, "asc")
@@ -392,6 +402,30 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
     () => new Map<string, TagItem>(allTags.map((tag) => [tag.id, tag])),
     [allTags]
   );
+
+  const effectiveDefaultPrivate = Boolean(
+    isSignedIn && hasPin && memoDefaultsQuery.data?.defaultMemoPrivate
+  );
+
+  const effectiveDefaultTagIds = useMemo(() => {
+    const defaultTagId = memoDefaultsQuery.data?.defaultTagId;
+    if (!(isSignedIn && defaultTagId && tagsById.has(defaultTagId))) {
+      return [];
+    }
+    return [defaultTagId];
+  }, [isSignedIn, memoDefaultsQuery.data?.defaultTagId, tagsById]);
+
+  useEffect(() => {
+    if (!hasUserModifiedPrivacyRef.current) {
+      setIsPrivate(effectiveDefaultPrivate);
+    }
+  }, [effectiveDefaultPrivate]);
+
+  useEffect(() => {
+    if (!hasUserModifiedTagsRef.current) {
+      setSelectedTagIds(effectiveDefaultTagIds);
+    }
+  }, [effectiveDefaultTagIds]);
 
   const selectedTags = useMemo(
     () =>
@@ -459,9 +493,11 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
       if (overrideDraft) {
         dismissFailedDraft(overrideDraft.id);
       } else {
+        hasUserModifiedPrivacyRef.current = false;
+        hasUserModifiedTagsRef.current = false;
         setContent("");
-        setSelectedTagIds([]);
-        setIsPrivate(false);
+        setSelectedTagIds(effectiveDefaultTagIds);
+        setIsPrivate(effectiveDefaultPrivate);
         setShowPreview(false);
         setSelectedMemoId(null);
       }
@@ -491,6 +527,8 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
       composerRef,
       content,
       dismissFailedDraft,
+      effectiveDefaultPrivate,
+      effectiveDefaultTagIds,
       isPrivate,
       isSignedIn,
       isUnlocked,
@@ -589,11 +627,13 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
 
   const handleTogglePrivate = useCallback(async () => {
     if (isPrivate) {
+      hasUserModifiedPrivacyRef.current = true;
       setIsPrivate(false);
       return;
     }
     const ready = await ensurePinReady();
     if (ready) {
+      hasUserModifiedPrivacyRef.current = true;
       setIsPrivate(true);
       requestAnimationFrame(() => composerRef.current?.focus());
     }
@@ -607,7 +647,13 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
     submitMemo();
   }, [submitMemo]);
 
+  const handleSelectedTagIdsChange = useCallback((nextIds: string[]) => {
+    hasUserModifiedTagsRef.current = true;
+    setSelectedTagIds(nextIds);
+  }, []);
+
   const handleRemoveTagClick = useCallback((tagId: string) => {
+    hasUserModifiedTagsRef.current = true;
     setSelectedTagIds((prev) => prev.filter((id) => id !== tagId));
   }, []);
 
@@ -701,7 +747,7 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
           isPrivate={isPrivate}
           isSignedIn={isSignedIn}
           onSave={handleSaveClick}
-          onSelectedTagIdsChange={setSelectedTagIds}
+          onSelectedTagIdsChange={handleSelectedTagIdsChange}
           onToggleExpanded={handleToggleExpanded}
           onTogglePreview={handleTogglePreview}
           onTogglePrivate={handleTogglePrivate}

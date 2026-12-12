@@ -1,7 +1,8 @@
 import { defineRelationsPart } from "drizzle-orm";
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
+import { tag } from "./memos";
 
 export const userPreferences = pgTable("user_preferences", {
   userId: text("user_id")
@@ -9,6 +10,10 @@ export const userPreferences = pgTable("user_preferences", {
     .references(() => user.id, { onDelete: "cascade" }),
   theme: text("theme").default("paper").notNull(),
   mode: text("mode").default("light").notNull(),
+  defaultMemoPrivate: boolean("default_memo_private").default(false).notNull(),
+  defaultTagId: text("default_tag_id").references(() => tag.id, {
+    onDelete: "set null",
+  }),
   privatePinHash: text("private_pin_hash"),
   privatePinUpdatedAt: timestamp("private_pin_updated_at", {
     withTimezone: true,

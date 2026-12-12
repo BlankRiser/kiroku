@@ -9,7 +9,7 @@ import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 
 import { useMemoWorkspace } from "@/hooks/use-memo-workspace";
 
-const SHORTCUT_ITEMS = [
+export const SHORTCUT_ITEMS = [
   { key: "N", description: "Focus new memo composer" },
   { key: "Enter", description: "Save memo (in composer)" },
   { key: "Shift+Enter", description: "Insert newline (in composer)" },
