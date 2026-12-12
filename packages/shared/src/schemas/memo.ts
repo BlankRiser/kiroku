@@ -1,6 +1,10 @@
 import z from "zod";
 
 import { isValidTagColor, type TagColor } from "../constants/tags";
+import {
+  RICH_LINK_AVAILABILITY_VALUES,
+  RICH_LINK_META_KINDS,
+} from "../utils/commerce";
 import { MAP_PROVIDER_IDS } from "../utils/maps";
 
 export const tagColorSchema = z
@@ -52,6 +56,19 @@ export const mapLocationSchema = z.object({
   resolvedUrl: z.string(),
 });
 
+export const richLinkMetaSchema = z.object({
+  availability: z.enum(RICH_LINK_AVAILABILITY_VALUES).nullable().optional(),
+  brand: z.string().nullable().optional(),
+  currency: z.string().nullable().optional(),
+  eventDate: z.string().nullable().optional(),
+  highPrice: z.number().nullable().optional(),
+  kind: z.enum(RICH_LINK_META_KINDS),
+  price: z.number().nullable().optional(),
+  rating: z.number().nullable().optional(),
+  reviewCount: z.number().nullable().optional(),
+  venue: z.string().nullable().optional(),
+});
+
 export const linkPreviewSchema = z.object({
   url: z.string().url(),
   title: z.string().nullable(),
@@ -62,6 +79,7 @@ export const linkPreviewSchema = z.object({
   domain: z.string(),
   status: z.enum(["ok", "error"]),
   location: mapLocationSchema.nullable().optional(),
+  richMeta: richLinkMetaSchema.nullable().optional(),
   fetchedAt: z.string(),
 });
 

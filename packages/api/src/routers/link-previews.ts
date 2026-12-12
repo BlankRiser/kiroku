@@ -1,6 +1,12 @@
 import { getCachedLinkPreviews, upsertLinkPreview } from "@kiroku/db/memos";
 import type { LinkPreviewItem } from "@kiroku/shared/schemas/memo";
 import {
+  buildUrlSlugFallbackData,
+  extractRichMetaFromHtml,
+  isBlockedPageTitle,
+  isGenericPlaceholderTitle,
+} from "@kiroku/shared/utils/commerce";
+import {
   extractMapLocationFromHtml,
   formatCoordinates,
   isMapUrl,
@@ -19,15 +25,17 @@ import z from "zod";
 import { workspaceProcedure } from "../index";
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
-const FETCH_TIMEOUT_MS = 4000;
+const FETCH_TIMEOUT_MS = 3800;
 const MAP_FETCH_TIMEOUT_MS = 5500;
 const PINTEREST_FETCH_TIMEOUT_MS = 6500;
-const MAX_HTML_BYTES = 512 * 1024;
+const MAX_HTML_BYTES = Math.floor(2.5 * 1024 * 1024);
 const MAX_PINTEREST_HTML_BYTES = 2 * 1024 * 1024;
 const PINTEREST_236X_REGEX = /\/236x\//;
 const PINTEREST_EMBED_URL = "https://www.pinterest.com/oembed.json";
 const CRAWLER_USER_AGENT =
   "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+const SECONDARY_CRAWLER_USER_AGENT =
+  "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)";
 const MAP_FETCH_USER_AGENT = "Mozilla/5.0";
 const DIGITS_ONLY_REGEX = /^\d+$/;
 const WHITESPACE_COLLAPSE_REGEX = /\s+/g;
@@ -150,6 +158,29 @@ function buildErrorPreview(
     siteName: null,
     domain,
     status: "error",
+    richMeta: null,
+  };
+}
+
+function buildSlugFallbackPreview(
+  rawUrl: string,
+  baseUrl: string,
+  domain: string
+): Omit<LinkPreviewItem, "fetchedAt"> | null {
+  const slugData = buildUrlSlugFallbackData(rawUrl);
+  if (!slugData) {
+    return null;
+  }
+  return {
+    url: rawUrl,
+    title: slugData.title,
+    description: slugData.description,
+    image: null,
+    favicon: resolveAbsoluteUrl("/favicon.ico", baseUrl),
+    siteName: slugData.siteName,
+    domain: slugData.domain || domain,
+    status: "ok",
+    richMeta: { kind: "slug_fallback" },
   };
 }
 
@@ -230,35 +261,58 @@ function parseMetadataFromHtml(
   const iconHref = extractIconHref(html);
   const titleMatch = TITLE_REGEX.exec(html);
   const htmlTitle = titleMatch?.[1] ? decodeHtml(titleMatch[1]) : null;
+  const commerce = extractRichMetaFromHtml(html, metaValues);
 
-  const title =
-    metaValues.get("og:title") ??
-    metaValues.get("twitter:title") ??
-    htmlTitle ??
-    null;
+  const metaTitle =
+    metaValues.get("og:title") ?? metaValues.get("twitter:title") ?? null;
+  const preferredTitle =
+    metaTitle && !isGenericPlaceholderTitle(metaTitle)
+      ? metaTitle
+      : (commerce?.title ?? htmlTitle ?? metaTitle ?? null);
+
+  if (isBlockedPageTitle(preferredTitle)) {
+    return (
+      buildSlugFallbackPreview(rawUrl, baseUrl, domain) ??
+      buildErrorPreview(rawUrl, domain)
+    );
+  }
+
   const description =
     metaValues.get("og:description") ??
     metaValues.get("twitter:description") ??
     metaValues.get("description") ??
+    commerce?.description ??
     null;
   const image = resolveAbsoluteUrl(
-    metaValues.get("og:image") ?? metaValues.get("twitter:image"),
+    metaValues.get("og:image") ??
+      metaValues.get("twitter:image") ??
+      commerce?.image ??
+      undefined,
     baseUrl
   );
   const favicon =
     resolveAbsoluteUrl(iconHref, baseUrl) ??
     resolveAbsoluteUrl("/favicon.ico", baseUrl);
   const siteName = metaValues.get("og:site_name") ?? domain;
+  const richMeta = commerce?.richMeta ?? null;
+
+  if (!(preferredTitle || description || image || richMeta)) {
+    return (
+      buildSlugFallbackPreview(rawUrl, baseUrl, domain) ??
+      buildErrorPreview(rawUrl, domain)
+    );
+  }
 
   return {
     url: rawUrl,
-    title: title ? title.slice(0, 200) : null,
+    title: preferredTitle ? preferredTitle.slice(0, 200) : null,
     description: description ? description.slice(0, 320) : null,
     image,
     favicon,
     siteName: siteName ? siteName.slice(0, 100) : null,
     domain,
-    status: title || description || image ? "ok" : "error",
+    status: "ok",
+    richMeta,
   };
 }
 
@@ -504,23 +558,12 @@ async function fetchMapMetadata(
   }
 }
 
-async function fetchMetadataForUrl(
-  rawUrl: string
-): Promise<Omit<LinkPreviewItem, "fetchedAt">> {
-  const domain = getDomainFromUrl(rawUrl);
-  const parsed = parseSafeHttpUrl(rawUrl);
-  if (!parsed) {
-    return buildErrorPreview(rawUrl, domain);
-  }
-
-  if (isPinterestUrl(rawUrl)) {
-    return fetchPinterestMetadata(rawUrl, parsed);
-  }
-
-  if (isMapUrl(rawUrl)) {
-    return fetchMapMetadata(rawUrl, parsed);
-  }
-
+async function fetchGenericHtmlPreview(
+  rawUrl: string,
+  parsed: URL,
+  domain: string,
+  userAgent: string
+): Promise<Omit<LinkPreviewItem, "fetchedAt"> | null> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
@@ -530,21 +573,26 @@ async function fetchMetadataForUrl(
       redirect: "follow",
       signal: controller.signal,
       headers: {
-        "User-Agent": "KirokuBot/1.0 (+https://kiroku.local)",
+        "User-Agent": userAgent,
         Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
       },
     });
 
     const finalUrl = response.url || parsed.toString();
     const finalParsed = parseSafeHttpUrl(finalUrl);
-    if (!(response.ok && finalParsed)) {
-      return buildErrorPreview(rawUrl, domain);
+    if (!response.ok || response.status === 202 || !finalParsed) {
+      await response.body?.cancel().catch(() => undefined);
+      return null;
     }
 
     const contentType = (
       response.headers.get("content-type") ?? ""
     ).toLowerCase();
-    if (!(contentType.includes("text/html") || contentType.includes("xhtml"))) {
+    const isHtmlLike =
+      !contentType ||
+      contentType.includes("text/html") ||
+      contentType.includes("xhtml");
+    if (!isHtmlLike) {
       await response.body?.cancel().catch(() => undefined);
       const mimeType = contentType.split(";")[0]?.trim() || null;
       const isImage = contentType.startsWith("image/");
@@ -562,16 +610,67 @@ async function fetchMetadataForUrl(
         siteName: domain,
         domain,
         status: "ok",
+        richMeta: null,
       };
     }
 
-    const html = await readHeadHtml(response);
-    return parseMetadataFromHtml(rawUrl, finalUrl, domain, html);
+    const html = await readHeadHtml(response, { stopAtHead: false });
+    const parsedMeta = parseMetadataFromHtml(rawUrl, finalUrl, domain, html);
+    if (
+      parsedMeta.status !== "ok" ||
+      parsedMeta.richMeta?.kind === "slug_fallback"
+    ) {
+      return null;
+    }
+    return parsedMeta;
   } catch {
-    return buildErrorPreview(rawUrl, domain);
+    return null;
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+async function fetchMetadataForUrl(
+  rawUrl: string
+): Promise<Omit<LinkPreviewItem, "fetchedAt">> {
+  const domain = getDomainFromUrl(rawUrl);
+  const parsed = parseSafeHttpUrl(rawUrl);
+  if (!parsed) {
+    return buildErrorPreview(rawUrl, domain);
+  }
+
+  if (isPinterestUrl(rawUrl)) {
+    return fetchPinterestMetadata(rawUrl, parsed);
+  }
+
+  if (isMapUrl(rawUrl)) {
+    return fetchMapMetadata(rawUrl, parsed);
+  }
+
+  const primary = await fetchGenericHtmlPreview(
+    rawUrl,
+    parsed,
+    domain,
+    CRAWLER_USER_AGENT
+  );
+  if (primary) {
+    return primary;
+  }
+
+  const secondary = await fetchGenericHtmlPreview(
+    rawUrl,
+    parsed,
+    domain,
+    SECONDARY_CRAWLER_USER_AGENT
+  );
+  if (secondary) {
+    return secondary;
+  }
+
+  return (
+    buildSlugFallbackPreview(rawUrl, parsed.toString(), domain) ??
+    buildErrorPreview(rawUrl, domain)
+  );
 }
 
 export const linkPreviewsRouter = {
@@ -596,10 +695,13 @@ export const linkPreviewsRouter = {
         const hit = cached.get(url);
         const needsPinterestRefresh = isPinterestUrl(url) && !hit?.image;
         const needsMapRefresh = isMapUrl(url) && !hit?.location;
+        const needsBlockedOrErrorRefresh =
+          hit?.status === "error" || isBlockedPageTitle(hit?.title);
         if (
           hit &&
           !needsPinterestRefresh &&
           !needsMapRefresh &&
+          !needsBlockedOrErrorRefresh &&
           now - new Date(hit.fetchedAt).getTime() < CACHE_TTL_MS
         ) {
           results.push(normalizePreviewFields(hit));

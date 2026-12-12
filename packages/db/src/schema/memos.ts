@@ -1,3 +1,4 @@
+import type { RichLinkMeta } from "@kiroku/shared/utils/commerce";
 import type { MapLocationData } from "@kiroku/shared/utils/maps";
 import { defineRelationsPart } from "drizzle-orm";
 import {
@@ -95,6 +96,7 @@ export const linkPreview = pgTable("link_preview", {
   domain: text("domain").notNull(),
   status: text("status").default("ok").notNull(),
   location: jsonb("location").$type<MapLocationData | null>(),
+  richMeta: jsonb("rich_meta").$type<RichLinkMeta | null>(),
   fetchedAt: timestamp("fetched_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

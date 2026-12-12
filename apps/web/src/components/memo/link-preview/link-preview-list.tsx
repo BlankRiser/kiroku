@@ -3,6 +3,13 @@ import type {
   MemoPreviewLayout,
 } from "@kiroku/shared/schemas/memo";
 import {
+  formatCommercePriceSummary,
+  formatEventDateLabel,
+  isBlockedPageTitle,
+  type RichLinkAvailability,
+  type RichLinkMeta,
+} from "@kiroku/shared/utils/commerce";
+import {
   isShortMapUrl,
   parseMapLocationFromUrl,
 } from "@kiroku/shared/utils/maps";
@@ -24,7 +31,15 @@ import {
 } from "@kiroku/ui/components/tooltip";
 import { cn } from "@kiroku/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Check, Copy, Globe } from "lucide-react";
+import {
+  ArrowUpRight,
+  Calendar,
+  Check,
+  Copy,
+  Globe,
+  MapPin,
+  Star,
+} from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -106,7 +121,9 @@ function getPreviewMimeMediaKind(
 
 function hasTextMetadata(preview: LinkPreviewItem | undefined): boolean {
   return Boolean(
-    preview?.status === "ok" && (preview.title || preview.description)
+    preview?.status === "ok" &&
+      !isBlockedPageTitle(preview.title) &&
+      (preview.title || preview.description || preview.richMeta)
   );
 }
 
@@ -319,13 +336,139 @@ function stopPropagation(event: React.MouseEvent) {
   event.stopPropagation();
 }
 
+const TRAILING_DECIMAL_ZERO_REGEX = /\.0$/;
+
+const AVAILABILITY_BADGES: Record<
+  RichLinkAvailability,
+  { className: string; label: string }
+> = {
+  in_stock: {
+    label: "In stock",
+    className:
+      "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  },
+  out_of_stock: {
+    label: "Out of stock",
+    className:
+      "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+  },
+  preorder: {
+    label: "Pre-order",
+    className:
+      "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  },
+};
+
+function formatCompactReviewCount(count: number): string {
+  if (count >= 1000) {
+    return `${(count / 1000).toFixed(1).replace(TRAILING_DECIMAL_ZERO_REGEX, "")}k`;
+  }
+  return String(count);
+}
+
+function RichMetaSummaryRow({ meta }: { meta: RichLinkMeta }) {
+  const priceText = formatCommercePriceSummary(meta);
+  const eventDateLabel = formatEventDateLabel(meta.eventDate);
+  const availabilityBadge = meta.availability
+    ? AVAILABILITY_BADGES[meta.availability]
+    : null;
+  const hasRating = meta.rating !== null && meta.rating !== undefined;
+  const hasDetails = Boolean(
+    priceText || hasRating || availabilityBadge || eventDateLabel || meta.venue
+  );
+
+  if (!hasDetails) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5 text-[11.5px]">
+      {priceText ? (
+        <span className="font-semibold text-[13px] text-foreground tabular-nums tracking-tight">
+          {priceText}
+        </span>
+      ) : null}
+
+      {hasRating ? (
+        <span className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 font-medium text-foreground/90 tabular-nums">
+          <Star className="size-3 fill-amber-400 text-amber-500" />
+          <span>
+            {meta.rating?.toFixed(1).replace(TRAILING_DECIMAL_ZERO_REGEX, "")}
+          </span>
+          {meta.reviewCount !== null &&
+          meta.reviewCount !== undefined &&
+          meta.reviewCount > 0 ? (
+            <span className="text-muted-foreground">
+              ({formatCompactReviewCount(meta.reviewCount)})
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+
+      {availabilityBadge ? (
+        <span
+          className={cn(
+            "inline-flex items-center rounded-md border px-1.5 py-0.5 font-medium text-[10.5px]",
+            availabilityBadge.className
+          )}
+        >
+          {availabilityBadge.label}
+        </span>
+      ) : null}
+
+      {eventDateLabel ? (
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
+          <Calendar className="size-3 shrink-0" />
+          <span>{eventDateLabel}</span>
+        </span>
+      ) : null}
+
+      {meta.venue ? (
+        <span className="inline-flex max-w-48 items-center gap-1 text-muted-foreground">
+          <MapPin className="size-3 shrink-0" />
+          <span className="truncate">{meta.venue}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function getPublisherLabel(
+  preview: LinkPreviewItem,
+  richMeta: RichLinkMeta | null
+): string {
+  const publisher =
+    preview.siteName || preview.domain || getDomainFromUrl(preview.url);
+  const brand = richMeta?.brand?.trim();
+  if (brand && brand.toLowerCase() !== publisher.toLowerCase()) {
+    return `${brand} · ${publisher}`;
+  }
+  return publisher;
+}
+
+function hasVisibleRichSummary(richMeta: RichLinkMeta | null): boolean {
+  if (!richMeta) {
+    return false;
+  }
+  return Boolean(
+    (richMeta.price !== null && richMeta.price !== undefined) ||
+      (richMeta.rating !== null && richMeta.rating !== undefined) ||
+      richMeta.availability ||
+      richMeta.eventDate ||
+      richMeta.venue
+  );
+}
+
 function LinkPreviewCard({ preview }: { preview: LinkPreviewItem }) {
   const faviconReady = useVerifiedImageSrc(preview.favicon);
   const imageReady = useVerifiedImageSrc(preview.image);
   const [isCopied, setIsCopied] = useState(false);
 
-  const publisher =
-    preview.siteName || preview.domain || getDomainFromUrl(preview.url);
+  const richMeta = preview.richMeta ?? null;
+  const publisherLabel = getPublisherLabel(preview, richMeta);
+  const isProductOrEvent =
+    richMeta?.kind === "product" || richMeta?.kind === "event";
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
 
   const handleCopyUrl = useCallback(
     async (event: React.MouseEvent) => {
@@ -366,7 +509,7 @@ function LinkPreviewCard({ preview }: { preview: LinkPreviewItem }) {
             ) : (
               <Globe className="size-3.5 shrink-0 text-muted-foreground/80" />
             )}
-            <span className="truncate font-medium">{publisher}</span>
+            <span className="truncate font-medium">{publisherLabel}</span>
             <ArrowUpRight className="size-3 shrink-0 opacity-0 transition-opacity duration-150 group-hover/preview:opacity-80" />
           </div>
 
@@ -376,22 +519,36 @@ function LinkPreviewCard({ preview }: { preview: LinkPreviewItem }) {
             </p>
           ) : null}
 
+          {richMeta ? <RichMetaSummaryRow meta={richMeta} /> : null}
+
           {preview.description ? (
-            <p className="line-clamp-2 text-muted-foreground text-xs leading-relaxed">
+            <p
+              className={cn(
+                "text-muted-foreground text-xs leading-relaxed",
+                hasRichSummary ? "line-clamp-1" : "line-clamp-2"
+              )}
+            >
               {preview.description}
             </p>
           ) : null}
         </div>
 
         {preview.image && imageReady ? (
-          <div className="hidden h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-border/50 bg-muted sm:block">
+          <div
+            className={cn(
+              "shrink-0 overflow-hidden rounded-lg border border-border/50 bg-muted",
+              isProductOrEvent
+                ? "size-20 sm:size-24"
+                : "hidden h-20 w-28 sm:block"
+            )}
+          >
             <img
               alt={preview.title ?? preview.domain}
               className="h-full w-full object-cover transition-transform duration-200 group-hover/preview:scale-[1.02]"
-              height={80}
+              height={isProductOrEvent ? 96 : 80}
               loading="lazy"
               src={preview.image}
-              width={112}
+              width={isProductOrEvent ? 96 : 112}
             />
           </div>
         ) : null}

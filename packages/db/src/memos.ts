@@ -751,6 +751,7 @@ export async function getCachedLinkPreviews(
       domain: row.domain,
       status: row.status === "error" ? "error" : "ok",
       location: row.location ?? null,
+      richMeta: row.richMeta ?? null,
       fetchedAt: row.fetchedAt.toISOString(),
     });
   }
@@ -774,6 +775,7 @@ export async function upsertLinkPreview(
       domain: preview.domain,
       status: preview.status,
       location: preview.location ?? null,
+      richMeta: preview.richMeta ?? null,
       fetchedAt: now,
     })
     .onConflictDoUpdate({
@@ -787,6 +789,7 @@ export async function upsertLinkPreview(
         domain: preview.domain,
         status: preview.status,
         location: preview.location ?? null,
+        richMeta: preview.richMeta ?? null,
         fetchedAt: now,
       },
     })
@@ -802,6 +805,7 @@ export async function upsertLinkPreview(
     domain: row?.domain ?? preview.domain,
     status: row?.status === "error" ? "error" : "ok",
     location: row?.location ?? preview.location ?? null,
+    richMeta: row?.richMeta ?? preview.richMeta ?? null,
     fetchedAt: (row?.fetchedAt ?? now).toISOString(),
   };
 }
