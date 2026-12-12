@@ -631,7 +631,7 @@ function ComposerToolbar({
         ) : null}
 
         <Separator
-          className="mx-0.5 h-3.5 bg-border/70"
+          className="mx-0.5 h-3.5 bg-border/70 data-vertical:self-center"
           orientation="vertical"
         />
 

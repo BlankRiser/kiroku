@@ -10,6 +10,7 @@ import {
 } from "@kiroku/shared/utils/dates";
 import { Button } from "@kiroku/ui/components/button";
 import { FieldGroup } from "@kiroku/ui/components/field";
+import { ScrollArea } from "@kiroku/ui/components/scroll-area";
 import { Skeleton } from "@kiroku/ui/components/skeleton";
 import { and, eq, gte, type IR, ilike, lte } from "@tanstack/db";
 import { useLiveInfiniteQuery, useLiveQuery } from "@tanstack/react-db";
@@ -752,89 +753,91 @@ export function MemoTimeline() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      <div
-        className="flex-1 overflow-y-auto px-4 pt-5 pb-20 sm:px-6"
-        onScroll={handleScroll}
-        ref={scrollParentRef}
+      <ScrollArea
+        className="min-h-0 flex-1"
+        onViewportScroll={handleScroll}
+        viewportRef={scrollParentRef}
       >
-        <div className="mx-auto w-full max-w-2xl space-y-5">
-          <FieldGroup className="gap-3">
-            <MemoComposer onMemoCreated={handleMemoCreated} />
+        <div className="px-4 pt-5 pb-20 sm:px-6">
+          <div className="mx-auto w-full max-w-2xl space-y-5">
+            <FieldGroup className="gap-3">
+              <MemoComposer onMemoCreated={handleMemoCreated} />
 
-            <SearchFilterBar
-              isSearching={isSearchUpdating}
-              resultCount={displayMemos.length}
-              tagsById={tagsById}
-            />
-          </FieldGroup>
+              <SearchFilterBar
+                isSearching={isSearchUpdating}
+                resultCount={displayMemos.length}
+                tagsById={tagsById}
+              />
+            </FieldGroup>
 
-          {isInitialLoading ? (
-            <div className="space-y-4 pt-2">
-              <Skeleton className="h-4 w-24" />
-              {[1, 2, 3].map((item) => (
-                <div
-                  className="space-y-2 border-border/50 border-b pb-4"
-                  key={item}
-                >
-                  <Skeleton className="h-3 w-16" />
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-4/5" />
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {!isLoading && memos.length === 0 ? (
-            <TimelineEmptyState
-              clearFilters={clearFilters}
-              focusedMemoId={focusedMemoId}
-              hasActiveFilters={hasActiveFilters}
-              onStartWritingClick={handleStartWritingClick}
-            />
-          ) : null}
-
-          {rows.length > 0 ? (
-            <div className="relative w-full" style={containerStyle}>
-              {virtualItems.map((virtualItem) => {
-                const row = rows[virtualItem.index];
-                if (!row) {
-                  return null;
-                }
-
-                return (
+            {isInitialLoading ? (
+              <div className="space-y-4 pt-2">
+                <Skeleton className="h-4 w-24" />
+                {[1, 2, 3].map((item) => (
                   <div
-                    className="absolute top-0 left-0 w-full will-change-transform"
-                    data-index={virtualItem.index}
-                    key={virtualItem.key}
-                    ref={virtualizer.measureElement}
-                    style={{
-                      transform: `translateY(${virtualItem.start}px)`,
-                    }}
+                    className="space-y-2 border-border/50 border-b pb-4"
+                    key={item}
                   >
-                    <TimelineRowView
-                      editingMemoId={editingMemoId}
-                      hasActiveFilters={hasActiveFilters}
-                      highlightedMemoId={highlightedMemoId}
-                      isFetchingNextPage={isFetchingNextPage}
-                      onCancelEdit={handleCancelEdit}
-                      onFetchNextClick={handleFetchNextClick}
-                      onStartEditMemo={handleStartEditMemo}
-                      onToggleTagFilter={toggleTagFilter}
-                      onViewInTimeline={handleViewInTimeline}
-                      pendingMemoIds={pendingMemoIds}
-                      previewLayout={previewLayout}
-                      row={row}
-                      selectedMemoId={selectedMemoId}
-                      selectedTagIds={selectedTagIds}
-                      tagsById={tagsById}
-                    />
+                    <Skeleton className="h-3 w-16" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-4/5" />
                   </div>
-                );
-              })}
-            </div>
-          ) : null}
+                ))}
+              </div>
+            ) : null}
+
+            {!isLoading && memos.length === 0 ? (
+              <TimelineEmptyState
+                clearFilters={clearFilters}
+                focusedMemoId={focusedMemoId}
+                hasActiveFilters={hasActiveFilters}
+                onStartWritingClick={handleStartWritingClick}
+              />
+            ) : null}
+
+            {rows.length > 0 ? (
+              <div className="relative w-full" style={containerStyle}>
+                {virtualItems.map((virtualItem) => {
+                  const row = rows[virtualItem.index];
+                  if (!row) {
+                    return null;
+                  }
+
+                  return (
+                    <div
+                      className="absolute top-0 left-0 w-full will-change-transform"
+                      data-index={virtualItem.index}
+                      key={virtualItem.key}
+                      ref={virtualizer.measureElement}
+                      style={{
+                        transform: `translateY(${virtualItem.start}px)`,
+                      }}
+                    >
+                      <TimelineRowView
+                        editingMemoId={editingMemoId}
+                        hasActiveFilters={hasActiveFilters}
+                        highlightedMemoId={highlightedMemoId}
+                        isFetchingNextPage={isFetchingNextPage}
+                        onCancelEdit={handleCancelEdit}
+                        onFetchNextClick={handleFetchNextClick}
+                        onStartEditMemo={handleStartEditMemo}
+                        onToggleTagFilter={toggleTagFilter}
+                        onViewInTimeline={handleViewInTimeline}
+                        pendingMemoIds={pendingMemoIds}
+                        previewLayout={previewLayout}
+                        row={row}
+                        selectedMemoId={selectedMemoId}
+                        selectedTagIds={selectedTagIds}
+                        tagsById={tagsById}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </ScrollArea>
 
       {showReturnToLatest ? (
         <div className="pointer-events-none absolute right-5 bottom-5 z-20">
