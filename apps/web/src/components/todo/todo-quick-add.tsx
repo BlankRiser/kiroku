@@ -3,6 +3,7 @@ import type {
   TodoListItem,
   TodoWhenBucket,
 } from "@kiroku/shared/schemas/todo";
+import { generateUuid } from "@kiroku/shared/utils/id";
 import { Button } from "@kiroku/ui/components/button";
 import { Calendar } from "@kiroku/ui/components/calendar";
 import {
@@ -151,7 +152,7 @@ export function TodoQuickAdd({
     }
     setChecklist((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), title: trimmed, completed: false },
+      { id: generateUuid(), title: trimmed, completed: false },
     ]);
     setSubItemDraft("");
     requestAnimationFrame(() => sublistInputRef.current?.focus());

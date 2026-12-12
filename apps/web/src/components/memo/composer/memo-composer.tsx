@@ -604,8 +604,8 @@ function ComposerToolbar({
   const compactKeyHint = isExpanded ? "⌘↵" : "Enter ↵";
 
   return (
-    <div className="flex items-center justify-between gap-2 border-border/60 border-t px-3 py-2">
-      <div className="flex min-w-0 items-center gap-1">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-border/60 border-t px-3 py-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         <TagPickerPopover
           onChange={onSelectedTagIdsChange}
           selectedTagIds={selectedTagIds}
@@ -689,6 +689,7 @@ function ComposerToolbar({
               <Button
                 disabled={!canSubmit}
                 onClick={onSave}
+                onMouseDown={preventBlurMouseDown}
                 size="xs"
                 type="button"
               />

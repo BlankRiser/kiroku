@@ -16,6 +16,7 @@
     "@kiroku/api": "workspace:*",
     "@kiroku/auth": "workspace:*",
     "@kiroku/db": "workspace:*",
+    "@kiroku/shared": "workspace:*",
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/zod": "catalog:",

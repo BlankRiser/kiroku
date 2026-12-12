@@ -1,4 +1,5 @@
 import { Button } from "@kiroku/ui/components/button";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1464,7 +1465,7 @@ export function ColorPicker({
       if (!color) {
         return;
       }
-      navigator.clipboard?.writeText(formatColor(color, to)).then(
+      copyTextToClipboard(formatColor(color, to)).then(
         () => {
           setCopied(to);
           window.clearTimeout(copiedTimer.current);

@@ -1,6 +1,7 @@
 import type { LinkPreviewItem } from "@kiroku/shared/schemas/memo";
 import { getMediaFilenameFromUrl } from "@kiroku/shared/utils/urls";
 import { Button } from "@kiroku/ui/components/button";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import {
   Dialog,
   DialogContent,
@@ -128,7 +129,7 @@ export function PinterestPreviewCard({
     async (event: React.MouseEvent) => {
       event.stopPropagation();
       try {
-        await navigator.clipboard.writeText(preview.url);
+        await copyTextToClipboard(preview.url);
         setIsCopied(true);
         toast.success("Link copied");
         setTimeout(() => setIsCopied(false), 1600);

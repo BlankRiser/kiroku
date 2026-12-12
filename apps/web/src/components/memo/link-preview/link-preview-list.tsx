@@ -13,6 +13,7 @@ import {
   isShortMapUrl,
   parseMapLocationFromUrl,
 } from "@kiroku/shared/utils/maps";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import {
   classifyMemoUrl,
   decodeHtmlEntities,
@@ -475,7 +476,7 @@ function LinkPreviewCard({ preview }: { preview: LinkPreviewItem }) {
       event.preventDefault();
       event.stopPropagation();
       try {
-        await navigator.clipboard.writeText(preview.url);
+        await copyTextToClipboard(preview.url);
         setIsCopied(true);
         toast.success("Link copied");
         setTimeout(() => setIsCopied(false), 1600);

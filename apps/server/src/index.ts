@@ -1,5 +1,9 @@
 import { cors } from "@elysiajs/cors";
 import { appRouter } from "@kiroku/api/routers/index";
+import {
+  isAllowedOrigin,
+  parseCorsOrigins,
+} from "@kiroku/shared/utils/origins";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
 import { onError } from "@orpc/server";
@@ -63,10 +67,19 @@ const apiHandler = new OpenAPIHandler(appRouter, {
   ],
 });
 
+const allowLocalHttp = !ENV.BETTER_AUTH_URL.startsWith("https://");
+const corsOrigins = parseCorsOrigins(ENV.CORS_ORIGIN);
+
 new Elysia()
   .use(
     cors({
-      origin: ENV.CORS_ORIGIN,
+      origin: (request) => {
+        const requestOrigin = request.headers.get("origin");
+        if (!requestOrigin) {
+          return true;
+        }
+        return isAllowedOrigin(requestOrigin, corsOrigins, allowLocalHttp);
+      },
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: [
         "Content-Type",

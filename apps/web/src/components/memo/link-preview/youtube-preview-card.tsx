@@ -6,6 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@kiroku/ui/components/tooltip";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import { cn } from "@kiroku/ui/lib/utils";
 import { ArrowUpRight, Check, Copy, Play } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -63,7 +64,7 @@ export function YouTubePreviewCard({
     async (event: React.MouseEvent) => {
       event.stopPropagation();
       try {
-        await navigator.clipboard.writeText(url);
+        await copyTextToClipboard(url);
         setIsCopied(true);
         toast.success("Link copied");
         setTimeout(() => setIsCopied(false), 1600);

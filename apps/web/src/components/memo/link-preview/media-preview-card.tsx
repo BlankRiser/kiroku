@@ -3,6 +3,7 @@ import {
   getMediaFilenameFromUrl,
 } from "@kiroku/shared/utils/urls";
 import { Button } from "@kiroku/ui/components/button";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import {
   Dialog,
   DialogContent,
@@ -516,7 +517,7 @@ export function MediaPreviewGallery({
         return;
       }
       try {
-        await navigator.clipboard.writeText(currentItem.url);
+        await copyTextToClipboard(currentItem.url);
         setIsCopied(true);
         toast.success("Link copied");
         setTimeout(() => setIsCopied(false), 1600);

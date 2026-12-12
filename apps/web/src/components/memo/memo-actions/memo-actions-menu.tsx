@@ -6,7 +6,9 @@ import {
 } from "@kiroku/query-collections/mutations/memo-mutations";
 import type { MemoItem, TagItem } from "@kiroku/shared/schemas/memo";
 import type { TodoChecklistItem } from "@kiroku/shared/schemas/todo";
+import { generateUuid } from "@kiroku/shared/utils/id";
 import { Button } from "@kiroku/ui/components/button";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,7 +53,7 @@ function buildTodoFromMemoContent(rawContent: string): {
       const itemTitle = (taskMatch[2] ?? "").trim();
       if (itemTitle) {
         checklist.push({
-          id: crypto.randomUUID(),
+          id: generateUuid(),
           title: itemTitle,
           completed: marker.toLowerCase() === "x",
         });
@@ -138,7 +140,7 @@ export function MemoActionsMenu({
 
   const handleCopyContent = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(memo.content);
+      await copyTextToClipboard(memo.content);
       toast.success("Memo copied");
     } catch {
       toast.error("Failed to copy to clipboard");
@@ -148,7 +150,7 @@ export function MemoActionsMenu({
   const handleCopyLink = useCallback(async () => {
     try {
       const url = `${window.location.origin}/?memoId=${encodeURIComponent(memo.id)}`;
-      await navigator.clipboard.writeText(url);
+      await copyTextToClipboard(url);
       toast.success("Memo link copied");
     } catch {
       toast.error("Failed to copy link");
@@ -195,7 +197,7 @@ export function MemoActionsMenu({
     const todayIso = getTodayIsoDate();
 
     todosCollection.insert({
-      id: crypto.randomUUID(),
+      id: generateUuid(),
       userId: "local-workspace",
       listId: null,
       heading: null,

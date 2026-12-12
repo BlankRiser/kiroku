@@ -4,6 +4,7 @@ import type {
   TodoListItem,
 } from "@kiroku/shared/schemas/todo";
 import { getLocalDayKey } from "@kiroku/shared/utils/dates";
+import { generateUuid } from "@kiroku/shared/utils/id";
 import { Button } from "@kiroku/ui/components/button";
 import { Calendar } from "@kiroku/ui/components/calendar";
 import {
@@ -142,7 +143,7 @@ function TodoExpandedEditor({
       return;
     }
     const nextItem: TodoChecklistItem = {
-      id: crypto.randomUUID(),
+      id: generateUuid(),
       title: trimmed,
       completed: false,
     };

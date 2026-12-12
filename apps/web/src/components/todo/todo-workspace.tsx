@@ -9,6 +9,7 @@ import {
   getDateRangeForPreset,
   getLocalDayKey,
 } from "@kiroku/shared/utils/dates";
+import { generateUuid } from "@kiroku/shared/utils/id";
 import { Button } from "@kiroku/ui/components/button";
 import { ButtonGroup } from "@kiroku/ui/components/button-group";
 import { Calendar } from "@kiroku/ui/components/calendar";
@@ -434,7 +435,7 @@ export function TodoWorkspace() {
 
   const handleCreateTodo = useCallback((values: QuickAddTodoValues) => {
     const now = new Date().toISOString();
-    const id = crypto.randomUUID();
+    const id = generateUuid();
     todosCollection.insert({
       id,
       userId: "local-workspace",
@@ -600,7 +601,7 @@ export function TodoWorkspace() {
         });
         toast.success("List updated");
       } else {
-        const id = crypto.randomUUID();
+        const id = generateUuid();
         todoListsCollection.insert({
           id,
           userId: "local-workspace",

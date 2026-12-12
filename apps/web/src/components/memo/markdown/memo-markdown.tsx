@@ -1,4 +1,5 @@
 import { decodeMarkdownTextEntities } from "@kiroku/shared/utils/urls";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import { cn } from "@kiroku/ui/lib/utils";
 import { Check, Copy } from "lucide-react";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
@@ -87,7 +88,7 @@ function CodeBlock({
 
   const handleCopy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(rawCode);
+      await copyTextToClipboard(rawCode);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {

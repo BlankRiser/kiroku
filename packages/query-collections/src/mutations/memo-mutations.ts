@@ -1,5 +1,6 @@
 import type { TagColor } from "@kiroku/shared/constants/tags";
 import type { MemoItem, TagItem } from "@kiroku/shared/schemas/memo";
+import { generateUuid } from "@kiroku/shared/utils/id";
 import { buildMemoSearchText, buildTagKeys } from "@kiroku/shared/utils/tags";
 
 import type { MemosCollection } from "../collections/memos/memos-collection";
@@ -27,7 +28,7 @@ export function insertMemoOptimistic(
   const isLocked = isPrivate && !params.isUnlocked;
 
   const optimisticMemo: MemoItem = {
-    id: params.id ?? crypto.randomUUID(),
+    id: params.id ?? generateUuid(),
     userId: params.userId ?? "local-workspace",
     content: isLocked ? "" : params.content,
     tagIds: isLocked ? [] : tagIds,
@@ -134,7 +135,7 @@ export function insertTagOptimistic(
 ) {
   const now = new Date().toISOString();
   const optimisticTag: TagItem = {
-    id: params.id ?? crypto.randomUUID(),
+    id: params.id ?? generateUuid(),
     userId: params.userId ?? "local-workspace",
     name: params.name.trim(),
     color: params.color,

@@ -10,6 +10,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@kiroku/ui/components/tooltip";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import { cn } from "@kiroku/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -335,7 +336,7 @@ export const MapPreviewCard = memo(function MapPreviewCardInner({
         return;
       }
       try {
-        await navigator.clipboard.writeText(
+        await copyTextToClipboard(
           `${active.latitude}, ${active.longitude}`
         );
         setCopiedType("coords");
@@ -356,7 +357,7 @@ export const MapPreviewCard = memo(function MapPreviewCardInner({
         return;
       }
       try {
-        await navigator.clipboard.writeText(active.originalUrl);
+        await copyTextToClipboard(active.originalUrl);
         setCopiedType("link");
         toast.success("Map link copied");
         setTimeout(() => setCopiedType(null), 1600);
