@@ -22,6 +22,9 @@
 
 Most note apps force you to set up folders, templates, and databases before you even write a single sentence. **Kiroku** works like your own private, searchable feed: open it, type a thought or paste a link, press Enter, and move on with your day.
 
+> [!NOTE]
+> **Work in progress:** Kiroku is still under active development, so you may run into bugs, rough edges, or changing behavior between updates. Exporting a backup periodically and reporting any issues on [GitHub Issues](https://github.com/blankriser/kiroku/issues) helps a lot.
+
 ---
 
 ## Features
@@ -204,10 +207,30 @@ services:
       retries: 5
     restart: unless-stopped
 
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   server:
     image: ghcr.io/blankriser/kiroku-server:latest
     depends_on:
       postgres:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     environment:
       NODE_ENV: production
@@ -215,6 +238,12 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/kiroku
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-kiroku-media}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-${MINIO_ROOT_PASSWORD}}
+      S3_CONSOLE_URL: ${S3_CONSOLE_URL:-http://localhost:9001/browser/kiroku-media}
     ports:
       - "${API_PORT:-3000}:3000"
     healthcheck:
@@ -239,6 +268,7 @@ services:
 
 volumes:
   postgres_data:
+  minio_data:
 ```
 
 Create a `.env` file beside `compose.yaml`:
@@ -254,6 +284,20 @@ BETTER_AUTH_URL=http://localhost:3000
 VITE_SERVER_URL=http://localhost:3000
 # Must use the same host port as WEB_PORT.
 CORS_ORIGIN=http://localhost:3001
+
+# MinIO / S3 media storage
+MINIO_PORT=9000
+MINIO_CONSOLE_PORT=9001
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=replace-with-a-strong-minio-password
+S3_ENDPOINT=http://minio:9000
+S3_REGION=us-east-1
+S3_BUCKET=kiroku-media
+S3_ACCESS_KEY_ID=minioadmin
+# Must match MINIO_ROOT_PASSWORD when using the bundled MinIO service.
+S3_SECRET_ACCESS_KEY=replace-with-a-strong-minio-password
+# Browser-reachable MinIO console link shown in Settings -> About.
+S3_CONSOLE_URL=http://localhost:9001/browser/kiroku-media
 ```
 
 Generate strong values for the two secrets with `openssl rand -hex 32`, then start Kiroku:
@@ -264,7 +308,7 @@ docker compose up -d
 
 Open the web app at [http://localhost:3001](http://localhost:3001). Set `API_PORT` and `WEB_PORT` in `.env` to choose different host ports, for example `API_PORT=3300` and `WEB_PORT=3301`. These map to container ports `3000` and `80`, which stay fixed. Set `BETTER_AUTH_URL` and `VITE_SERVER_URL` to the browser-reachable server URL (using `API_PORT`), and `CORS_ORIGIN` to the web URL (using `WEB_PORT`), then apply the changes with `docker compose up -d`.
 
-For access from another device on your network or behind a domain (for example `http://192.168.1.50:3000` and `http://192.168.1.50:3001`), set `VITE_SERVER_URL`, `BETTER_AUTH_URL`, and `CORS_ORIGIN` in `.env` to those reachable URLs and restart with `docker compose up -d`. Also make the GHCR packages **Public** if Docker hosts should be able to pull without authenticating.
+For access from another device on your network or behind a domain (for example `http://192.168.1.50:3000` and `http://192.168.1.50:3001`), set `VITE_SERVER_URL`, `BETTER_AUTH_URL`, `CORS_ORIGIN`, and `S3_CONSOLE_URL` (for example `http://192.168.1.50:9001/browser/kiroku-media`) in `.env` to those reachable URLs and restart with `docker compose up -d`. Also make the GHCR packages **Public** if Docker hosts should be able to pull without authenticating.
 
 ### Build from a clone
 
@@ -279,7 +323,7 @@ cp apps/web/.env.example apps/web/.env
 cp apps/native/.env.example apps/native/.env
 ```
 
-Edit `apps/server/.env` and set a strong random `BETTER_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -hex 32`), then build and launch:
+Edit `apps/server/.env` and set a strong random `BETTER_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -hex 32`). `apps/server/.env.example` already includes the default local MinIO settings (`S3_ENDPOINT`, `S3_BUCKET=kiroku-media`, `S3_ACCESS_KEY_ID=minioadmin`, `S3_SECRET_ACCESS_KEY=minioadmin`, `S3_CONSOLE_URL`); if you change `MINIO_ROOT_USER` or `MINIO_ROOT_PASSWORD`, update `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` to match, then build and launch:
 
 ```bash
 bun run docker:up
@@ -322,12 +366,15 @@ Useful Docker commands from the root directory:
 
    Update `BETTER_AUTH_SECRET` in `apps/server/.env` to a random string of 32+ characters.
 
-3. Start PostgreSQL and push the Drizzle schema:
+3. Start PostgreSQL (and MinIO for S3 media uploads), then push the Drizzle schema:
 
    ```bash
    bun run db:start
+   docker compose up -d minio
    bun run db:push
    ```
+
+   > If you omit `S3_ENDPOINT` in `apps/server/.env`, local dev falls back to storing uploads on disk in `.kiroku-uploads/`.
 
 4. Start all dev servers (`web` on `:3001`, `server` on `:3000`):
 

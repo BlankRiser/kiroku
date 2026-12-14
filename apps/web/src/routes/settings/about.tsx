@@ -3,6 +3,7 @@ import { Button } from "@kiroku/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  AlertTriangle,
   Database,
   ExternalLink,
   Feather,
@@ -64,6 +65,33 @@ function AboutSettingsPage() {
           Minimal, keyboard-first personal workspace for memos, to-dos, rich
           link previews, and private PIN protection.
         </p>
+      </div>
+
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 shadow-2xs">
+        <div className="flex items-start gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="size-4" />
+          </div>
+          <div className="space-y-1 text-xs leading-relaxed">
+            <p className="font-medium text-foreground text-sm">
+              Work in progress
+            </p>
+            <p className="text-muted-foreground">
+              Kiroku is still under active development, so you may run into
+              bugs, rough edges, or changing behavior. Please export backups
+              periodically and{" "}
+              <a
+                className="font-medium text-primary underline-offset-4 hover:underline"
+                href="https://github.com/blankriser/kiroku/issues"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                report issues on GitHub
+              </a>{" "}
+              if something breaks.
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
