@@ -20,7 +20,7 @@ services:
     restart: unless-stopped
 
   minio:
-    image: minio/minio:latest
+    image: pgsty/minio:latest
     container_name: kiroku-minio
     command: server /data --console-address ":9001"
     environment:
