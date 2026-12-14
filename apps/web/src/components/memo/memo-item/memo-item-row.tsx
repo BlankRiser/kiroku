@@ -33,6 +33,7 @@ import {
   Lock,
   LockOpen,
   Maximize2,
+  MessageCircle,
   Minimize2,
   Pin,
   PinOff,
@@ -43,6 +44,7 @@ import { toast } from "sonner";
 
 import { MemoRichContent } from "@/components/memo/link-preview/link-preview-list";
 import { MemoActionsMenu } from "@/components/memo/memo-actions/memo-actions-menu";
+import { MemoThreadSection } from "@/components/memo/memo-item/memo-thread-section";
 import { TagBadge } from "@/components/tags/tag-badge";
 import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { memosCollection } from "@/lib/collections";
@@ -62,6 +64,7 @@ interface MemoItemRowProps {
   onTagClick: (tagId: string) => void;
   onToggleBatchSelect?: (memoId: string) => void;
   onViewInTimeline?: (memoId: string) => void;
+  onStatusChanged?: () => void;
   previewLayout?: MemoPreviewLayout;
   selectedTagIds: readonly string[];
   tagsById: ReadonlyMap<string, TagItem>;
@@ -74,7 +77,7 @@ function getMemoRowClassName(
   isHighlighted: boolean
 ): string {
   const base =
-    "group/memo relative rounded-2xl px-3.5 py-4 transition-colors duration-150 sm:px-4";
+    "group/memo relative rounded-2xl py-4 transition-colors duration-150 sm:px-4";
   if (isHighlighted) {
     return cn(base, "bg-accent/40 ring-1 ring-primary/50");
   }
@@ -223,9 +226,10 @@ function MemoPinToggleButton({
             aria-label={isPinned ? "Unpin memo" : "Pin memo to top"}
             aria-pressed={isPinned}
             className={cn(
+              "opacity-100 transition-opacity sm:opacity-0 sm:group-hover/memo:opacity-100 sm:group-focus-within/memo:opacity-100",
               isPinned
                 ? "text-primary hover:bg-primary/10 hover:text-primary"
-                : "text-muted-foreground opacity-100 transition-opacity hover:text-foreground sm:opacity-0 sm:group-hover/memo:opacity-100 sm:group-focus-within/memo:opacity-100"
+                : "text-muted-foreground hover:text-foreground"
             )}
             onClick={onClick}
             size="icon-xs"
@@ -345,7 +349,7 @@ function MemoReadOnlyBody({
   );
 
   return (
-    <div className="space-y-2.5 pl-3.5">
+    <div className="space-y-2.5 sm:pl-3.5">
       {isExpanded ? (
         bodyContent
       ) : (
@@ -469,7 +473,7 @@ function LockedMemoBody({
   onUnlock: (event: React.MouseEvent) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-0.5 pl-3.5 text-muted-foreground text-xs">
+    <div className="flex items-center justify-between gap-4 py-0.5 text-muted-foreground text-xs sm:pl-3.5">
       <div
         aria-hidden="true"
         className="flex min-w-0 items-center gap-1.5 opacity-80"
@@ -536,6 +540,7 @@ export const MemoItemRow = memo(function MemoItemRowInner({
   onCancelEdit,
   onTagClick,
   onViewInTimeline,
+  onStatusChanged,
   previewLayout = "inline",
   displayLength = "cropped",
   linkPreviewStyle = "card",
@@ -543,6 +548,7 @@ export const MemoItemRow = memo(function MemoItemRowInner({
   const [draftContent, setDraftContent] = useState(item.content);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isOverflowing, setIsOverflowing] = useState(false);
+  const [isThreadOpen, setIsThreadOpen] = useState(false);
   const editRef = useRef<HTMLTextAreaElement | null>(null);
   const queryClient = useQueryClient();
   const { isSignedIn, isUnlocked, ensurePinReady, requestUnlock } =
@@ -830,6 +836,8 @@ export const MemoItemRow = memo(function MemoItemRowInner({
               <MemoActionsMenu
                 memo={item}
                 onEdit={onStartEdit}
+                onReply={() => setIsThreadOpen((prev) => !prev)}
+                onStatusChanged={onStatusChanged}
                 tagsById={tagsById}
               />
             )}
@@ -853,18 +861,47 @@ export const MemoItemRow = memo(function MemoItemRowInner({
       ) : null}
 
       {showReadOnlyBody ? (
-        <MemoReadOnlyBody
-          isExpanded={effectiveExpanded}
-          item={item}
-          linkPreviewStyle={linkPreviewStyle}
-          onOverflowChange={setIsOverflowing}
-          onRemoveTag={handleRemoveTag}
-          onTagClick={handleTagClick}
-          onToggleCheckbox={handleToggleCheckbox}
-          previewLayout={previewLayout}
-          resolvedTags={resolvedTags}
-          selectedTagIds={selectedTagIds}
-        />
+        <>
+          <MemoReadOnlyBody
+            isExpanded={effectiveExpanded}
+            item={item}
+            linkPreviewStyle={linkPreviewStyle}
+            onOverflowChange={setIsOverflowing}
+            onRemoveTag={handleRemoveTag}
+            onTagClick={handleTagClick}
+            onToggleCheckbox={handleToggleCheckbox}
+            previewLayout={previewLayout}
+            resolvedTags={resolvedTags}
+            selectedTagIds={selectedTagIds}
+          />
+
+          {!item.deletedAt && (item.replyCount > 0 || isThreadOpen) ? (
+            <div className="pt-2 sm:pl-3.5">
+              <button
+                className="inline-flex items-center gap-1.5 rounded-full border border-border/75 bg-background/70 px-2.5 py-0.5 font-medium text-[11.5px] text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+                onClick={() => setIsThreadOpen((prev) => !prev)}
+                type="button"
+              >
+                <MessageCircle className="size-3 text-primary/80" />
+                <span>
+                  {item.replyCount > 0
+                    ? `${item.replyCount} ${item.replyCount === 1 ? "follow-up" : "follow-ups"}`
+                    : "Follow-up thread"}
+                </span>
+              </button>
+            </div>
+          ) : null}
+
+          {!item.deletedAt && isThreadOpen ? (
+            <MemoThreadSection
+              isPrivate={item.isPrivate}
+              linkPreviewStyle={linkPreviewStyle}
+              onReplyCountChange={onStatusChanged}
+              parentId={item.id}
+              previewLayout={previewLayout}
+            />
+          ) : null}
+        </>
       ) : null}
     </article>
   );

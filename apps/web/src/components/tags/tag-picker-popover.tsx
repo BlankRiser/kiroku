@@ -13,7 +13,7 @@ import {
 } from "@kiroku/ui/components/popover";
 import { cn } from "@kiroku/ui/lib/utils";
 import { useLiveQuery } from "@tanstack/react-db";
-import { ArrowLeft, Check, Hash, Palette, Plus } from "lucide-react";
+import { ArrowLeft, Check, Hash, Minus, Palette, Plus } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
 import { TagColorSelector } from "@/components/tags/tag-color-picker";
@@ -21,14 +21,36 @@ import { tagsCollection } from "@/lib/collections";
 
 interface TagPickerPopoverProps {
   align?: "start" | "end";
+  indeterminateTagIds?: readonly string[];
   onChange: (nextTagIds: string[]) => void;
   selectedTagIds: readonly string[];
   side?: "top" | "bottom";
   trigger: React.ReactElement;
 }
 
+function getTagAriaChecked(
+  selected: boolean,
+  indeterminate: boolean
+): boolean | "mixed" {
+  if (selected) {
+    return true;
+  }
+  return indeterminate ? "mixed" : false;
+}
+
+function renderTagSelectionIcon(selected: boolean, indeterminate: boolean) {
+  if (selected) {
+    return <Check className="size-3.5 shrink-0 text-primary" />;
+  }
+  if (indeterminate) {
+    return <Minus className="size-3.5 shrink-0 text-muted-foreground" />;
+  }
+  return null;
+}
+
 export function TagPickerPopover({
   selectedTagIds,
+  indeterminateTagIds = [],
   onChange,
   trigger,
   align = "start",
@@ -289,10 +311,13 @@ export function TagPickerPopover({
             <div className="max-h-48 space-y-0.5 overflow-y-auto">
               {filteredTags.map((tag: TagItem, index) => {
                 const selected = selectedTagIds.includes(tag.id);
+                const indeterminate =
+                  !selected && indeterminateTagIds.includes(tag.id);
                 const presentation = getTagBadgePresentation(tag.color);
                 const isHighlighted = index === highlightedIndex;
                 return (
                   <button
+                    aria-checked={getTagAriaChecked(selected, indeterminate)}
                     className={cn(
                       "flex w-full items-center justify-between rounded-xl px-2 py-1.5 text-left text-xs transition-colors",
                       isHighlighted ? "bg-muted" : "hover:bg-muted/70"
@@ -302,6 +327,7 @@ export function TagPickerPopover({
                     key={tag.id}
                     onClick={handleTagClick}
                     onMouseEnter={handleTagMouseEnter}
+                    role="menuitemcheckbox"
                     type="button"
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -320,9 +346,7 @@ export function TagPickerPopover({
                         {tag.name}
                       </span>
                     </span>
-                    {selected ? (
-                      <Check className="size-3.5 shrink-0 text-primary" />
-                    ) : null}
+                    {renderTagSelectionIcon(selected, indeterminate)}
                   </button>
                 );
               })}

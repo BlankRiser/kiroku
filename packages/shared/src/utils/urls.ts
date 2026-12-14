@@ -153,6 +153,8 @@ export function getDomainFromUrl(url: string): string {
 const IMAGE_EXTENSION_REGEX =
   /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)(?:$|[?#])/i;
 const VIDEO_EXTENSION_REGEX = /\.(?:mp4|webm|mov|m4v|ogv)(?:$|[?#])/i;
+const AUDIO_EXTENSION_REGEX = /\.(?:mp3|wav|ogg|m4a|aac|flac)(?:$|[?#])/i;
+const VOICE_UPLOAD_REGEX = /\/api\/uploads\/[^/]+\/[^/]*voice[^/]*\.webm$/i;
 const TWEET_PATH_REGEX =
   /^\/(?:[a-zA-Z0-9_]{1,20}|i\/web)\/status\/(\d{1,30})(?:\/.*)?$/i;
 const YOUTUBE_VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
@@ -181,6 +183,8 @@ const SOCIAL_PAGE_HOSTS = new Set([
 export type MemoUrlKind =
   | "image"
   | "video"
+  | "audio"
+  | "file"
   | "tweet"
   | "youtube"
   | "pinterest"
@@ -315,7 +319,9 @@ export function extractYouTubeInfo(rawUrl: string): YouTubeVideoInfo | null {
   }
 }
 
-export function classifyMediaUrl(rawUrl: string): "image" | "video" | null {
+export function classifyMediaUrl(
+  rawUrl: string
+): "image" | "video" | "audio" | null {
   try {
     const parsed = new URL(rawUrl);
     if (SOCIAL_PAGE_HOSTS.has(parsed.hostname.toLowerCase())) {
@@ -323,6 +329,12 @@ export function classifyMediaUrl(rawUrl: string): "image" | "video" | null {
     }
     const fullPath = `${parsed.pathname}${parsed.search}`;
 
+    if (
+      AUDIO_EXTENSION_REGEX.test(fullPath) ||
+      VOICE_UPLOAD_REGEX.test(parsed.pathname)
+    ) {
+      return "audio";
+    }
     if (VIDEO_EXTENSION_REGEX.test(fullPath)) {
       return "video";
     }
@@ -364,6 +376,14 @@ export function classifyMemoUrl(rawUrl: string): MemoUrlKind {
   const mediaKind = classifyMediaUrl(rawUrl);
   if (mediaKind) {
     return mediaKind;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.pathname.startsWith("/api/uploads/")) {
+      return "file";
+    }
+  } catch {
+    // Ignore malformed URLs
   }
   return "link";
 }

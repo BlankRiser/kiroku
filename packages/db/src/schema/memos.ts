@@ -21,9 +21,12 @@ export const memo = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    parentId: text("parent_id"),
     content: text("content").notNull(),
     isPrivate: boolean("is_private").default(false).notNull(),
     isPinned: boolean("is_pinned").default(false).notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -41,6 +44,7 @@ export const memo = pgTable(
       table.createdAt
     ),
     index("memo_user_id_idx").on(table.userId),
+    index("memo_parent_idx").on(table.parentId),
   ]
 );
 

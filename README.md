@@ -286,8 +286,15 @@ bun run docker:up
 ```
 
 Useful Docker commands from the root directory:
-- `bun run docker:logs` — Tail logs across `postgres`, `server`, and `web`
+- `bun run docker:logs` — Tail logs across `postgres`, `minio`, `server`, and `web`
 - `bun run docker:down` — Stop and remove containers
+
+### Media Storage (MinIO / S3)
+
+`docker-compose.yml` includes a **MinIO** service (`9000` for S3 API, `9001` for the web console) wired into `server` via `@aws-sdk/client-s3` (`forcePathStyle: true`).
+- Uploaded images, voice memos, and files are stored in the `kiroku-media` bucket (auto-created on first upload) and proxied through `server` at `/api/uploads/:userId/:filename`, so media works reliably over non-HTTPS LAN/self-hosted origins without CORS or mixed-content issues.
+- To link the **Visit S3 bucket** button in **Settings → About** to a reachable host/domain, set `S3_CONSOLE_URL` (for example `http://192.168.1.50:9001/browser/kiroku-media`).
+- If `S3_ENDPOINT` is omitted in local development, the server falls back to `.kiroku-uploads/` on disk.
 
 ---
 

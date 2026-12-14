@@ -30,6 +30,8 @@ export function insertMemoOptimistic(
   const optimisticMemo: MemoItem = {
     id: params.id ?? generateUuid(),
     userId: params.userId ?? "local-workspace",
+    parentId: null,
+    replyCount: 0,
     content: isLocked ? "" : params.content,
     tagIds: isLocked ? [] : tagIds,
     tagKeys: isLocked ? "" : buildTagKeys(tagIds),
@@ -39,6 +41,8 @@ export function insertMemoOptimistic(
     isPrivate,
     isLocked,
     isPinned: Boolean(params.isPinned),
+    archivedAt: null,
+    deletedAt: null,
     createdAt: now,
     updatedAt: now,
     editedAt: null,

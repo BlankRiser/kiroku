@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { useCallback } from "react";
 
+import { ActivityHeatmap } from "@/components/memo/timeline/activity-heatmap";
 import { ModeToggle } from "@/components/mode-toggle";
 import { KeyboardShortcutsDialog } from "@/components/navigation/keyboard-shortcuts-dialog";
 import { TagSidebarSection } from "@/components/tags/tag-sidebar-section";
@@ -279,6 +280,12 @@ function AppSidebar() {
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
+
+            {isMemosRoute ? (
+              <SidebarGroup className="py-1">
+                <ActivityHeatmap />
+              </SidebarGroup>
+            ) : null}
 
             {isMemosRoute ? <TagSidebarSection /> : null}
           </>

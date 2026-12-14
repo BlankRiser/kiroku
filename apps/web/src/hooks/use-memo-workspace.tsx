@@ -1,4 +1,8 @@
-import type { DateFilterPreset } from "@kiroku/shared/schemas/memo";
+import type {
+  DateFilterPreset,
+  MemoContentFilter,
+  MemoStatus,
+} from "@kiroku/shared/schemas/memo";
 import { useMatchRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   createContext,
@@ -32,6 +36,7 @@ interface MemoWorkspaceContextValue {
   clearFilters: () => void;
   clearFocusedMemo: () => void;
   composerRef: React.RefObject<HTMLTextAreaElement | null>;
+  contentFilter: MemoContentFilter;
   customDateFrom: string;
   customDateTo: string;
   datePreset: DateFilterPreset;
@@ -53,6 +58,7 @@ interface MemoWorkspaceContextValue {
   searchQuery: string;
   selectedMemoId: string | null;
   selectedTagIds: string[];
+  setContentFilter: (filter: MemoContentFilter) => void;
   setCustomDateFrom: (value: string) => void;
   setCustomDateTo: (value: string) => void;
   setDatePreset: (preset: DateFilterPreset) => void;
@@ -64,8 +70,10 @@ interface MemoWorkspaceContextValue {
   setSearchQuery: (query: string) => void;
   setSelectedMemoId: (id: string | null) => void;
   setSelectedTagIds: (ids: string[]) => void;
+  setViewStatus: (status: MemoStatus) => void;
   tagSearchRef: React.RefObject<HTMLInputElement | null>;
   toggleTagFilter: (tagId: string) => void;
+  viewStatus: MemoStatus;
 }
 
 const MemoWorkspaceContext = createContext<
@@ -203,8 +211,31 @@ export function MemoWorkspaceProvider({
   }, [commitFilters]);
 
   const clearFilters = useCallback(() => {
-    commitFilters(() => DEFAULT_MEMO_FILTERS);
+    commitFilters((prev) => ({
+      ...DEFAULT_MEMO_FILTERS,
+      viewStatus: prev.viewStatus,
+    }));
   }, [commitFilters]);
+
+  const setContentFilter = useCallback(
+    (contentFilter: MemoContentFilter) => {
+      commitFilters((prev) => ({
+        ...prev,
+        contentFilter,
+      }));
+    },
+    [commitFilters]
+  );
+
+  const setViewStatus = useCallback(
+    (viewStatus: MemoStatus) => {
+      commitFilters((prev) => ({
+        ...prev,
+        viewStatus,
+      }));
+    },
+    [commitFilters]
+  );
 
   const [selectedMemoId, setSelectedMemoId] = useState<string | null>(null);
   const [editingMemoId, setEditingMemoId] = useState<string | null>(null);
@@ -267,7 +298,8 @@ export function MemoWorkspaceProvider({
     searchQuery.trim() ||
       urlFilters.selectedTagIds.length > 0 ||
       urlFilters.datePreset !== "all" ||
-      urlFilters.focusedMemoId
+      urlFilters.focusedMemoId ||
+      urlFilters.contentFilter !== "all"
   );
 
   const value = useMemo<MemoWorkspaceContextValue>(
@@ -286,6 +318,10 @@ export function MemoWorkspaceProvider({
       setCustomDateTo,
       customDateTo: urlFilters.customDateTo,
       setCustomDateFrom,
+      contentFilter: urlFilters.contentFilter,
+      setContentFilter,
+      viewStatus: urlFilters.viewStatus,
+      setViewStatus,
       focusedMemoId: urlFilters.focusedMemoId,
       setFocusedMemoId,
       clearFocusedMemo,
@@ -328,18 +364,22 @@ export function MemoWorkspaceProvider({
       recordFailedDraft,
       searchQuery,
       selectedMemoId,
+      setContentFilter,
       setCustomDateFrom,
       setCustomDateTo,
       setDatePreset,
       setFocusedMemoId,
       setSearchQuery,
       setSelectedTagIds,
+      setViewStatus,
       toggleTagFilter,
+      urlFilters.contentFilter,
       urlFilters.customDateFrom,
       urlFilters.customDateTo,
       urlFilters.datePreset,
       urlFilters.focusedMemoId,
       urlFilters.selectedTagIds,
+      urlFilters.viewStatus,
     ]
   );
 

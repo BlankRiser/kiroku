@@ -149,8 +149,8 @@ function RootComponent() {
           </ThemeProvider>
         </HotkeysProvider>
       </MotionConfig>
-      <TanStackRouterDevtools position="bottom-right" />
-      <ReactQueryDevtools buttonPosition="bottom-right" position="bottom" />
+      <TanStackRouterDevtools position="top-right" />
+      <ReactQueryDevtools buttonPosition="top-right" position="top" />
     </>
   );
 }

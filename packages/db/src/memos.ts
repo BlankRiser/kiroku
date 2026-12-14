@@ -10,6 +10,7 @@ import { buildMemoSearchText, buildTagKeys } from "@kiroku/shared/utils/tags";
 import { extractUrlsFromMarkdown } from "@kiroku/shared/utils/urls";
 import {
   and,
+  asc,
   count,
   desc,
   eq,
@@ -17,6 +18,8 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
+  isNull,
   lt,
   lte,
   or,
@@ -167,12 +170,36 @@ async function hydrateMemos(
     }
   }
 
+  const replyCounts = new Map<string, number>();
+  if (visibleMemoIds.length > 0) {
+    const replyRows = await db
+      .select({
+        parentId: memo.parentId,
+        total: count(memo.id),
+      })
+      .from(memo)
+      .where(
+        and(inArray(memo.parentId, visibleMemoIds), isNull(memo.deletedAt))
+      )
+      .groupBy(memo.parentId);
+
+    for (const row of replyRows) {
+      if (row.parentId) {
+        replyCounts.set(row.parentId, Number(row.total ?? 0));
+      }
+    }
+  }
+
   return rows.map((row) => {
     const isLocked = row.isPrivate && !privateUnlocked;
+    const archivedAt = row.archivedAt ? row.archivedAt.toISOString() : null;
+    const deletedAt = row.deletedAt ? row.deletedAt.toISOString() : null;
     if (isLocked) {
       return {
         id: row.id,
         userId: row.userId,
+        parentId: row.parentId ?? null,
+        replyCount: 0,
         content: "",
         tagIds: [],
         tagKeys: "",
@@ -180,6 +207,8 @@ async function hydrateMemos(
         isPrivate: true,
         isLocked: true,
         isPinned: row.isPinned,
+        archivedAt,
+        deletedAt,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
         editedAt: row.editedAt ? row.editedAt.toISOString() : null,
@@ -195,6 +224,8 @@ async function hydrateMemos(
     return {
       id: row.id,
       userId: row.userId,
+      parentId: row.parentId ?? null,
+      replyCount: replyCounts.get(row.id) ?? 0,
       content: row.content,
       tagIds: tagInfo.ids,
       tagKeys: buildTagKeys(tagInfo.ids),
@@ -202,6 +233,8 @@ async function hydrateMemos(
       isPrivate: row.isPrivate,
       isLocked: false,
       isPinned: row.isPinned,
+      archivedAt,
+      deletedAt,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       editedAt: row.editedAt ? row.editedAt.toISOString() : null,
@@ -259,6 +292,39 @@ function buildCursorCondition(cursor: string | undefined) {
   return and(eq(memo.isPinned, false), olderCreatedCondition);
 }
 
+function buildContentFilterCondition(
+  contentFilter: MemoListInput["contentFilter"]
+) {
+  switch (contentFilter) {
+    case "links":
+      return ilike(memo.content, "%http%");
+    case "media":
+      return or(
+        ilike(memo.content, "%.png%"),
+        ilike(memo.content, "%.jpg%"),
+        ilike(memo.content, "%.jpeg%"),
+        ilike(memo.content, "%.webp%"),
+        ilike(memo.content, "%.gif%"),
+        ilike(memo.content, "%.mp4%"),
+        ilike(memo.content, "%.webm%"),
+        ilike(memo.content, "%/api/uploads/%")
+      );
+    case "tasks":
+      return or(
+        ilike(memo.content, "%- [ ]%"),
+        ilike(memo.content, "%- [x]%"),
+        ilike(memo.content, "%* [ ]%"),
+        ilike(memo.content, "%* [x]%")
+      );
+    case "pinned":
+      return eq(memo.isPinned, true);
+    case "private":
+      return eq(memo.isPrivate, true);
+    default:
+      return;
+  }
+}
+
 function buildListMemoConditions(
   db: Database,
   userId: string,
@@ -266,6 +332,26 @@ function buildListMemoConditions(
   options: { privateUnlocked?: boolean } = {}
 ) {
   const conditions = [eq(memo.userId, userId)];
+
+  if (input.parentId) {
+    conditions.push(eq(memo.parentId, input.parentId));
+  } else {
+    conditions.push(isNull(memo.parentId));
+  }
+
+  const status = input.status ?? "active";
+  if (status === "trashed") {
+    conditions.push(isNotNull(memo.deletedAt));
+  } else if (status === "archived") {
+    conditions.push(isNotNull(memo.archivedAt), isNull(memo.deletedAt));
+  } else {
+    conditions.push(isNull(memo.archivedAt), isNull(memo.deletedAt));
+  }
+
+  const contentCondition = buildContentFilterCondition(input.contentFilter);
+  if (contentCondition) {
+    conditions.push(contentCondition);
+  }
 
   const cursorCondition = buildCursorCondition(input.cursor);
   if (cursorCondition) {
@@ -387,6 +473,7 @@ export async function createMemo(
   userId: string,
   input: {
     id?: string;
+    parentId?: string | null;
     content: string;
     tagIds?: string[];
     isPrivate?: boolean;
@@ -415,6 +502,7 @@ export async function createMemo(
   await db.insert(memo).values({
     id: memoId,
     userId,
+    parentId: input.parentId ?? null,
     content: input.content,
     isPrivate: Boolean(input.isPrivate),
     isPinned: Boolean(input.isPinned),
@@ -449,6 +537,16 @@ export async function createMemo(
   return created;
 }
 
+function resolveOptionalTimestamp(
+  nextValue: string | null | undefined,
+  existingValue: Date | null
+): Date | null {
+  if (nextValue === undefined) {
+    return existingValue;
+  }
+  return nextValue ? new Date(nextValue) : null;
+}
+
 export async function updateMemo(
   db: Database,
   userId: string,
@@ -458,6 +556,8 @@ export async function updateMemo(
     tagIds?: string[];
     isPrivate?: boolean;
     isPinned?: boolean;
+    archivedAt?: string | null;
+    deletedAt?: string | null;
   },
   options: { privateUnlocked?: boolean } = {}
 ): Promise<MemoItem | null> {
@@ -478,8 +578,25 @@ export async function updateMemo(
     input.isPrivate !== undefined && input.isPrivate !== existing.isPrivate;
   const pinChanged =
     input.isPinned !== undefined && input.isPinned !== existing.isPinned;
+  const archiveChanged = input.archivedAt !== undefined;
+  const deleteChanged = input.deletedAt !== undefined;
 
-  if (contentChanged || privacyChanged || pinChanged) {
+  if (
+    contentChanged ||
+    privacyChanged ||
+    pinChanged ||
+    archiveChanged ||
+    deleteChanged
+  ) {
+    const nextArchivedAt = resolveOptionalTimestamp(
+      input.archivedAt,
+      existing.archivedAt
+    );
+    const nextDeletedAt = resolveOptionalTimestamp(
+      input.deletedAt,
+      existing.deletedAt
+    );
+
     await db
       .update(memo)
       .set({
@@ -488,6 +605,8 @@ export async function updateMemo(
           input.isPrivate === undefined ? existing.isPrivate : input.isPrivate,
         isPinned:
           input.isPinned === undefined ? existing.isPinned : input.isPinned,
+        archivedAt: nextArchivedAt,
+        deletedAt: nextDeletedAt,
         updatedAt: now,
         editedAt: contentChanged ? now : existing.editedAt,
       })
@@ -523,14 +642,110 @@ export async function updateMemo(
 export async function deleteMemo(
   db: Database,
   userId: string,
-  memoId: string
+  memoId: string,
+  options: { permanent?: boolean } = {}
 ): Promise<boolean> {
-  const deleted = await db
-    .delete(memo)
+  if (options.permanent) {
+    await db
+      .delete(memo)
+      .where(and(eq(memo.parentId, memoId), eq(memo.userId, userId)));
+
+    const deleted = await db
+      .delete(memo)
+      .where(and(eq(memo.id, memoId), eq(memo.userId, userId)))
+      .returning({ id: memo.id });
+
+    return deleted.length > 0;
+  }
+
+  const now = new Date();
+  const updated = await db
+    .update(memo)
+    .set({ deletedAt: now, isPinned: false, updatedAt: now })
     .where(and(eq(memo.id, memoId), eq(memo.userId, userId)))
     .returning({ id: memo.id });
 
-  return deleted.length > 0;
+  return updated.length > 0;
+}
+
+export async function emptyTrashMemos(
+  db: Database,
+  userId: string
+): Promise<number> {
+  const trashedRows = await db
+    .select({ id: memo.id })
+    .from(memo)
+    .where(and(eq(memo.userId, userId), isNotNull(memo.deletedAt)));
+
+  if (trashedRows.length === 0) {
+    return 0;
+  }
+
+  const trashedIds = trashedRows.map((row) => row.id);
+  await db
+    .delete(memo)
+    .where(and(eq(memo.userId, userId), inArray(memo.parentId, trashedIds)));
+
+  const deleted = await db
+    .delete(memo)
+    .where(and(eq(memo.userId, userId), isNotNull(memo.deletedAt)))
+    .returning({ id: memo.id });
+
+  return deleted.length;
+}
+
+export async function listThreadMemos(
+  db: Database,
+  userId: string,
+  parentId: string,
+  options: { privateUnlocked?: boolean } = {}
+): Promise<MemoItem[]> {
+  const rows = await db
+    .select()
+    .from(memo)
+    .where(
+      and(
+        eq(memo.userId, userId),
+        eq(memo.parentId, parentId),
+        isNull(memo.deletedAt)
+      )
+    )
+    .orderBy(asc(memo.createdAt), asc(memo.id));
+
+  return hydrateMemos(db, rows, options);
+}
+
+export async function getMemoActivityHeatmap(
+  db: Database,
+  userId: string,
+  days = 140
+): Promise<{ count: number; date: string }[]> {
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  since.setUTCDate(since.getUTCDate() - days);
+
+  const rows = await db
+    .select({
+      createdAt: memo.createdAt,
+    })
+    .from(memo)
+    .where(
+      and(
+        eq(memo.userId, userId),
+        isNull(memo.deletedAt),
+        gte(memo.createdAt, since)
+      )
+    );
+
+  const countsByDate = new Map<string, number>();
+  for (const row of rows) {
+    const dayKey = row.createdAt.toISOString().slice(0, 10);
+    countsByDate.set(dayKey, (countsByDate.get(dayKey) ?? 0) + 1);
+  }
+
+  return [...countsByDate.entries()]
+    .map(([date, total]) => ({ date, count: total }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function listTags(

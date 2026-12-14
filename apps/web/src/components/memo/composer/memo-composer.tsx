@@ -68,6 +68,12 @@ import {
   toggleCurrentLinePrefix,
   wrapSelectionWithSyntax,
 } from "@/components/memo/composer/markdown-editor-helpers";
+import {
+  type ComposerAttachment,
+  ComposerAttachmentTray,
+  ComposerMediaToolbarButtons,
+  uploadComposerFile,
+} from "@/components/memo/composer/composer-media-controls";
 import { MemoRichContent } from "@/components/memo/link-preview/link-preview-list";
 import { TagBadge } from "@/components/tags/tag-badge";
 import { TagPickerPopover } from "@/components/tags/tag-picker-popover";
@@ -572,28 +578,34 @@ function ComposerToolbar({
   isExpanded,
   isPrivate,
   isSignedIn,
+  isUploading,
   selectedTagIds,
   showFormatBar,
   showPreview,
   wordCount,
+  onFilesSelected,
   onSave,
   onSelectedTagIdsChange,
   onToggleExpanded,
   onToggleFormatBar,
   onTogglePreview,
   onTogglePrivate,
+  onVoiceUploaded,
 }: {
   canSubmit: boolean;
   characterCount: number;
   isExpanded: boolean;
   isPrivate: boolean;
   isSignedIn: boolean;
+  isUploading: boolean;
+  onFilesSelected: (files: FileList | File[]) => void;
   onSave: () => void;
   onSelectedTagIdsChange: (ids: string[]) => void;
   onToggleExpanded: () => void;
   onToggleFormatBar: () => void;
   onTogglePreview: () => void;
   onTogglePrivate: () => void;
+  onVoiceUploaded: (attachment: ComposerAttachment) => void;
   selectedTagIds: string[];
   showFormatBar: boolean;
   showPreview: boolean;
@@ -675,6 +687,12 @@ function ComposerToolbar({
         <ComposerPreviewToggleButton
           onTogglePreview={onTogglePreview}
           showPreview={showPreview}
+        />
+
+        <ComposerMediaToolbarButtons
+          isUploading={isUploading}
+          onFilesSelected={onFilesSelected}
+          onVoiceUploaded={onVoiceUploaded}
         />
       </div>
 
@@ -765,6 +783,9 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
   const [activeTrigger, setActiveTrigger] =
     useState<ActiveEditorTrigger | null>(null);
   const [menuIndex, setMenuIndex] = useState(0);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isFileDragOver, setIsFileDragOver] = useState(false);
 
   const hasUserModifiedPrivacyRef = useRef<boolean>(false);
   const hasUserModifiedTagsRef = useRef<boolean>(false);
@@ -952,8 +973,13 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
 
   const submitMemo = useCallback(
     (overrideDraft?: FailedMemoDraft) => {
+      const attachmentBlock = attachments.map((item) => item.url).join("\n");
+      const combinedContent =
+        !overrideDraft && attachmentBlock
+          ? [content.trim(), attachmentBlock].filter(Boolean).join("\n\n")
+          : content;
       const payload = buildSubmissionPayload({
-        content,
+        content: combinedContent,
         isPrivate,
         isSignedIn,
         overrideDraft,
@@ -982,6 +1008,7 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
         hasUserModifiedTagsRef.current = false;
         writeStoredDraft(userId, null);
         setContent("");
+        setAttachments([]);
         setSelectedTagIds(effectiveDefaultTagIds);
         setIsPrivate(effectiveDefaultPrivate);
         setShowPreview(false);
@@ -1417,8 +1444,46 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
     ]
   );
 
+  const handleFilesSelected = useCallback(async (files: FileList | File[]) => {
+    const fileList = Array.from(files);
+    if (fileList.length === 0) {
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const uploaded = await Promise.all(
+        fileList.map((file) => uploadComposerFile(file))
+      );
+      setAttachments((prev) => [...prev, ...uploaded]);
+      toast.success(
+        `Attached ${uploaded.length} ${uploaded.length === 1 ? "file" : "files"}`
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not upload attachment"
+      );
+    } finally {
+      setIsUploading(false);
+    }
+  }, []);
+
+  const handleVoiceUploaded = useCallback((attachment: ComposerAttachment) => {
+    setAttachments((prev) => [...prev, attachment]);
+  }, []);
+
+  const handleRemoveAttachment = useCallback((attachmentId: string) => {
+    setAttachments((prev) => prev.filter((item) => item.id !== attachmentId));
+  }, []);
+
   const handlePaste = useCallback(
     (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      const pastedFiles = event.clipboardData.files;
+      if (pastedFiles && pastedFiles.length > 0) {
+        event.preventDefault();
+        handleFilesSelected(pastedFiles).catch(() => undefined);
+        return;
+      }
+
       const el = event.currentTarget;
       const start = el.selectionStart;
       const end = el.selectionEnd;
@@ -1432,7 +1497,7 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
       event.preventDefault();
       applyEditResult(insertMarkdownLink(content, start, end, pastedText));
     },
-    [applyEditResult, content]
+    [applyEditResult, content, handleFilesSelected]
   );
 
   const handleRestoreFailed = useCallback(
@@ -1605,7 +1670,7 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
     [dismissFailedDraft]
   );
 
-  const canSubmit = content.trim().length > 0;
+  const canSubmit = content.trim().length > 0 || attachments.length > 0;
   const wordCount = useMemo(() => countDraftWords(content), [content]);
   const detectedLinkCount = useMemo(
     () => extractDetectedLinkCount(content),
@@ -1636,8 +1701,29 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
           isPrivate
             ? "border-primary/40 bg-primary/[0.02]"
             : "border-border hover:border-border/90",
-          isFocused ? "border-ring/80 shadow-sm ring-3 ring-ring/15" : undefined
+          isFocused
+            ? "border-ring/80 shadow-sm ring-3 ring-ring/15"
+            : undefined,
+          isFileDragOver && "border-primary bg-primary/5 ring-2 ring-primary/25"
         )}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+            setIsFileDragOver(false);
+          }
+        }}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) {
+            event.preventDefault();
+            setIsFileDragOver(true);
+          }
+        }}
+        onDrop={(event) => {
+          if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+            event.preventDefault();
+            setIsFileDragOver(false);
+            handleFilesSelected(event.dataTransfer.files).catch(() => undefined);
+          }
+        }}
       >
         <ComposerStatusStrip
           detectedLinkCount={detectedLinkCount}
@@ -1717,18 +1803,28 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
           </div>
         ) : null}
 
+        <ComposerAttachmentTray
+          attachments={attachments}
+          isUploading={isUploading}
+          onRemove={handleRemoveAttachment}
+          onReorder={setAttachments}
+        />
+
         <ComposerToolbar
           canSubmit={canSubmit}
           characterCount={content.length}
           isExpanded={isExpanded}
           isPrivate={isPrivate}
           isSignedIn={isSignedIn}
+          isUploading={isUploading}
+          onFilesSelected={handleFilesSelected}
           onSave={handleSaveClick}
           onSelectedTagIdsChange={handleSelectedTagIdsChange}
           onToggleExpanded={handleToggleExpanded}
           onToggleFormatBar={handleToggleFormatBar}
           onTogglePreview={handleTogglePreview}
           onTogglePrivate={handleTogglePrivate}
+          onVoiceUploaded={handleVoiceUploaded}
           selectedTagIds={selectedTagIds}
           showFormatBar={showFormatBar}
           showPreview={showPreview}

@@ -1,19 +1,52 @@
 import { Badge } from "@kiroku/ui/components/badge";
 import { Button } from "@kiroku/ui/components/button";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Database, ExternalLink, Feather, Info, ShieldCheck, Star } from "lucide-react";
+import {
+  Database,
+  ExternalLink,
+  Feather,
+  HardDrive,
+  Info,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
 
 import { useTheme } from "@/components/theme-provider";
 import { authClient } from "@/lib/auth-client";
+import { getServerUrl } from "@/lib/runtime-env";
 
 export const Route = createFileRoute("/settings/about")({
   component: AboutSettingsPage,
 });
 
+interface StorageInfoResponse {
+  bucket: string;
+  bucketUrl: string | null;
+  provider: "s3" | "local";
+}
+
 function AboutSettingsPage() {
   const { data: session } = authClient.useSession();
   const { theme, mode } = useTheme();
   const isSignedIn = Boolean(session?.user);
+
+  const storageInfoQuery = useQuery({
+    queryKey: ["server", "storage-info"],
+    queryFn: async () => {
+      const response = await globalThis.fetch(
+        `${getServerUrl()}/api/storage-info`,
+        { credentials: "include" }
+      );
+      if (!response.ok) {
+        throw new Error("Could not load storage info");
+      }
+      return (await response.json()) as StorageInfoResponse;
+    },
+    staleTime: 60_000,
+  });
+
+  const storageInfo = storageInfoQuery.data;
 
   return (
     <section aria-labelledby="about-heading" className="space-y-6">
@@ -25,9 +58,7 @@ function AboutSettingsPage() {
           >
             About Kiroku
           </h2>
-          <Badge variant="secondary">
-            {import.meta.env.VITE_APP_VERSION}
-          </Badge>
+          <Badge variant="secondary">{import.meta.env.VITE_APP_VERSION}</Badge>
         </div>
         <p className="text-muted-foreground text-sm">
           Minimal, keyboard-first personal workspace for memos, to-dos, rich
@@ -51,7 +82,7 @@ function AboutSettingsPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-border/60 bg-background/60 p-3.5">
                 <div className="flex items-center gap-2 text-muted-foreground text-xs">
                   <Database className="size-3.5" />
@@ -72,6 +103,29 @@ function AboutSettingsPage() {
                 <p className="mt-1 font-medium text-foreground text-sm capitalize">
                   {theme} · {mode} mode
                 </p>
+              </div>
+
+              <div className="rounded-lg border border-border/60 bg-background/60 p-3.5">
+                <div className="flex items-center gap-2 text-muted-foreground text-xs">
+                  <HardDrive className="size-3.5" />
+                  <span>Media storage</span>
+                </div>
+                <p className="mt-1 font-medium text-foreground text-sm">
+                  {storageInfo?.provider === "s3"
+                    ? `S3 / MinIO (${storageInfo.bucket})`
+                    : "Local server disk"}
+                </p>
+                {storageInfo?.bucketUrl ? (
+                  <a
+                    className="mt-1.5 inline-flex items-center gap-1 font-medium text-primary text-xs underline-offset-4 hover:underline"
+                    href={storageInfo.bucketUrl}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    <span>Visit S3 bucket</span>
+                    <ExternalLink className="size-3" />
+                  </a>
+                ) : null}
               </div>
             </div>
           </div>

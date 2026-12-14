@@ -16,16 +16,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@kiroku/ui/components/dropdown-menu";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  Archive,
+  ArchiveRestore,
   CheckSquare,
   Copy,
   Hash,
   Link2,
+  MessageCircle,
   MoreHorizontal,
   Pencil,
   Pin,
   PinOff,
+  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { useCallback } from "react";
@@ -33,7 +38,12 @@ import { toast } from "sonner";
 
 import { TagPickerPopover } from "@/components/tags/tag-picker-popover";
 import { getTodayIsoDate } from "@/components/todo/todo-constants";
-import { memosCollection, todosCollection } from "@/lib/collections";
+import {
+  memosCollection,
+  refreshMemosForPrivacyChange,
+  todosCollection,
+} from "@/lib/collections";
+import { client } from "@/utils/orpc";
 
 const TASK_LINE_REGEX = /^\s*[-*+]\s+\[([ xX])\]\s+(.+)$/;
 const HEADING_OR_BULLET_PREFIX_REGEX = /^(?:#+\s+|[-*+]\s+)/;
@@ -91,6 +101,8 @@ function buildTodoFromMemoContent(rawContent: string): {
 interface MemoActionsMenuProps {
   memo: MemoItem;
   onEdit: (memoId: string) => void;
+  onReply?: (memoId: string) => void;
+  onStatusChanged?: () => void;
   tagsById: ReadonlyMap<string, TagItem>;
 }
 
@@ -135,8 +147,11 @@ export function MemoActionsMenu({
   memo,
   tagsById,
   onEdit,
+  onReply,
+  onStatusChanged,
 }: MemoActionsMenuProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const handleCopyContent = useCallback(async () => {
     try {
@@ -225,82 +240,200 @@ export function MemoActionsMenu({
     });
   }, [memo.content, navigate]);
 
+  const handleToggleArchive = useCallback(async () => {
+    const nextArchivedAt = memo.archivedAt ? null : new Date().toISOString();
+    try {
+      await client.memos.update({
+        id: memo.id,
+        archivedAt: nextArchivedAt,
+      });
+      await refreshMemosForPrivacyChange();
+      await queryClient.invalidateQueries({ queryKey: ["memos"] });
+      onStatusChanged?.();
+      toast.success(memo.archivedAt ? "Restored from archive" : "Archived memo");
+    } catch {
+      toast.error("Could not update archive status");
+    }
+  }, [memo.archivedAt, memo.id, onStatusChanged, queryClient]);
+
+  const handleRestoreFromTrash = useCallback(async () => {
+    try {
+      await client.memos.update({
+        id: memo.id,
+        deletedAt: null,
+        archivedAt: null,
+      });
+      await refreshMemosForPrivacyChange();
+      await queryClient.invalidateQueries({ queryKey: ["memos"] });
+      onStatusChanged?.();
+      toast.success("Memo restored to stream");
+    } catch {
+      toast.error("Could not restore memo");
+    }
+  }, [memo.id, onStatusChanged, queryClient]);
+
+  const handlePermanentDelete = useCallback(async () => {
+    try {
+      await client.memos.delete({ id: memo.id, permanent: true });
+      await queryClient.invalidateQueries({ queryKey: ["memos"] });
+      onStatusChanged?.();
+      toast.success("Permanently deleted memo");
+    } catch {
+      toast.error("Could not permanently delete memo");
+    }
+  }, [memo.id, onStatusChanged, queryClient]);
+
+  const handleReplyClick = useCallback(() => {
+    onReply?.(memo.id);
+  }, [memo.id, onReply]);
+
+  const isTrashed = Boolean(memo.deletedAt);
+  const isArchived = Boolean(memo.archivedAt);
+
   return (
     <div className="flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/memo:opacity-100 sm:group-focus-within/memo:opacity-100">
-      <TagPickerPopover
-        align="end"
-        onChange={handleTagsChange}
-        selectedTagIds={memo.tagIds}
-        trigger={
+      {isTrashed ? (
+        <>
           <Button
-            aria-label="Manage tags"
+            aria-label="Restore memo"
             className="text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              handleRestoreFromTrash().catch(() => undefined);
+            }}
             size="icon-xs"
             type="button"
             variant="ghost"
           >
-            <Hash className="size-3.5" />
+            <RotateCcw className="size-3.5" />
           </Button>
-        }
-      />
-
-      <Button
-        aria-label="Edit memo"
-        className="text-muted-foreground hover:text-foreground"
-        onClick={handleEditClick}
-        size="icon-xs"
-        type="button"
-        variant="ghost"
-      >
-        <Pencil className="size-3.5" />
-      </Button>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
+          <Button
+            aria-label="Delete forever"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => {
+              handlePermanentDelete().catch(() => undefined);
+            }}
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        </>
+      ) : (
+        <>
+          {onReply ? (
             <Button
-              aria-label="More memo actions"
+              aria-label="Add follow-up note"
               className="text-muted-foreground hover:text-foreground"
+              onClick={handleReplyClick}
               size="icon-xs"
               type="button"
               variant="ghost"
-            />
-          }
-        >
-          <MoreHorizontal className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44 whitespace-nowrap">
-          <DropdownMenuItem onClick={handleTogglePin}>
-            {memo.isPinned ? (
-              <PinOff className="size-3.5" />
-            ) : (
-              <Pin className="size-3.5" />
-            )}
-            <span>{memo.isPinned ? "Unpin from top" : "Pin to top"}</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleEditClick}>
+            >
+              <MessageCircle className="size-3.5" />
+            </Button>
+          ) : null}
+
+          <TagPickerPopover
+            align="end"
+            onChange={handleTagsChange}
+            selectedTagIds={memo.tagIds}
+            trigger={
+              <Button
+                aria-label="Manage tags"
+                className="text-muted-foreground hover:text-foreground"
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <Hash className="size-3.5" />
+              </Button>
+            }
+          />
+
+          <Button
+            aria-label="Edit memo"
+            className="text-muted-foreground hover:text-foreground"
+            onClick={handleEditClick}
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+          >
             <Pencil className="size-3.5" />
-            <span>Edit</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleCreateTodo}>
-            <CheckSquare className="size-3.5" />
-            <span>Create to-do</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleCopyContent}>
-            <Copy className="size-3.5" />
-            <span>Copy content</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleCopyLink}>
-            <Link2 className="size-3.5" />
-            <span>Copy memo link</span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleDeleteClick} variant="destructive">
-            <Trash2 className="size-3.5" />
-            <span>Delete</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  aria-label="More memo actions"
+                  className="text-muted-foreground hover:text-foreground"
+                  size="icon-xs"
+                  type="button"
+                  variant="ghost"
+                />
+              }
+            >
+              <MoreHorizontal className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="min-w-44 whitespace-nowrap"
+            >
+              {onReply ? (
+                <DropdownMenuItem onClick={handleReplyClick}>
+                  <MessageCircle className="size-3.5" />
+                  <span>Add follow-up</span>
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem onClick={handleTogglePin}>
+                {memo.isPinned ? (
+                  <PinOff className="size-3.5" />
+                ) : (
+                  <Pin className="size-3.5" />
+                )}
+                <span>{memo.isPinned ? "Unpin from top" : "Pin to top"}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleEditClick}>
+                <Pencil className="size-3.5" />
+                <span>Edit</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleCreateTodo}>
+                <CheckSquare className="size-3.5" />
+                <span>Create to-do</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleCopyContent}>
+                <Copy className="size-3.5" />
+                <span>Copy content</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleCopyLink}>
+                <Link2 className="size-3.5" />
+                <span>Copy memo link</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  handleToggleArchive().catch(() => undefined);
+                }}
+              >
+                {isArchived ? (
+                  <ArchiveRestore className="size-3.5" />
+                ) : (
+                  <Archive className="size-3.5" />
+                )}
+                <span>{isArchived ? "Unarchive" : "Archive"}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={handleDeleteClick}
+                variant="destructive"
+              >
+                <Trash2 className="size-3.5" />
+                <span>Move to trash</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      )}
     </div>
   );
 }

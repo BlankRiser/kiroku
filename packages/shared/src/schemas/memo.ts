@@ -28,6 +28,8 @@ export type TagItem = z.infer<typeof tagSchema>;
 export const memoSchema = z.object({
   id: z.string().min(1),
   userId: z.string().min(1),
+  parentId: z.string().nullable().default(null),
+  replyCount: z.number().int().nonnegative().default(0),
   content: z.string(),
   tagIds: z.array(z.string()),
   tagKeys: z.string(),
@@ -35,6 +37,8 @@ export const memoSchema = z.object({
   isPrivate: z.boolean().default(false),
   isLocked: z.boolean().default(false),
   isPinned: z.boolean().default(false),
+  archivedAt: z.string().nullable().default(null),
+  deletedAt: z.string().nullable().default(null),
   createdAt: z.string(),
   updatedAt: z.string(),
   editedAt: z.string().nullable(),
@@ -85,6 +89,21 @@ export const linkPreviewSchema = z.object({
 
 export type LinkPreviewItem = z.infer<typeof linkPreviewSchema>;
 
+export const MEMO_STATUS_VALUES = ["active", "archived", "trashed"] as const;
+export const memoStatusSchema = z.enum(MEMO_STATUS_VALUES);
+export type MemoStatus = z.infer<typeof memoStatusSchema>;
+
+export const MEMO_CONTENT_FILTERS = [
+  "all",
+  "links",
+  "media",
+  "tasks",
+  "pinned",
+  "private",
+] as const;
+export const memoContentFilterSchema = z.enum(MEMO_CONTENT_FILTERS);
+export type MemoContentFilter = z.infer<typeof memoContentFilterSchema>;
+
 export const memoListInputSchema = z.object({
   cursor: z.string().optional(),
   limit: z.number().int().min(1).max(100).default(30),
@@ -92,6 +111,9 @@ export const memoListInputSchema = z.object({
   tagIds: z.array(z.string()).optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
+  status: memoStatusSchema.default("active"),
+  parentId: z.string().min(1).optional(),
+  contentFilter: memoContentFilterSchema.optional(),
 });
 
 export type MemoListInput = z.infer<typeof memoListInputSchema>;
@@ -106,6 +128,7 @@ export type MemoListOutput = z.infer<typeof memoListOutputSchema>;
 
 export const createMemoInputSchema = z.object({
   id: z.string().min(1).optional(),
+  parentId: z.string().min(1).nullable().optional(),
   content: z.string().trim().min(1, "Memo content cannot be empty"),
   tagIds: z.array(z.string()).optional(),
   isPrivate: z.boolean().optional(),
@@ -119,6 +142,8 @@ export const updateMemoInputSchema = z.object({
   tagIds: z.array(z.string()).optional(),
   isPrivate: z.boolean().optional(),
   isPinned: z.boolean().optional(),
+  archivedAt: z.string().nullable().optional(),
+  deletedAt: z.string().nullable().optional(),
 });
 
 export const pinCodeSchema = z

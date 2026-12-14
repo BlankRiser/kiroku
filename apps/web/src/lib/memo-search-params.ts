@@ -1,6 +1,10 @@
 import {
   type DateFilterPreset,
   dateFilterPresetSchema,
+  type MemoContentFilter,
+  type MemoStatus,
+  memoContentFilterSchema,
+  memoStatusSchema,
 } from "@kiroku/shared/schemas/memo";
 import z from "zod";
 
@@ -47,6 +51,16 @@ const optionalTagsParam = z.preprocess(
   z.array(z.string()).optional()
 );
 
+const optionalContentFilter = z.preprocess(
+  (value) => (typeof value === "string" ? value : undefined),
+  memoContentFilterSchema.optional().catch(undefined)
+);
+
+const optionalMemoStatus = z.preprocess(
+  (value) => (typeof value === "string" ? value : undefined),
+  memoStatusSchema.optional().catch(undefined)
+);
+
 export const memoRouteSearchSchema = z.object({
   q: optionalNonEmptyString,
   tags: optionalTagsParam,
@@ -54,17 +68,21 @@ export const memoRouteSearchSchema = z.object({
   from: optionalDayKey,
   to: optionalDayKey,
   memoId: optionalNonEmptyString,
+  type: optionalContentFilter,
+  status: optionalMemoStatus,
 });
 
 export type MemoRouteSearch = z.infer<typeof memoRouteSearchSchema>;
 
 export interface MemoFilterState {
+  contentFilter: MemoContentFilter;
   customDateFrom: string;
   customDateTo: string;
   datePreset: DateFilterPreset;
   focusedMemoId: string | null;
   searchQuery: string;
   selectedTagIds: string[];
+  viewStatus: MemoStatus;
 }
 
 export const DEFAULT_MEMO_FILTERS: MemoFilterState = {
@@ -74,6 +92,8 @@ export const DEFAULT_MEMO_FILTERS: MemoFilterState = {
   customDateFrom: "",
   customDateTo: "",
   focusedMemoId: null,
+  contentFilter: "all",
+  viewStatus: "active",
 };
 
 export function parseMemoFiltersFromSearch(
@@ -97,6 +117,8 @@ export function parseMemoFiltersFromSearch(
     customDateFrom: datePreset === "custom" ? (data.from ?? "") : "",
     customDateTo: datePreset === "custom" ? (data.to ?? "") : "",
     focusedMemoId: data.memoId ?? null,
+    contentFilter: data.type ?? "all",
+    viewStatus: data.status ?? "active",
   };
 }
 
@@ -124,6 +146,12 @@ export function buildMemoRouteSearch(
   }
   if (filters.focusedMemoId) {
     nextSearch.memoId = filters.focusedMemoId;
+  }
+  if (filters.contentFilter !== "all") {
+    nextSearch.type = filters.contentFilter;
+  }
+  if (filters.viewStatus !== "active") {
+    nextSearch.status = filters.viewStatus;
   }
 
   return nextSearch;

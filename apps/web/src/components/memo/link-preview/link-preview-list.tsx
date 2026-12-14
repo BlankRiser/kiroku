@@ -21,6 +21,7 @@ import {
   extractUrlsFromMarkdown,
   extractYouTubeInfo,
   getDomainFromUrl,
+  getMediaFilenameFromUrl,
   type MemoUrlKind,
 } from "@kiroku/shared/utils/urls";
 import { Button } from "@kiroku/ui/components/button";
@@ -38,8 +39,11 @@ import {
   Calendar,
   Check,
   Copy,
+  Download,
+  FileText,
   Globe,
   MapPin,
+  Mic,
   Star,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
@@ -184,7 +188,12 @@ function isPreviewEntryActive(
   failedMediaUrls: ReadonlySet<string>,
   unavailableTweetUrls: ReadonlySet<string>
 ): boolean {
-  if (entry.kind === "image" || entry.kind === "video") {
+  if (
+    entry.kind === "image" ||
+    entry.kind === "video" ||
+    entry.kind === "audio" ||
+    entry.kind === "file"
+  ) {
     if (!failedMediaUrls.has(entry.url)) {
       return true;
     }
@@ -1463,10 +1472,69 @@ function renderPinterestOrGenericEntry(
   ) : null;
 }
 
+function AudioAttachmentCard({ url }: { url: string }) {
+  const filename = getMediaFilenameFromUrl(url, "Voice memo");
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-border/75 bg-card/80 px-3 py-2.5">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/50 text-primary">
+        <Mic className="size-4" />
+      </div>
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="truncate font-medium text-foreground text-xs">
+          {filename}
+        </p>
+        {/* biome-ignore lint/a11y/useMediaCaption: user-recorded voice memos do not have captions */}
+        <audio
+          className="h-8 w-full"
+          controls
+          onClick={stopPropagation}
+          preload="metadata"
+          src={url}
+        />
+      </div>
+    </div>
+  );
+}
+
+function FileAttachmentCard({ url }: { url: string }) {
+  const filename = getMediaFilenameFromUrl(url, "Attachment");
+  return (
+    <a
+      className="group/preview flex items-center justify-between gap-3 rounded-xl border border-border/75 bg-card/80 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-card"
+      download={filename}
+      href={url}
+      onClick={stopPropagation}
+      rel="noopener noreferrer"
+      target="_blank"
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/50 text-muted-foreground">
+          <FileText className="size-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="truncate font-medium text-[13px] text-foreground">
+            {filename}
+          </p>
+          <p className="text-[11px] text-muted-foreground">Attached file</p>
+        </div>
+      </div>
+      <Download className="size-4 shrink-0 text-muted-foreground transition-colors group-hover/preview:text-foreground" />
+    </a>
+  );
+}
+
 function renderNonMediaEntry(
   entry: ClassifiedMemoUrl,
   options: Omit<LinkPreviewListViewProps, "classifiedUrls">
 ): React.ReactNode {
+  if (entry.kind === "audio") {
+    return <AudioAttachmentCard key={entry.normalized} url={entry.url} />;
+  }
+
+  if (entry.kind === "file") {
+    return <FileAttachmentCard key={entry.normalized} url={entry.url} />;
+  }
+
   if (entry.kind === "map") {
     return renderMapFallbackEntry(entry, options);
   }

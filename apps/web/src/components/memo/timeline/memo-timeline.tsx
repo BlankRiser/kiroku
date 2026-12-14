@@ -5,11 +5,13 @@ import {
 } from "@kiroku/query-collections/mutations/memo-mutations";
 import type {
   LinkPreviewStyle,
+  MemoContentFilter,
   MemoDisplayLength,
   MemoItem,
   MemoPreviewLayout,
   TagItem,
 } from "@kiroku/shared/schemas/memo";
+import { extractUrlsFromMarkdown } from "@kiroku/shared/utils/urls";
 import {
   formatDateGroupLabel,
   getDateRangeForPreset,
@@ -52,12 +54,45 @@ import { toast } from "sonner";
 import { MemoComposer } from "@/components/memo/composer/memo-composer";
 import { handleDeleteMemoWithUndo } from "@/components/memo/memo-actions/memo-actions-menu";
 import { MemoItemRow } from "@/components/memo/memo-item/memo-item-row";
+import { MemoFloatingDock } from "@/components/memo/timeline/memo-floating-dock";
 import { SearchFilterBar } from "@/components/search/search-filter-bar";
 import { TagPickerPopover } from "@/components/tags/tag-picker-popover";
 import { useMemoWorkspace } from "@/hooks/use-memo-workspace";
 import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { memosCollection, tagsCollection } from "@/lib/collections";
-import { orpc } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
+
+const CHECKBOX_CONTENT_REGEX = /^\s*[-*+]\s+\[[ xX]\]/m;
+const MEDIA_URL_REGEX =
+  /\.(?:png|jpe?g|gif|webp|avif|svg|mp4|webm|mov|m4v)(?:$|[?#])|\/api\/uploads\//i;
+
+function matchesContentFilter(
+  item: MemoItem,
+  contentFilter: MemoContentFilter
+): boolean {
+  if (contentFilter === "all") {
+    return true;
+  }
+  if (contentFilter === "pinned") {
+    return item.isPinned;
+  }
+  if (contentFilter === "private") {
+    return item.isPrivate;
+  }
+  if (item.isLocked) {
+    return false;
+  }
+  if (contentFilter === "links") {
+    return extractUrlsFromMarkdown(item.content).length > 0;
+  }
+  if (contentFilter === "media") {
+    return MEDIA_URL_REGEX.test(item.content);
+  }
+  if (contentFilter === "tasks") {
+    return CHECKBOX_CONTENT_REGEX.test(item.content);
+  }
+  return true;
+}
 
 type TimelineRow =
   | {
@@ -191,6 +226,7 @@ function TimelineRowView({
   onCancelEdit,
   onFetchNextClick,
   onStartEditMemo,
+  onStatusChanged,
   onToggleBatchSelect,
   onToggleTagFilter,
   onViewInTimeline,
@@ -212,6 +248,7 @@ function TimelineRowView({
   onCancelEdit: () => void;
   onFetchNextClick: () => void;
   onStartEditMemo: (memoId: string) => void;
+  onStatusChanged: () => void;
   onToggleBatchSelect: (memoId: string) => void;
   onToggleTagFilter: (tagId: string) => void;
   onViewInTimeline: (memoId: string) => void;
@@ -266,6 +303,7 @@ function TimelineRowView({
           memo={row.memo}
           onCancelEdit={onCancelEdit}
           onStartEdit={onStartEditMemo}
+          onStatusChanged={onStatusChanged}
           onTagClick={onToggleTagFilter}
           onToggleBatchSelect={onToggleBatchSelect}
           onViewInTimeline={hasActiveFilters ? onViewInTimeline : undefined}
@@ -377,6 +415,8 @@ export function MemoTimeline() {
     setDatePreset,
     setCustomDateFrom,
     setCustomDateTo,
+    contentFilter,
+    viewStatus,
     focusedMemoId,
     hasActiveFilters,
     clearFilters,
@@ -392,7 +432,6 @@ export function MemoTimeline() {
 
   const queryClient = useQueryClient();
   const scrollParentRef = useRef<HTMLDivElement | null>(null);
-  const [showReturnToLatest, setShowReturnToLatest] = useState(false);
   const [pendingScrollToMemoId, setPendingScrollToMemoId] = useState<
     string | null
   >(null);
@@ -501,6 +540,39 @@ export function MemoTimeline() {
     }
   );
 
+  const statusListQuery = useQuery({
+    ...orpc.memos.list.queryOptions({
+      input: {
+        status: viewStatus,
+        limit: 100,
+        search: trimmedSearch || undefined,
+        tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
+        dateFrom,
+        dateTo,
+        contentFilter: contentFilter === "all" ? undefined : contentFilter,
+      },
+    }),
+    enabled: viewStatus !== "active",
+    staleTime: 10_000,
+  });
+
+  const handleStatusChanged = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["memos"] }).catch(() => undefined);
+    statusListQuery.refetch().catch(() => undefined);
+  }, [queryClient, statusListQuery]);
+
+  const handleEmptyTrash = useCallback(async () => {
+    try {
+      const res = await client.memos.emptyTrash();
+      await statusListQuery.refetch();
+      toast.success(
+        `Emptied trash (${res.deletedCount} ${res.deletedCount === 1 ? "memo" : "memos"})`
+      );
+    } catch {
+      toast.error("Could not empty trash");
+    }
+  }, [statusListQuery]);
+
   const hasLoadedOnceRef = useRef(false);
   const stableMemosRef = useRef<MemoItem[]>([]);
 
@@ -511,15 +583,34 @@ export function MemoTimeline() {
     }
   }, [isLoading, memos]);
 
-  const isInitialLoading = isLoading && !hasLoadedOnceRef.current;
+  const isInitialLoading =
+    viewStatus === "active"
+      ? isLoading && !hasLoadedOnceRef.current
+      : statusListQuery.isLoading;
   const isSearchUpdating =
-    searchDebouncer.state.isPending || (isLoading && hasLoadedOnceRef.current);
+    searchDebouncer.state.isPending ||
+    (viewStatus === "active" && isLoading && hasLoadedOnceRef.current);
+  const activeFilteredMemos = useMemo(() => {
+    const baseList =
+      isLoading && hasLoadedOnceRef.current ? stableMemosRef.current : memos;
+    if (contentFilter === "all") {
+      return baseList;
+    }
+    return baseList.filter((item) => matchesContentFilter(item, contentFilter));
+  }, [contentFilter, isLoading, memos]);
+
   const displayMemos =
-    isLoading && hasLoadedOnceRef.current ? stableMemosRef.current : memos;
+    viewStatus === "active"
+      ? activeFilteredMemos
+      : (statusListQuery.data?.items ?? []);
 
   const rows = useMemo<TimelineRow[]>(
-    () => buildTimelineRows(displayMemos, Boolean(hasNextPage)),
-    [displayMemos, hasNextPage]
+    () =>
+      buildTimelineRows(
+        displayMemos,
+        viewStatus === "active" && Boolean(hasNextPage)
+      ),
+    [displayMemos, hasNextPage, viewStatus]
   );
 
   const rowIndexByMemoId = useMemo(() => {
@@ -619,18 +710,6 @@ export function MemoTimeline() {
     container.addEventListener("click", handleClick);
     return () => container.removeEventListener("click", handleClick);
   }, [setSelectedMemoId]);
-
-  const handleScroll = useCallback(() => {
-    const el = scrollParentRef.current;
-    if (!el) {
-      return;
-    }
-    setShowReturnToLatest(el.scrollTop > 320);
-  }, []);
-
-  const scrollToLatest = useCallback(() => {
-    scrollParentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
 
   useEffect(() => {
     if (focusedMemoId) {
@@ -831,22 +910,86 @@ export function MemoTimeline() {
     setBatchSelectedIds(new Set());
   }, []);
 
-  const handleBatchAddTags = useCallback(
-    (tagIdsToAdd: string[]) => {
-      if (tagIdsToAdd.length === 0 || batchSelectedIds.size === 0) {
+  const { areAllSelectedPrivate, batchCommonTagIds, batchPartialTagIds } =
+    useMemo(() => {
+      if (batchSelectedIds.size === 0) {
+        return {
+          areAllSelectedPrivate: false,
+          batchCommonTagIds: [] as string[],
+          batchPartialTagIds: [] as string[],
+        };
+      }
+      const selected = displayMemos.filter(
+        (m) => batchSelectedIds.has(m.id) && !m.isLocked
+      );
+      if (selected.length === 0) {
+        return {
+          areAllSelectedPrivate: false,
+          batchCommonTagIds: [] as string[],
+          batchPartialTagIds: [] as string[],
+        };
+      }
+      const allPrivate = selected.every((m) => m.isPrivate);
+      const tagCounts = new Map<string, number>();
+      for (const item of selected) {
+        for (const tagId of item.tagIds) {
+          tagCounts.set(tagId, (tagCounts.get(tagId) ?? 0) + 1);
+        }
+      }
+      const common: string[] = [];
+      const partial: string[] = [];
+      for (const [tagId, count] of tagCounts) {
+        if (count === selected.length) {
+          common.push(tagId);
+        } else {
+          partial.push(tagId);
+        }
+      }
+      return {
+        areAllSelectedPrivate: allPrivate,
+        batchCommonTagIds: common,
+        batchPartialTagIds: partial,
+      };
+    }, [batchSelectedIds, displayMemos]);
+
+  const handleBatchTagsChange = useCallback(
+    (nextCommonTagIds: string[]) => {
+      if (batchSelectedIds.size === 0) {
         return;
       }
-      const selected = displayMemos.filter((m) => batchSelectedIds.has(m.id));
+      const prevSet = new Set(batchCommonTagIds);
+      const nextSet = new Set(nextCommonTagIds);
+      const addedTagIds = nextCommonTagIds.filter((id) => !prevSet.has(id));
+      const removedTagIds = batchCommonTagIds.filter((id) => !nextSet.has(id));
+      if (addedTagIds.length === 0 && removedTagIds.length === 0) {
+        return;
+      }
+      const removedSet = new Set(removedTagIds);
+      const selected = displayMemos.filter(
+        (m) => batchSelectedIds.has(m.id) && !m.isLocked
+      );
       for (const item of selected) {
-        const mergedTagIds = [...new Set([...item.tagIds, ...tagIdsToAdd])];
-        const tagNames = mergedTagIds
+        const updatedTagIds = [
+          ...new Set([
+            ...item.tagIds.filter((id) => !removedSet.has(id)),
+            ...addedTagIds,
+          ]),
+        ];
+        const tagNames = updatedTagIds
           .map((id) => tagsById.get(id)?.name ?? "")
           .filter(Boolean);
-        setMemoTagsOptimistic(memosCollection, item.id, mergedTagIds, tagNames);
+        setMemoTagsOptimistic(
+          memosCollection,
+          item.id,
+          updatedTagIds,
+          tagNames
+        );
       }
-      toast.success(`Updated tags on ${selected.length} memos`);
+      toast.success(
+        `Updated tags on ${selected.length} ${selected.length === 1 ? "memo" : "memos"}`
+      );
     },
-    [batchSelectedIds, displayMemos, tagsById]
+    [batchCommonTagIds, batchSelectedIds, displayMemos, tagsById]
   );
 
   const handleBatchSetPrivacy = useCallback(
@@ -939,146 +1082,45 @@ export function MemoTimeline() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      <ScrollArea
-        className="min-h-0 flex-1"
-        onViewportScroll={handleScroll}
-        viewportRef={scrollParentRef}
-      >
-        <div className="px-4 pt-5 pb-20 sm:px-6">
+      <ScrollArea className="min-h-0 flex-1" viewportRef={scrollParentRef}>
+        <div className="px-2.5 pt-5 pb-24 sm:px-6">
           <div className="mx-auto w-full max-w-2xl space-y-5">
             <FieldGroup className="gap-3">
-              <MemoComposer onMemoCreated={handleMemoCreated} />
+              {viewStatus === "active" ? (
+                <MemoComposer onMemoCreated={handleMemoCreated} />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-card/75 px-4 py-3 text-xs">
+                  <div className="space-y-0.5">
+                    <p className="font-medium text-foreground">
+                      {viewStatus === "archived" ? "Archived memos" : "Trash"}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {viewStatus === "archived"
+                        ? "Memos hidden from your main stream. Unarchive any item to restore it."
+                        : "Deleted memos live here until you restore them or delete them forever."}
+                    </p>
+                  </div>
+                  {viewStatus === "trashed" && displayMemos.length > 0 ? (
+                    <Button
+                      onClick={() => {
+                        handleEmptyTrash().catch(() => undefined);
+                      }}
+                      size="xs"
+                      type="button"
+                      variant="destructive"
+                    >
+                      <Trash2 className="size-3.5" />
+                      <span>Empty trash</span>
+                    </Button>
+                  ) : null}
+                </div>
+              )}
 
               <SearchFilterBar
                 isSearching={isSearchUpdating}
                 resultCount={displayMemos.length}
                 tagsById={tagsById}
               />
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Popover onOpenChange={setJumpDateOpen} open={jumpDateOpen}>
-                    <PopoverTrigger
-                      render={
-                        <Button
-                          className="gap-1.5 text-muted-foreground hover:text-foreground"
-                          size="xs"
-                          type="button"
-                          variant="ghost"
-                        />
-                      }
-                    >
-                      <CalendarIcon className="size-3.5" />
-                      <span>Jump to date</span>
-                    </PopoverTrigger>
-                    <PopoverContent align="start" className="w-auto p-2.5">
-                      <Calendar mode="single" onSelect={handleJumpToDate} />
-                    </PopoverContent>
-                  </Popover>
-
-                  <Button
-                    aria-pressed={isBatchMode}
-                    className={
-                      isBatchMode
-                        ? "gap-1.5 bg-secondary text-foreground"
-                        : "gap-1.5 text-muted-foreground hover:text-foreground"
-                    }
-                    onClick={handleToggleBatchMode}
-                    size="xs"
-                    type="button"
-                    variant={isBatchMode ? "secondary" : "ghost"}
-                  >
-                    <CheckSquare className="size-3.5" />
-                    <span>{isBatchMode ? "Done selecting" : "Select"}</span>
-                  </Button>
-                </div>
-
-                {isBatchMode ? (
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="px-1 text-muted-foreground text-xs tabular-nums">
-                      {batchSelectedIds.size} selected
-                    </span>
-                    <Button
-                      onClick={handleBatchSelectAll}
-                      size="xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      All
-                    </Button>
-                    {batchSelectedIds.size > 0 ? (
-                      <>
-                        <Button
-                          onClick={handleBatchClear}
-                          size="xs"
-                          type="button"
-                          variant="ghost"
-                        >
-                          Clear
-                        </Button>
-                        <TagPickerPopover
-                          align="end"
-                          onChange={handleBatchAddTags}
-                          selectedTagIds={[]}
-                          trigger={
-                            <Button
-                              className="gap-1"
-                              size="xs"
-                              type="button"
-                              variant="outline"
-                            >
-                              <Hash className="size-3" />
-                              <span>Tag</span>
-                            </Button>
-                          }
-                        />
-                        {isSignedIn ? (
-                          <>
-                            <Button
-                              className="gap-1"
-                              onClick={() => {
-                                handleBatchSetPrivacy(true).catch(
-                                  () => undefined
-                                );
-                              }}
-                              size="xs"
-                              type="button"
-                              variant="outline"
-                            >
-                              <Lock className="size-3" />
-                              <span>Private</span>
-                            </Button>
-                            <Button
-                              className="gap-1"
-                              onClick={() => {
-                                handleBatchSetPrivacy(false).catch(
-                                  () => undefined
-                                );
-                              }}
-                              size="xs"
-                              type="button"
-                              variant="outline"
-                            >
-                              <LockOpen className="size-3" />
-                              <span>Public</span>
-                            </Button>
-                          </>
-                        ) : null}
-                        <Button
-                          className="gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={handleBatchDelete}
-                          size="xs"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <Trash2 className="size-3" />
-                          <span>Delete</span>
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
             </FieldGroup>
 
             {onThisDayMemos.length > 0 ? (
@@ -1180,6 +1222,7 @@ export function MemoTimeline() {
                         onCancelEdit={handleCancelEdit}
                         onFetchNextClick={handleFetchNextClick}
                         onStartEditMemo={handleStartEditMemo}
+                        onStatusChanged={handleStatusChanged}
                         onToggleBatchSelect={handleToggleBatchSelect}
                         onToggleTagFilter={toggleTagFilter}
                         onViewInTimeline={handleViewInTimeline}
@@ -1199,20 +1242,21 @@ export function MemoTimeline() {
         </div>
       </ScrollArea>
 
-      {showReturnToLatest ? (
-        <div className="pointer-events-none absolute right-5 bottom-5 z-20">
-          <Button
-            className="pointer-events-auto shadow-md"
-            onClick={scrollToLatest}
-            size="sm"
-            type="button"
-            variant="secondary"
-          >
-            <ArrowUp className="size-3.5" />
-            <span>Latest</span>
-          </Button>
-        </div>
-      ) : null}
+      <MemoFloatingDock
+        areAllSelectedPrivate={areAllSelectedPrivate}
+        batchCommonTagIds={batchCommonTagIds}
+        batchPartialTagIds={batchPartialTagIds}
+        isBatchMode={isBatchMode}
+        isSignedIn={isSignedIn}
+        onBatchClear={handleBatchClear}
+        onBatchDelete={handleBatchDelete}
+        onBatchSelectAll={handleBatchSelectAll}
+        onBatchSetPrivacy={handleBatchSetPrivacy}
+        onBatchTagsChange={handleBatchTagsChange}
+        onToggleBatchMode={handleToggleBatchMode}
+        selectedCount={batchSelectedIds.size}
+        totalSelectableCount={displayMemos.length}
+      />
     </div>
   );
 }

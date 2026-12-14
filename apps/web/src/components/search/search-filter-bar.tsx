@@ -1,4 +1,8 @@
-import type { DateFilterPreset, TagItem } from "@kiroku/shared/schemas/memo";
+import type {
+  DateFilterPreset,
+  MemoContentFilter,
+  TagItem,
+} from "@kiroku/shared/schemas/memo";
 import { Badge } from "@kiroku/ui/components/badge";
 import { Button } from "@kiroku/ui/components/button";
 import { ButtonGroup } from "@kiroku/ui/components/button-group";
@@ -23,10 +27,14 @@ import {
 import { cn } from "@kiroku/ui/lib/utils";
 import {
   Calendar as CalendarIcon,
+  CheckSquare,
   ChevronDown,
+  Image as ImageIcon,
+  Link2,
   Loader2,
   Lock,
   LockOpen,
+  Pin,
   Search,
   X,
 } from "lucide-react";
@@ -48,6 +56,19 @@ const DATE_PRESETS: readonly { id: DateFilterPreset; label: string }[] = [
   { id: "week", label: "This week" },
   { id: "month", label: "This month" },
   { id: "custom", label: "Custom" },
+];
+
+const CONTENT_FILTER_OPTIONS: readonly {
+  icon?: React.ComponentType<{ className?: string }>;
+  id: MemoContentFilter;
+  label: string;
+}[] = [
+  { id: "all", label: "All" },
+  { id: "links", label: "Links", icon: Link2 },
+  { id: "media", label: "Media", icon: ImageIcon },
+  { id: "tasks", label: "Tasks", icon: CheckSquare },
+  { id: "pinned", label: "Pinned", icon: Pin },
+  { id: "private", label: "Private", icon: Lock },
 ];
 
 const DAY_KEY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -176,6 +197,8 @@ export function SearchFilterBar({
     setCustomDateFrom,
     customDateTo,
     setCustomDateTo,
+    contentFilter,
+    setContentFilter,
     focusedMemoId,
     clearFocusedMemo,
     clearFilters,
@@ -278,6 +301,16 @@ export function SearchFilterBar({
   const handleClearDatePreset = useCallback(() => {
     setDatePreset("all");
   }, [setDatePreset]);
+
+  const handleContentFilterClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { filterId } = event.currentTarget.dataset;
+      if (filterId) {
+        setContentFilter(filterId as MemoContentFilter);
+      }
+    },
+    [setContentFilter]
+  );
 
   return (
     <Field aria-label="Filter memos" className="gap-2">
@@ -425,6 +458,31 @@ export function SearchFilterBar({
           </Tooltip>
         ) : null}
       </ButtonGroup>
+
+      <div className="flex flex-wrap items-center gap-1">
+        {CONTENT_FILTER_OPTIONS.map((option) => {
+          const Icon = option.icon;
+          const isSelected = contentFilter === option.id;
+          return (
+            <button
+              aria-pressed={isSelected}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-medium text-[11.5px] transition-colors",
+                isSelected
+                  ? "border-primary/40 bg-primary/12 text-primary"
+                  : "border-border/70 bg-card/60 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+              )}
+              data-filter-id={option.id}
+              key={option.id}
+              onClick={handleContentFilterClick}
+              type="button"
+            >
+              {Icon ? <Icon className="size-3" /> : null}
+              <span>{option.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {hasSecondaryFilters ? (
         <SecondaryFilterChips

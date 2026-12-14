@@ -10,6 +10,7 @@ Configured in [`src/index.ts`](./src/index.ts):
 - **Typed RPC (`/rpc*`)**: Handles all `appRouter` procedures (`memos`, `tags`, `preferences`, `privacy`, `linkPreviews`, `notes`, `tasks`) from `@kiroku/api`, passing per-request database, session, and `x-kiroku-private-token` unlock header in [`src/context.ts`](./src/context.ts).
 - **OpenAPI Reference (`/api-reference*`)**: Serves interactive API documentation generated from Zod schemas via `@orpc/openapi`.
 - **Tweet Proxy (`/api/tweet/:id`)**: Cached server endpoint wrapping `react-tweet/api` (`getTweet`) with in-memory TTL caching.
+- **Media Uploads (`/api/uploads`, `/api/uploads/:userId/:filename`, `/api/storage-info`)**: Stores uploaded images, voice memos, and files in MinIO / S3 via `@aws-sdk/client-s3` (with `forcePathStyle: true` for HTTP/non-HTTPS self-hosted endpoints and automatic bucket creation) or local `.kiroku-uploads` when S3 is unconfigured.
 - **Health Check (`/`)**: Returns `OK` on `http://localhost:3000` for Docker and uptime probes.
 
 ## Environment Variables
@@ -23,6 +24,12 @@ Defined in [`.env.schema`](./.env.schema) via Varlock (example in [`.env.example
 | `BETTER_AUTH_URL` | Public URL of this API server | `http://localhost:3000` |
 | `CORS_ORIGIN` | Allowed frontend origin | `http://localhost:3001` |
 | `DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:password@localhost:5432/kiroku` |
+| `S3_ENDPOINT` | Optional S3 / MinIO endpoint URL (HTTP or HTTPS) | `http://localhost:9000` |
+| `S3_REGION` | S3 region | `us-east-1` |
+| `S3_BUCKET` | Bucket name for uploaded media (auto-created if missing) | `kiroku-media` |
+| `S3_ACCESS_KEY_ID` | S3 / MinIO access key | `minioadmin` |
+| `S3_SECRET_ACCESS_KEY` | S3 / MinIO secret key | `minioadmin` |
+| `S3_CONSOLE_URL` | Optional browser URL for visiting the bucket (shown in Settings → About) | `http://localhost:9001/browser/kiroku-media` |
 
 ## Commands
 

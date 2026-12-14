@@ -1,5 +1,7 @@
+import path from "node:path";
 import { cors } from "@elysiajs/cors";
 import { appRouter } from "@kiroku/api/routers/index";
+import { LOCAL_WORKSPACE_USER_ID } from "@kiroku/db/memos";
 import {
   isAllowedOrigin,
   parseCorsOrigins,
@@ -15,8 +17,16 @@ import { getTweet, type Tweet } from "react-tweet/api";
 import { createContext } from "./context";
 import { ENV } from "./env.server";
 import { auth } from "./services";
+import {
+  getMimeTypeForFilename,
+  getStorageInfo,
+  readMediaFile,
+  uploadMediaFile,
+} from "./storage";
 
 const TWEET_ID_REGEX = /^\d{1,30}$/;
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const UNSAFE_FILENAME_REGEX = /[^a-zA-Z0-9._-]/g;
 const TWEET_CACHE_TTL_MS = 1000 * 60 * 10;
 const TWEET_CACHE_MAX_ENTRIES = 200;
 const tweetCache = new Map<
@@ -151,6 +161,88 @@ new Elysia()
       );
     }
   })
+  .post(
+    "/api/uploads",
+    async ({ request }) => {
+      const session = await auth.api.getSession({ headers: request.headers });
+      const userId = session?.user?.id ?? LOCAL_WORKSPACE_USER_ID;
+      const safeUserId = path
+        .basename(userId)
+        .replace(UNSAFE_FILENAME_REGEX, "_");
+
+      const formData = await request.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File)) {
+        return Response.json({ error: "Missing file" }, { status: 400 });
+      }
+      if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+        return Response.json(
+          { error: "File must be between 1 byte and 25 MB" },
+          { status: 400 }
+        );
+      }
+
+      const originalName = path.basename(file.name || "attachment");
+      const safeName =
+        originalName.replace(UNSAFE_FILENAME_REGEX, "_") || "attachment";
+      const storedName = `${crypto.randomUUID().slice(0, 8)}-${safeName}`;
+      const contentType = file.type || getMimeTypeForFilename(originalName);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+
+      try {
+        await uploadMediaFile({
+          userId: safeUserId,
+          storedName,
+          bytes,
+          contentType,
+        });
+      } catch (error) {
+        console.error("Media upload failed:", error);
+        return Response.json(
+          {
+            error:
+              error instanceof Error ? error.message : "Media upload failed",
+          },
+          { status: 500 }
+        );
+      }
+
+      const { origin } = new URL(request.url);
+      const fileUrl = `${origin}/api/uploads/${encodeURIComponent(safeUserId)}/${encodeURIComponent(storedName)}`;
+
+      return Response.json({
+        url: fileUrl,
+        filename: originalName,
+        mimeType: contentType,
+        size: file.size,
+      });
+    },
+    {
+      parse: "none",
+    }
+  )
+  .get("/api/uploads/:userId/:filename", async ({ params }) => {
+    const safeUserId = path
+      .basename(params.userId)
+      .replace(UNSAFE_FILENAME_REGEX, "_");
+    const safeFilename = path
+      .basename(params.filename)
+      .replace(UNSAFE_FILENAME_REGEX, "_");
+    const result = await readMediaFile({
+      userId: safeUserId,
+      filename: safeFilename,
+    });
+    if (!result) {
+      return new Response("Not Found", { status: 404 });
+    }
+    return new Response(new Uint8Array(result.bytes), {
+      headers: {
+        "Content-Type": result.contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  })
+  .get("/api/storage-info", () => Response.json(getStorageInfo()))
   .get("/", () => "OK")
   .listen(3000, () => {
     console.log("Server is running on http://localhost:3000");

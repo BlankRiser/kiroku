@@ -1,11 +1,14 @@
 import {
   createMemo,
   deleteMemo,
+  emptyTrashMemos,
   exportMemosForCsv,
+  getMemoActivityHeatmap,
   getMemoById,
   getMemoPrivacyInfo,
   importMemosFromCsv,
   listMemos,
+  listThreadMemos,
   updateMemo,
 } from "@kiroku/db/memos";
 import { getUserPrivacyState, isUserPrivateUnlocked } from "@kiroku/db/privacy";
@@ -133,7 +136,12 @@ export const memosRouter = {
     }),
 
   delete: workspaceProcedure
-    .input(z.object({ id: z.string().min(1) }))
+    .input(
+      z.object({
+        id: z.string().min(1),
+        permanent: z.boolean().optional(),
+      })
+    )
     .handler(async ({ context, input }) => {
       const info = await getMemoPrivacyInfo(
         context.db,
@@ -150,10 +158,44 @@ export const memosRouter = {
       const removed = await deleteMemo(
         context.db,
         context.workspaceUserId,
-        input.id
+        input.id,
+        { permanent: input.permanent }
       );
       return { deleted: removed, id: input.id };
     }),
+
+  emptyTrash: workspaceProcedure.handler(async ({ context }) => {
+    const count = await emptyTrashMemos(context.db, context.workspaceUserId);
+    return { deletedCount: count };
+  }),
+
+  listThread: workspaceProcedure
+    .input(z.object({ parentId: z.string().min(1) }))
+    .handler(async ({ context, input }) => {
+      const privateUnlocked = await resolvePrivateUnlocked(context);
+      return listThreadMemos(
+        context.db,
+        context.workspaceUserId,
+        input.parentId,
+        { privateUnlocked }
+      );
+    }),
+
+  activityHeatmap: workspaceProcedure
+    .input(
+      z
+        .object({
+          days: z.number().int().min(30).max(365).default(140),
+        })
+        .optional()
+    )
+    .handler(async ({ context, input }) =>
+      getMemoActivityHeatmap(
+        context.db,
+        context.workspaceUserId,
+        input?.days ?? 140
+      )
+    ),
 
   search: workspaceProcedure
     .input(
@@ -178,6 +220,7 @@ export const memosRouter = {
           tagIds: input.tagIds,
           dateFrom: input.dateFrom,
           dateTo: input.dateTo,
+          status: "active",
         },
         { privateUnlocked }
       );
@@ -202,6 +245,7 @@ export const memosRouter = {
           dateTo: input.dateTo,
           limit: input.limit,
           cursor: input.cursor,
+          status: "active",
         },
         { privateUnlocked }
       );
