@@ -15,7 +15,10 @@ export const userPreferences = pgTable("user_preferences", {
     onDelete: "set null",
   }),
   memoPreviewLayout: text("memo_preview_layout").default("inline").notNull(),
+  memoDisplayLength: text("memo_display_length").default("cropped").notNull(),
+  linkPreviewStyle: text("link_preview_style").default("card").notNull(),
   mapStyle: text("map_style").default("osm").notNull(),
+  showPrivateMemos: boolean("show_private_memos").default(false).notNull(),
   privatePinHash: text("private_pin_hash"),
   privatePinUpdatedAt: timestamp("private_pin_updated_at", {
     withTimezone: true,

@@ -8,7 +8,9 @@ import {
 } from "@kiroku/db/preferences";
 import { getUserPrivacyState } from "@kiroku/db/privacy";
 import {
+  linkPreviewStyleSchema,
   mapStyleSchema,
+  memoDisplayLengthSchema,
   memoPreviewLayoutSchema,
 } from "@kiroku/shared/schemas/memo";
 import { ORPCError } from "@orpc/server";
@@ -25,6 +27,8 @@ export const memoDefaultsInputSchema = z.object({
   defaultMemoPrivate: z.boolean(),
   defaultTagId: z.string().min(1).nullable(),
   memoPreviewLayout: memoPreviewLayoutSchema.optional(),
+  memoDisplayLength: memoDisplayLengthSchema.optional(),
+  linkPreviewStyle: linkPreviewStyleSchema.optional(),
   mapStyle: mapStyleSchema.optional(),
 });
 

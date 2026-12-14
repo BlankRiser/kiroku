@@ -1,3 +1,10 @@
+import {
+  LINK_PREVIEW_STYLES,
+  type LinkPreviewStyle,
+  type MapStyleId,
+  type MemoDisplayLength,
+  type MemoPreviewLayout,
+} from "@kiroku/shared/schemas/memo";
 import { and, eq } from "drizzle-orm";
 
 import type { Database } from "./index";
@@ -106,13 +113,19 @@ export async function upsertUserThemePreferences(
   };
 }
 
-export type MemoPreviewLayout = "inline" | "bottom";
-export type MapStyleId = "versatiles" | "osm" | "liberty";
+export type {
+  LinkPreviewStyle,
+  MapStyleId,
+  MemoDisplayLength,
+  MemoPreviewLayout,
+} from "@kiroku/shared/schemas/memo";
 
 export interface StoredMemoDefaults {
   defaultMemoPrivate: boolean;
   defaultTagId: string | null;
+  linkPreviewStyle: LinkPreviewStyle;
   mapStyle: MapStyleId;
+  memoDisplayLength: MemoDisplayLength;
   memoPreviewLayout: MemoPreviewLayout;
 }
 
@@ -120,6 +133,20 @@ function normalizeMemoPreviewLayout(
   value: string | null | undefined
 ): MemoPreviewLayout {
   return value === "bottom" ? "bottom" : "inline";
+}
+
+function normalizeMemoDisplayLength(
+  value: string | null | undefined
+): MemoDisplayLength {
+  return value === "full" ? "full" : "cropped";
+}
+
+function normalizeLinkPreviewStyle(
+  value: string | null | undefined
+): LinkPreviewStyle {
+  return (LINK_PREVIEW_STYLES as readonly string[]).includes(value ?? "")
+    ? (value as LinkPreviewStyle)
+    : "card";
 }
 
 function normalizeMapStyle(value: string | null | undefined): MapStyleId {
@@ -138,6 +165,8 @@ export async function getUserMemoDefaults(
       defaultMemoPrivate: userPreferences.defaultMemoPrivate,
       defaultTagId: userPreferences.defaultTagId,
       memoPreviewLayout: userPreferences.memoPreviewLayout,
+      memoDisplayLength: userPreferences.memoDisplayLength,
+      linkPreviewStyle: userPreferences.linkPreviewStyle,
       mapStyle: userPreferences.mapStyle,
     })
     .from(userPreferences)
@@ -148,6 +177,8 @@ export async function getUserMemoDefaults(
     defaultMemoPrivate: Boolean(row?.defaultMemoPrivate),
     defaultTagId: row?.defaultTagId ?? null,
     memoPreviewLayout: normalizeMemoPreviewLayout(row?.memoPreviewLayout),
+    memoDisplayLength: normalizeMemoDisplayLength(row?.memoDisplayLength),
+    linkPreviewStyle: normalizeLinkPreviewStyle(row?.linkPreviewStyle),
     mapStyle: normalizeMapStyle(row?.mapStyle),
   };
 }
@@ -158,7 +189,9 @@ export async function upsertUserMemoDefaults(
   defaults: {
     defaultMemoPrivate: boolean;
     defaultTagId: string | null;
+    linkPreviewStyle?: LinkPreviewStyle;
     mapStyle?: MapStyleId;
+    memoDisplayLength?: MemoDisplayLength;
     memoPreviewLayout?: MemoPreviewLayout;
   }
 ): Promise<StoredMemoDefaults> {
@@ -177,6 +210,12 @@ export async function upsertUserMemoDefaults(
   const nextPreviewLayout = normalizeMemoPreviewLayout(
     defaults.memoPreviewLayout
   );
+  const nextDisplayLength = normalizeMemoDisplayLength(
+    defaults.memoDisplayLength
+  );
+  const nextLinkPreviewStyle = normalizeLinkPreviewStyle(
+    defaults.linkPreviewStyle
+  );
   const nextMapStyle = normalizeMapStyle(defaults.mapStyle);
 
   const [row] = await db
@@ -186,6 +225,8 @@ export async function upsertUserMemoDefaults(
       defaultMemoPrivate: defaults.defaultMemoPrivate,
       defaultTagId: validTagId,
       memoPreviewLayout: nextPreviewLayout,
+      memoDisplayLength: nextDisplayLength,
+      linkPreviewStyle: nextLinkPreviewStyle,
       mapStyle: nextMapStyle,
     })
     .onConflictDoUpdate({
@@ -196,6 +237,12 @@ export async function upsertUserMemoDefaults(
         ...(defaults.memoPreviewLayout === undefined
           ? {}
           : { memoPreviewLayout: nextPreviewLayout }),
+        ...(defaults.memoDisplayLength === undefined
+          ? {}
+          : { memoDisplayLength: nextDisplayLength }),
+        ...(defaults.linkPreviewStyle === undefined
+          ? {}
+          : { linkPreviewStyle: nextLinkPreviewStyle }),
         ...(defaults.mapStyle === undefined ? {} : { mapStyle: nextMapStyle }),
       },
     })
@@ -203,6 +250,8 @@ export async function upsertUserMemoDefaults(
       defaultMemoPrivate: userPreferences.defaultMemoPrivate,
       defaultTagId: userPreferences.defaultTagId,
       memoPreviewLayout: userPreferences.memoPreviewLayout,
+      memoDisplayLength: userPreferences.memoDisplayLength,
+      linkPreviewStyle: userPreferences.linkPreviewStyle,
       mapStyle: userPreferences.mapStyle,
     });
 
@@ -210,6 +259,8 @@ export async function upsertUserMemoDefaults(
     defaultMemoPrivate: Boolean(row?.defaultMemoPrivate),
     defaultTagId: row?.defaultTagId ?? null,
     memoPreviewLayout: normalizeMemoPreviewLayout(row?.memoPreviewLayout),
+    memoDisplayLength: normalizeMemoDisplayLength(row?.memoDisplayLength),
+    linkPreviewStyle: normalizeLinkPreviewStyle(row?.linkPreviewStyle),
     mapStyle: normalizeMapStyle(row?.mapStyle),
   };
 }

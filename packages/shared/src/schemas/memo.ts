@@ -161,6 +161,24 @@ export const MEMO_PREVIEW_LAYOUTS = ["inline", "bottom"] as const;
 export const memoPreviewLayoutSchema = z.enum(MEMO_PREVIEW_LAYOUTS);
 export type MemoPreviewLayout = z.infer<typeof memoPreviewLayoutSchema>;
 
+export const MEMO_DISPLAY_LENGTHS = ["cropped", "full"] as const;
+export const memoDisplayLengthSchema = z.enum(MEMO_DISPLAY_LENGTHS);
+export type MemoDisplayLength = z.infer<typeof memoDisplayLengthSchema>;
+
+export const LINK_PREVIEW_STYLES = [
+  "card",
+  "compact",
+  "banner",
+  "thumb-left",
+  "minimal",
+  "magazine",
+  "pill",
+  "commerce",
+  "text-only",
+] as const;
+export const linkPreviewStyleSchema = z.enum(LINK_PREVIEW_STYLES);
+export type LinkPreviewStyle = z.infer<typeof linkPreviewStyleSchema>;
+
 export const MAP_STYLE_IDS = ["versatiles", "osm", "liberty"] as const;
 export const mapStyleSchema = z.enum(MAP_STYLE_IDS);
 export type MapStyleId = z.infer<typeof mapStyleSchema>;

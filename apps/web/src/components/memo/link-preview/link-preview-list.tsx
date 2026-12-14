@@ -1,5 +1,6 @@
 import type {
   LinkPreviewItem,
+  LinkPreviewStyle,
   MemoPreviewLayout,
 } from "@kiroku/shared/schemas/memo";
 import {
@@ -13,7 +14,6 @@ import {
   isShortMapUrl,
   parseMapLocationFromUrl,
 } from "@kiroku/shared/utils/maps";
-import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import {
   classifyMemoUrl,
   decodeHtmlEntities,
@@ -30,6 +30,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@kiroku/ui/components/tooltip";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import { cn } from "@kiroku/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -184,7 +185,10 @@ function isPreviewEntryActive(
   unavailableTweetUrls: ReadonlySet<string>
 ): boolean {
   if (entry.kind === "image" || entry.kind === "video") {
-    return !failedMediaUrls.has(entry.url);
+    if (!failedMediaUrls.has(entry.url)) {
+      return true;
+    }
+    return hasTextMetadata(previewsByUrl.get(entry.normalized));
   }
   if (entry.kind === "youtube") {
     return true;
@@ -237,10 +241,12 @@ export function useResolvedLinkPreviews(content: string) {
         .filter(
           (entry) =>
             needsServerResolution(entry) ||
-            (entry.kind === "tweet" && unavailableTweetUrls.has(entry.url))
+            (entry.kind === "tweet" && unavailableTweetUrls.has(entry.url)) ||
+            ((entry.kind === "image" || entry.kind === "video") &&
+              failedMediaUrls.has(entry.url))
         )
         .map((entry) => entry.url),
-    [classifiedUrls, unavailableTweetUrls]
+    [classifiedUrls, failedMediaUrls, unavailableTweetUrls]
   );
 
   const previewQuery = useQuery({
@@ -316,9 +322,17 @@ export function useResolvedLinkPreviews(content: string) {
         (entry) =>
           entry.kind === "link" ||
           entry.kind === "pinterest" ||
+          ((entry.kind === "image" || entry.kind === "video") &&
+            failedMediaUrls.has(entry.url)) ||
           (entry.kind === "map" && !resolveMapEntryForUrl(entry, previewsByUrl))
       ),
-    [classifiedUrls, previewQuery.data, previewQuery.fetchStatus, previewsByUrl]
+    [
+      classifiedUrls,
+      failedMediaUrls,
+      previewQuery.data,
+      previewQuery.fetchStatus,
+      previewsByUrl,
+    ]
   );
 
   return {
@@ -460,59 +474,754 @@ function hasVisibleRichSummary(richMeta: RichLinkMeta | null): boolean {
   );
 }
 
-function LinkPreviewCard({ preview }: { preview: LinkPreviewItem }) {
-  const faviconReady = useVerifiedImageSrc(preview.favicon);
-  const imageReady = useVerifiedImageSrc(preview.image);
-  const [isCopied, setIsCopied] = useState(false);
-
-  const richMeta = preview.richMeta ?? null;
-  const publisherLabel = getPublisherLabel(preview, richMeta);
-  const isProductOrEvent =
-    richMeta?.kind === "product" || richMeta?.kind === "event";
-  const hasRichSummary = hasVisibleRichSummary(richMeta);
-
-  const handleCopyUrl = useCallback(
-    async (event: React.MouseEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      try {
-        await copyTextToClipboard(preview.url);
-        setIsCopied(true);
-        toast.success("Link copied");
-        setTimeout(() => setIsCopied(false), 1600);
-      } catch {
-        toast.error("Failed to copy link");
-      }
-    },
-    [preview.url]
+function CopyLinkButton({
+  className,
+  isCopied,
+  onClick,
+}: {
+  className?: string;
+  isCopied: boolean;
+  onClick: (event: React.MouseEvent) => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label="Copy link"
+            className={cn(
+              "size-6 text-muted-foreground opacity-0 transition-opacity duration-150 hover:text-foreground group-focus-within/preview:opacity-100 group-hover/preview:opacity-100",
+              className
+            )}
+            onClick={onClick}
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+          />
+        }
+      >
+        {isCopied ? (
+          <Check className="size-3 text-primary" />
+        ) : (
+          <Copy className="size-3" />
+        )}
+      </TooltipTrigger>
+      <TooltipContent>Copy link</TooltipContent>
+    </Tooltip>
   );
+}
+
+function PublisherMetaRow({
+  favicon,
+  faviconReady,
+  padRight,
+  publisherLabel,
+}: {
+  favicon: string | null;
+  faviconReady: boolean;
+  padRight?: boolean;
+  publisherLabel: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-1.5 text-[11px] text-muted-foreground",
+        padRight && "pr-7"
+      )}
+    >
+      {favicon && faviconReady ? (
+        <img
+          alt=""
+          className="size-3.5 shrink-0 rounded-xs object-contain"
+          height={14}
+          loading="lazy"
+          src={favicon}
+          width={14}
+        />
+      ) : (
+        <Globe className="size-3.5 shrink-0 text-muted-foreground/80" />
+      )}
+      <span className="truncate font-medium">{publisherLabel}</span>
+      <ArrowUpRight className="size-3 shrink-0 opacity-0 transition-opacity duration-150 group-hover/preview:opacity-80" />
+    </div>
+  );
+}
+
+function CompactRichChips({
+  meta,
+  publisherLabel,
+}: {
+  meta: RichLinkMeta | null;
+  publisherLabel: string;
+}) {
+  const priceText = meta ? formatCommercePriceSummary(meta) : null;
+  const eventDateLabel = meta ? formatEventDateLabel(meta.eventDate) : null;
+  const availabilityBadge = meta?.availability
+    ? AVAILABILITY_BADGES[meta.availability]
+    : null;
+  const hasRating = meta?.rating !== null && meta?.rating !== undefined;
+
+  return (
+    <>
+      {priceText ? (
+        <span className="shrink-0 font-semibold text-foreground text-xs tabular-nums">
+          {priceText}
+        </span>
+      ) : null}
+      {hasRating && meta ? (
+        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground tabular-nums">
+          <Star className="size-3 fill-amber-400 text-amber-500" />
+          <span className="font-medium text-foreground/90">
+            {meta.rating?.toFixed(1).replace(TRAILING_DECIMAL_ZERO_REGEX, "")}
+          </span>
+        </span>
+      ) : null}
+      {availabilityBadge ? (
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center rounded border px-1 py-0.25 font-medium text-[10px] leading-tight",
+            availabilityBadge.className
+          )}
+        >
+          {availabilityBadge.label}
+        </span>
+      ) : null}
+      {eventDateLabel ? (
+        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+          <Calendar className="size-2.5 shrink-0" />
+          <span>{eventDateLabel}</span>
+        </span>
+      ) : null}
+      <span className="truncate text-[11px] text-muted-foreground">
+        {publisherLabel}
+      </span>
+    </>
+  );
+}
+
+function CompactLinkPreviewCard({
+  faviconReady,
+  imageReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  publisherLabel,
+  richMeta,
+}: {
+  faviconReady: boolean;
+  imageReady: boolean;
+  isCopied: boolean;
+  onCopyUrl: (event: React.MouseEvent) => void;
+  preview: LinkPreviewItem;
+  publisherLabel: string;
+  richMeta: RichLinkMeta | null;
+}) {
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
+  const displayTitle =
+    preview.title ?? preview.domain ?? getDomainFromUrl(preview.url);
+
+  let thumbNode: React.ReactNode = (
+    <Globe className="size-4 shrink-0 text-muted-foreground/80" />
+  );
+  if (preview.image && imageReady) {
+    thumbNode = (
+      <img
+        alt=""
+        className="size-5 shrink-0 rounded-sm border border-border/40 bg-muted object-cover"
+        height={20}
+        loading="lazy"
+        src={preview.image}
+        width={20}
+      />
+    );
+  } else if (preview.favicon && faviconReady) {
+    thumbNode = (
+      <img
+        alt=""
+        className="size-4 shrink-0 rounded-xs object-contain"
+        height={16}
+        loading="lazy"
+        src={preview.favicon}
+        width={16}
+      />
+    );
+  }
+
+  return (
+    <div className="group/preview relative overflow-hidden rounded-lg border border-border/75 bg-card/70 transition-colors duration-150 hover:border-border hover:bg-card">
+      <div className="flex items-center gap-1.5 pr-1.5">
+        <a
+          className="flex min-w-0 flex-1 flex-col gap-1 px-2.5 py-2 text-left"
+          href={preview.url}
+          onClick={stopPropagation}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex size-5 shrink-0 items-center justify-center">
+              {thumbNode}
+            </span>
+            <span className="min-w-0 flex-1 truncate font-medium text-[13.5px] text-foreground leading-5">
+              {displayTitle}
+            </span>
+            <div className="hidden shrink-0 items-center gap-2 sm:flex">
+              <CompactRichChips
+                meta={hasRichSummary ? richMeta : null}
+                publisherLabel={publisherLabel}
+              />
+            </div>
+            <ArrowUpRight className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/preview:opacity-80" />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-7 sm:hidden">
+            <CompactRichChips
+              meta={hasRichSummary ? richMeta : null}
+              publisherLabel={publisherLabel}
+            />
+          </div>
+        </a>
+
+        <CopyLinkButton
+          className="shrink-0 opacity-70 sm:opacity-0"
+          isCopied={isCopied}
+          onClick={onCopyUrl}
+        />
+      </div>
+    </div>
+  );
+}
+
+interface LinkCardRenderProps {
+  faviconReady: boolean;
+  imageReady: boolean;
+  isCopied: boolean;
+  onCopyUrl: (event: React.MouseEvent) => void;
+  preview: LinkPreviewItem;
+  publisherLabel: string;
+  richMeta: RichLinkMeta | null;
+}
+
+function BannerLinkPreviewCard({
+  faviconReady,
+  imageReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  publisherLabel,
+  richMeta,
+}: LinkCardRenderProps) {
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
 
   return (
     <div className="group/preview relative overflow-hidden rounded-xl border border-border/75 bg-card/80 transition-colors duration-150 hover:border-border hover:bg-card">
       <a
-        className="flex items-stretch justify-between gap-3.5 p-3 text-left"
+        className="flex flex-col text-left"
+        href={preview.url}
+        onClick={stopPropagation}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {preview.image && imageReady ? (
+          <div className="aspect-[2/1] max-h-52 w-full overflow-hidden border-border/50 border-b bg-muted">
+            <img
+              alt={preview.title ?? preview.domain}
+              className="h-full w-full object-cover transition-transform duration-200 group-hover/preview:scale-[1.02]"
+              height={208}
+              loading="lazy"
+              src={preview.image}
+              width={416}
+            />
+          </div>
+        ) : null}
+
+        <div className="space-y-1.5 p-3.5">
+          <PublisherMetaRow
+            favicon={preview.favicon}
+            faviconReady={faviconReady}
+            padRight={!(preview.image && imageReady)}
+            publisherLabel={publisherLabel}
+          />
+
+          {preview.title ? (
+            <p className="line-clamp-2 font-medium text-[14px] text-foreground leading-snug">
+              {preview.title}
+            </p>
+          ) : null}
+
+          {richMeta ? <RichMetaSummaryRow meta={richMeta} /> : null}
+
+          {preview.description ? (
+            <p
+              className={cn(
+                "text-muted-foreground text-xs leading-relaxed",
+                hasRichSummary ? "line-clamp-1" : "line-clamp-2"
+              )}
+            >
+              {preview.description}
+            </p>
+          ) : null}
+        </div>
+      </a>
+
+      <CopyLinkButton
+        className={cn(
+          "absolute top-2.5 right-2.5",
+          preview.image && imageReady
+            ? "border border-border/60 bg-background/95 hover:bg-background"
+            : ""
+        )}
+        isCopied={isCopied}
+        onClick={onCopyUrl}
+      />
+    </div>
+  );
+}
+
+function ThumbLeftLinkPreviewCard({
+  faviconReady,
+  imageReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  publisherLabel,
+  richMeta,
+}: LinkCardRenderProps) {
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
+
+  return (
+    <div className="group/preview relative overflow-hidden rounded-xl border border-border/75 bg-card/80 transition-colors duration-150 hover:border-border hover:bg-card">
+      <a
+        className="flex items-stretch gap-3 p-3 text-left sm:gap-3.5"
+        href={preview.url}
+        onClick={stopPropagation}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {preview.image && imageReady ? (
+          <div className="size-20 shrink-0 overflow-hidden rounded-lg border border-border/50 bg-muted sm:size-22">
+            <img
+              alt={preview.title ?? preview.domain}
+              className="h-full w-full object-cover transition-transform duration-200 group-hover/preview:scale-[1.02]"
+              height={88}
+              loading="lazy"
+              src={preview.image}
+              width={88}
+            />
+          </div>
+        ) : null}
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+          <PublisherMetaRow
+            favicon={preview.favicon}
+            faviconReady={faviconReady}
+            padRight
+            publisherLabel={publisherLabel}
+          />
+
+          {preview.title ? (
+            <p className="line-clamp-2 font-medium text-[13.5px] text-foreground leading-snug">
+              {preview.title}
+            </p>
+          ) : null}
+
+          {richMeta ? <RichMetaSummaryRow meta={richMeta} /> : null}
+
+          {preview.description ? (
+            <p
+              className={cn(
+                "text-muted-foreground text-xs leading-relaxed",
+                hasRichSummary ? "line-clamp-1" : "line-clamp-2"
+              )}
+            >
+              {preview.description}
+            </p>
+          ) : null}
+        </div>
+      </a>
+
+      <CopyLinkButton
+        className="absolute top-2.5 right-2.5"
+        isCopied={isCopied}
+        onClick={onCopyUrl}
+      />
+    </div>
+  );
+}
+
+function MinimalLinkPreviewCard({
+  faviconReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  publisherLabel,
+  richMeta,
+}: LinkCardRenderProps) {
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
+  const displayTitle =
+    preview.title ?? preview.domain ?? getDomainFromUrl(preview.url);
+
+  return (
+    <div className="group/preview flex items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors duration-150 hover:bg-muted/60">
+      <a
+        className="flex min-w-0 flex-1 flex-col gap-0.5 text-left"
+        href={preview.url}
+        onClick={stopPropagation}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          {preview.favicon && faviconReady ? (
+            <img
+              alt=""
+              className="size-4 shrink-0 rounded-xs object-contain"
+              height={16}
+              loading="lazy"
+              src={preview.favicon}
+              width={16}
+            />
+          ) : (
+            <Globe className="size-4 shrink-0 text-muted-foreground/80" />
+          )}
+          <span className="min-w-0 flex-1 truncate font-medium text-[13.5px] text-foreground leading-5 underline-offset-4 group-hover/preview:underline">
+            {displayTitle}
+          </span>
+          <div className="hidden shrink-0 items-center gap-2 sm:flex">
+            <CompactRichChips
+              meta={hasRichSummary ? richMeta : null}
+              publisherLabel={publisherLabel}
+            />
+          </div>
+          <ArrowUpRight className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/preview:opacity-80" />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 sm:hidden">
+          <CompactRichChips
+            meta={hasRichSummary ? richMeta : null}
+            publisherLabel={publisherLabel}
+          />
+        </div>
+      </a>
+
+      <CopyLinkButton
+        className="shrink-0 opacity-60 sm:opacity-0"
+        isCopied={isCopied}
+        onClick={onCopyUrl}
+      />
+    </div>
+  );
+}
+
+function MagazineLinkPreviewCard({
+  faviconReady,
+  imageReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  publisherLabel,
+  richMeta,
+}: LinkCardRenderProps) {
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
+
+  return (
+    <div className="group/preview relative overflow-hidden rounded-xl border border-border/75 bg-card/80 transition-colors duration-150 hover:border-border hover:bg-card">
+      <a
+        className="flex flex-col text-left sm:flex-row sm:items-stretch"
+        href={preview.url}
+        onClick={stopPropagation}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {preview.image && imageReady ? (
+          <div className="aspect-[2/1] w-full shrink-0 overflow-hidden border-border/50 border-b bg-muted sm:aspect-auto sm:w-36 sm:border-r sm:border-b-0">
+            <img
+              alt={preview.title ?? preview.domain}
+              className="h-full w-full object-cover transition-transform duration-200 group-hover/preview:scale-[1.02]"
+              height={144}
+              loading="lazy"
+              src={preview.image}
+              width={144}
+            />
+          </div>
+        ) : null}
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 p-3.5">
+          <PublisherMetaRow
+            favicon={preview.favicon}
+            faviconReady={faviconReady}
+            padRight
+            publisherLabel={publisherLabel}
+          />
+
+          {preview.title ? (
+            <p className="line-clamp-2 font-medium text-[14px] text-foreground leading-snug">
+              {preview.title}
+            </p>
+          ) : null}
+
+          {richMeta ? <RichMetaSummaryRow meta={richMeta} /> : null}
+
+          {preview.description ? (
+            <p
+              className={cn(
+                "text-muted-foreground text-xs leading-relaxed",
+                hasRichSummary ? "line-clamp-1" : "line-clamp-2"
+              )}
+            >
+              {preview.description}
+            </p>
+          ) : null}
+        </div>
+      </a>
+
+      <CopyLinkButton
+        className={cn(
+          "absolute top-2.5 right-2.5",
+          preview.image && imageReady
+            ? "border border-border/60 bg-background/95 hover:bg-background sm:border-0 sm:bg-transparent"
+            : ""
+        )}
+        isCopied={isCopied}
+        onClick={onCopyUrl}
+      />
+    </div>
+  );
+}
+
+function PillLinkPreviewCard({
+  faviconReady,
+  imageReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  richMeta,
+}: LinkCardRenderProps) {
+  const displayTitle =
+    preview.title ?? preview.domain ?? getDomainFromUrl(preview.url);
+  const priceText = richMeta ? formatCommercePriceSummary(richMeta) : null;
+
+  let iconNode: React.ReactNode = (
+    <Globe className="size-3.5 shrink-0 text-muted-foreground/80" />
+  );
+  if (preview.favicon && faviconReady) {
+    iconNode = (
+      <img
+        alt=""
+        className="size-3.5 shrink-0 rounded-full object-contain"
+        height={14}
+        loading="lazy"
+        src={preview.favicon}
+        width={14}
+      />
+    );
+  } else if (preview.image && imageReady) {
+    iconNode = (
+      <img
+        alt=""
+        className="size-3.5 shrink-0 rounded-full object-cover"
+        height={14}
+        loading="lazy"
+        src={preview.image}
+        width={14}
+      />
+    );
+  }
+
+  return (
+    <div className="group/preview inline-flex max-w-full items-center gap-1 rounded-full border border-border/80 bg-card/80 pr-1.5 pl-3 transition-colors duration-150 hover:border-border hover:bg-card">
+      <a
+        className="flex min-w-0 items-center gap-2 py-1.5 text-left"
+        href={preview.url}
+        onClick={stopPropagation}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {iconNode}
+        <span className="truncate font-medium text-[13px] text-foreground leading-4">
+          {displayTitle}
+        </span>
+        {priceText ? (
+          <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 font-semibold text-[11px] text-foreground tabular-nums">
+            {priceText}
+          </span>
+        ) : null}
+        <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">
+          {preview.domain}
+        </span>
+        <ArrowUpRight className="size-3 shrink-0 text-muted-foreground opacity-70" />
+      </a>
+      <CopyLinkButton
+        className="size-5 shrink-0 rounded-full opacity-70 sm:opacity-0"
+        isCopied={isCopied}
+        onClick={onCopyUrl}
+      />
+    </div>
+  );
+}
+
+function CommerceLinkPreviewCard({
+  faviconReady,
+  imageReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  publisherLabel,
+  richMeta,
+}: LinkCardRenderProps) {
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
+
+  return (
+    <div className="group/preview relative overflow-hidden rounded-xl border border-border/75 bg-card/80 transition-colors duration-150 hover:border-border hover:bg-card">
+      <a
+        className="flex flex-col text-left"
+        href={preview.url}
+        onClick={stopPropagation}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <div className="flex items-stretch justify-between gap-3 p-3 sm:gap-3.5">
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+            <PublisherMetaRow
+              favicon={preview.favicon}
+              faviconReady={faviconReady}
+              padRight
+              publisherLabel={publisherLabel}
+            />
+
+            {preview.title ? (
+              <p className="line-clamp-2 font-medium text-[13.5px] text-foreground leading-snug">
+                {preview.title}
+              </p>
+            ) : null}
+
+            {preview.description ? (
+              <p className="line-clamp-2 text-muted-foreground text-xs leading-relaxed">
+                {preview.description}
+              </p>
+            ) : null}
+          </div>
+
+          {preview.image && imageReady ? (
+            <div className="size-20 shrink-0 overflow-hidden rounded-lg border border-border/50 bg-muted sm:size-22">
+              <img
+                alt={preview.title ?? preview.domain}
+                className="h-full w-full object-cover transition-transform duration-200 group-hover/preview:scale-[1.02]"
+                height={88}
+                loading="lazy"
+                src={preview.image}
+                width={88}
+              />
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-border/60 border-t bg-muted/35 px-3 py-2">
+          {hasRichSummary && richMeta ? (
+            <RichMetaSummaryRow meta={richMeta} />
+          ) : (
+            <span className="truncate text-[11px] text-muted-foreground">
+              {preview.domain}
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1 font-medium text-[11px] text-primary">
+            <span>Open</span>
+            <ArrowUpRight className="size-3" />
+          </span>
+        </div>
+      </a>
+
+      <CopyLinkButton
+        className="absolute top-2.5 right-2.5"
+        isCopied={isCopied}
+        onClick={onCopyUrl}
+      />
+    </div>
+  );
+}
+
+function TextOnlyLinkPreviewCard({
+  faviconReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  publisherLabel,
+  richMeta,
+}: LinkCardRenderProps) {
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
+
+  return (
+    <div className="group/preview relative overflow-hidden rounded-xl border border-border/75 bg-card/70 transition-colors duration-150 hover:border-border hover:bg-card">
+      <a
+        className="flex flex-col gap-1.5 p-3 text-left"
+        href={preview.url}
+        onClick={stopPropagation}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <PublisherMetaRow
+          favicon={preview.favicon}
+          faviconReady={faviconReady}
+          padRight
+          publisherLabel={publisherLabel}
+        />
+
+        {preview.title ? (
+          <p className="line-clamp-2 font-medium text-[13.5px] text-foreground leading-snug">
+            {preview.title}
+          </p>
+        ) : null}
+
+        {richMeta ? <RichMetaSummaryRow meta={richMeta} /> : null}
+
+        {preview.description ? (
+          <p
+            className={cn(
+              "text-muted-foreground text-xs leading-relaxed",
+              hasRichSummary ? "line-clamp-1" : "line-clamp-2"
+            )}
+          >
+            {preview.description}
+          </p>
+        ) : null}
+      </a>
+
+      <CopyLinkButton
+        className="absolute top-2.5 right-2.5"
+        isCopied={isCopied}
+        onClick={onCopyUrl}
+      />
+    </div>
+  );
+}
+
+function DefaultLinkPreviewCard({
+  faviconReady,
+  imageReady,
+  isCopied,
+  onCopyUrl,
+  preview,
+  publisherLabel,
+  richMeta,
+}: LinkCardRenderProps) {
+  const isProductOrEvent =
+    richMeta?.kind === "product" || richMeta?.kind === "event";
+  const hasRichSummary = hasVisibleRichSummary(richMeta);
+
+  return (
+    <div className="group/preview relative overflow-hidden rounded-xl border border-border/75 bg-card/80 transition-colors duration-150 hover:border-border hover:bg-card">
+      <a
+        className="flex items-stretch justify-between gap-3 p-3 text-left sm:gap-3.5"
         href={preview.url}
         onClick={stopPropagation}
         rel="noopener noreferrer"
         target="_blank"
       >
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 pr-7 text-[11px] text-muted-foreground">
-            {preview.favicon && faviconReady ? (
-              <img
-                alt=""
-                className="size-3.5 shrink-0 rounded-xs object-contain"
-                height={14}
-                loading="lazy"
-                src={preview.favicon}
-                width={14}
-              />
-            ) : (
-              <Globe className="size-3.5 shrink-0 text-muted-foreground/80" />
-            )}
-            <span className="truncate font-medium">{publisherLabel}</span>
-            <ArrowUpRight className="size-3 shrink-0 opacity-0 transition-opacity duration-150 group-hover/preview:opacity-80" />
-          </div>
+          <PublisherMetaRow
+            favicon={preview.favicon}
+            faviconReady={faviconReady}
+            padRight
+            publisherLabel={publisherLabel}
+          />
 
           {preview.title ? (
             <p className="line-clamp-2 font-medium text-[13.5px] text-foreground leading-snug">
@@ -540,7 +1249,7 @@ function LinkPreviewCard({ preview }: { preview: LinkPreviewItem }) {
               "shrink-0 overflow-hidden rounded-lg border border-border/50 bg-muted",
               isProductOrEvent
                 ? "size-20 sm:size-24"
-                : "hidden h-20 w-28 sm:block"
+                : "h-16 w-22 sm:h-20 sm:w-28"
             )}
           >
             <img
@@ -555,28 +1264,72 @@ function LinkPreviewCard({ preview }: { preview: LinkPreviewItem }) {
         ) : null}
       </a>
 
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              aria-label="Copy link"
-              className="absolute top-2.5 right-2.5 size-6 text-muted-foreground opacity-0 transition-opacity duration-150 hover:text-foreground group-focus-within/preview:opacity-100 group-hover/preview:opacity-100"
-              onClick={handleCopyUrl}
-              size="icon-xs"
-              type="button"
-              variant="ghost"
-            />
-          }
-        >
-          {isCopied ? (
-            <Check className="size-3 text-primary" />
-          ) : (
-            <Copy className="size-3" />
-          )}
-        </TooltipTrigger>
-        <TooltipContent>Copy link</TooltipContent>
-      </Tooltip>
+      <CopyLinkButton
+        className="absolute top-2.5 right-2.5"
+        isCopied={isCopied}
+        onClick={onCopyUrl}
+      />
     </div>
+  );
+}
+
+const LINK_CARD_RENDERERS: Record<
+  LinkPreviewStyle,
+  (props: LinkCardRenderProps) => React.ReactNode
+> = {
+  card: DefaultLinkPreviewCard,
+  compact: CompactLinkPreviewCard,
+  banner: BannerLinkPreviewCard,
+  "thumb-left": ThumbLeftLinkPreviewCard,
+  minimal: MinimalLinkPreviewCard,
+  magazine: MagazineLinkPreviewCard,
+  pill: PillLinkPreviewCard,
+  commerce: CommerceLinkPreviewCard,
+  "text-only": TextOnlyLinkPreviewCard,
+};
+
+function LinkPreviewCard({
+  linkPreviewStyle = "card",
+  preview,
+}: {
+  linkPreviewStyle?: LinkPreviewStyle;
+  preview: LinkPreviewItem;
+}) {
+  const faviconReady = useVerifiedImageSrc(preview.favicon);
+  const imageReady = useVerifiedImageSrc(preview.image);
+  const [isCopied, setIsCopied] = useState(false);
+
+  const richMeta = preview.richMeta ?? null;
+  const publisherLabel = getPublisherLabel(preview, richMeta);
+
+  const handleCopyUrl = useCallback(
+    async (event: React.MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        await copyTextToClipboard(preview.url);
+        setIsCopied(true);
+        toast.success("Link copied");
+        setTimeout(() => setIsCopied(false), 1600);
+      } catch {
+        toast.error("Failed to copy link");
+      }
+    },
+    [preview.url]
+  );
+
+  const Renderer =
+    LINK_CARD_RENDERERS[linkPreviewStyle] ?? DefaultLinkPreviewCard;
+  return (
+    <Renderer
+      faviconReady={faviconReady}
+      imageReady={imageReady}
+      isCopied={isCopied}
+      onCopyUrl={handleCopyUrl}
+      preview={preview}
+      publisherLabel={publisherLabel}
+      richMeta={richMeta}
+    />
   );
 }
 
@@ -584,6 +1337,7 @@ interface LinkPreviewListViewProps {
   classifiedUrls: readonly ClassifiedMemoUrl[];
   failedMediaUrls: ReadonlySet<string>;
   hasLoadingGenericLinks: boolean;
+  linkPreviewStyle?: LinkPreviewStyle;
   onMediaError: (url: string) => void;
   onTweetUnavailable: (url: string) => void;
   previewsByUrl: ReadonlyMap<string, LinkPreviewItem>;
@@ -648,7 +1402,11 @@ function renderTweetEntry(
   }
   const fallbackPreview = options.previewsByUrl.get(entry.normalized);
   return hasTextMetadata(fallbackPreview) && fallbackPreview ? (
-    <LinkPreviewCard key={entry.normalized} preview={fallbackPreview} />
+    <LinkPreviewCard
+      key={entry.normalized}
+      linkPreviewStyle={options.linkPreviewStyle}
+      preview={fallbackPreview}
+    />
   ) : null;
 }
 
@@ -667,7 +1425,11 @@ function renderMapFallbackEntry(
     ) : null;
   }
   return hasTextMetadata(preview) ? (
-    <LinkPreviewCard key={entry.normalized} preview={preview} />
+    <LinkPreviewCard
+      key={entry.normalized}
+      linkPreviewStyle={options.linkPreviewStyle}
+      preview={preview}
+    />
   ) : null;
 }
 
@@ -693,7 +1455,11 @@ function renderPinterestOrGenericEntry(
       : null;
   }
   return hasTextMetadata(preview) ? (
-    <LinkPreviewCard key={entry.normalized} preview={preview} />
+    <LinkPreviewCard
+      key={entry.normalized}
+      linkPreviewStyle={options.linkPreviewStyle}
+      preview={preview}
+    />
   ) : null;
 }
 
@@ -760,6 +1526,7 @@ export function LinkPreviewListView({
   classifiedUrls,
   failedMediaUrls,
   hasLoadingGenericLinks,
+  linkPreviewStyle = "card",
   onMediaError,
   onTweetUnavailable,
   previewsByUrl,
@@ -775,6 +1542,7 @@ export function LinkPreviewListView({
   const options = {
     failedMediaUrls,
     hasLoadingGenericLinks,
+    linkPreviewStyle,
     onMediaError,
     onTweetUnavailable,
     previewsByUrl,
@@ -820,8 +1588,10 @@ export function LinkPreviewListView({
 
 export const LinkPreviewList = memo(function LinkPreviewListInner({
   content,
+  linkPreviewStyle = "card",
 }: {
   content: string;
+  linkPreviewStyle?: LinkPreviewStyle;
 }) {
   const {
     classifiedUrls,
@@ -838,6 +1608,7 @@ export const LinkPreviewList = memo(function LinkPreviewListInner({
       classifiedUrls={classifiedUrls}
       failedMediaUrls={failedMediaUrls}
       hasLoadingGenericLinks={hasLoadingGenericLinks}
+      linkPreviewStyle={linkPreviewStyle}
       onMediaError={markMediaFailed}
       onTweetUnavailable={markTweetUnavailable}
       previewsByUrl={previewsByUrl}
@@ -871,7 +1642,8 @@ function collectPendingInlineUrls(
   classifiedUrls: readonly ClassifiedMemoUrl[],
   previewsByUrl: ReadonlyMap<string, LinkPreviewItem>,
   resolvedUrlSet: ReadonlySet<string>,
-  hasLoadingGenericLinks: boolean
+  hasLoadingGenericLinks: boolean,
+  failedMediaUrls: ReadonlySet<string>
 ): Set<string> {
   const next = new Set(resolvedUrlSet);
   if (!hasLoadingGenericLinks) {
@@ -880,8 +1652,14 @@ function collectPendingInlineUrls(
   for (const entry of classifiedUrls) {
     const isPendingMap =
       entry.kind === "map" && !resolveMapEntryForUrl(entry, previewsByUrl);
+    const isPendingFailedMedia =
+      (entry.kind === "image" || entry.kind === "video") &&
+      failedMediaUrls.has(entry.url);
     const isPendingLink =
-      entry.kind === "link" || entry.kind === "pinterest" || isPendingMap;
+      entry.kind === "link" ||
+      entry.kind === "pinterest" ||
+      isPendingMap ||
+      isPendingFailedMedia;
     if (isPendingLink && !previewsByUrl.has(entry.normalized)) {
       next.add(entry.normalized);
     }
@@ -988,11 +1766,13 @@ function renderInlineSegmentsList(params: {
 export const MemoRichContent = memo(function MemoRichContentInner({
   className,
   content,
+  linkPreviewStyle = "card",
   onToggleCheckbox,
   previewLayout = "inline",
 }: {
   className?: string;
   content: string;
+  linkPreviewStyle?: LinkPreviewStyle;
   onToggleCheckbox?: (checkboxIndex: number) => void;
   previewLayout?: MemoPreviewLayout;
 }) {
@@ -1013,9 +1793,16 @@ export const MemoRichContent = memo(function MemoRichContentInner({
         classifiedUrls,
         previewsByUrl,
         resolvedUrlSet,
-        hasLoadingGenericLinks
+        hasLoadingGenericLinks,
+        failedMediaUrls
       ),
-    [classifiedUrls, hasLoadingGenericLinks, previewsByUrl, resolvedUrlSet]
+    [
+      classifiedUrls,
+      failedMediaUrls,
+      hasLoadingGenericLinks,
+      previewsByUrl,
+      resolvedUrlSet,
+    ]
   );
 
   const entryByNormalized = useMemo(
@@ -1047,6 +1834,7 @@ export const MemoRichContent = memo(function MemoRichContentInner({
           classifiedUrls={classifiedUrls}
           failedMediaUrls={failedMediaUrls}
           hasLoadingGenericLinks={hasLoadingGenericLinks}
+          linkPreviewStyle={linkPreviewStyle}
           onMediaError={markMediaFailed}
           onTweetUnavailable={markTweetUnavailable}
           previewsByUrl={previewsByUrl}
@@ -1064,6 +1852,7 @@ export const MemoRichContent = memo(function MemoRichContentInner({
     options: {
       failedMediaUrls,
       hasLoadingGenericLinks,
+      linkPreviewStyle,
       onMediaError: markMediaFailed,
       onTweetUnavailable: markTweetUnavailable,
       previewsByUrl,

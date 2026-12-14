@@ -4,6 +4,8 @@ import {
   setMemoTagsOptimistic,
 } from "@kiroku/query-collections/mutations/memo-mutations";
 import type {
+  LinkPreviewStyle,
+  MemoDisplayLength,
   MemoItem,
   MemoPreviewLayout,
   TagItem,
@@ -178,12 +180,14 @@ function combinePredicates(
 }
 
 function TimelineRowView({
+  displayLength,
   editingMemoId,
   hasActiveFilters,
   highlightedMemoId,
   isBatchMode,
   isBatchSelected,
   isFetchingNextPage,
+  linkPreviewStyle,
   onCancelEdit,
   onFetchNextClick,
   onStartEditMemo,
@@ -197,12 +201,14 @@ function TimelineRowView({
   selectedTagIds,
   tagsById,
 }: {
+  displayLength: MemoDisplayLength;
   editingMemoId: string | null;
   hasActiveFilters: boolean;
   highlightedMemoId: string | null;
   isBatchMode: boolean;
   isBatchSelected: boolean;
   isFetchingNextPage: boolean;
+  linkPreviewStyle: LinkPreviewStyle;
   onCancelEdit: () => void;
   onFetchNextClick: () => void;
   onStartEditMemo: (memoId: string) => void;
@@ -249,12 +255,14 @@ function TimelineRowView({
     return (
       <div className="pb-1">
         <MemoItemRow
+          displayLength={displayLength}
           isBatchMode={isBatchMode}
           isBatchSelected={isBatchSelected}
           isEditing={editingMemoId === row.memo.id}
           isHighlighted={highlightedMemoId === row.memo.id}
           isPending={pendingMemoIds.has(row.memo.id)}
           isSelected={selectedMemoId === row.memo.id}
+          linkPreviewStyle={linkPreviewStyle}
           memo={row.memo}
           onCancelEdit={onCancelEdit}
           onStartEdit={onStartEditMemo}
@@ -401,6 +409,10 @@ export function MemoTimeline() {
   });
   const previewLayout: MemoPreviewLayout =
     memoDefaultsQuery.data?.memoPreviewLayout ?? "inline";
+  const displayLength: MemoDisplayLength =
+    memoDefaultsQuery.data?.memoDisplayLength ?? "cropped";
+  const linkPreviewStyle: LinkPreviewStyle =
+    memoDefaultsQuery.data?.linkPreviewStyle ?? "card";
 
   const [debouncedSearchQuery, searchDebouncer] = useDebouncedValue(
     searchQuery,
@@ -830,12 +842,7 @@ export function MemoTimeline() {
         const tagNames = mergedTagIds
           .map((id) => tagsById.get(id)?.name ?? "")
           .filter(Boolean);
-        setMemoTagsOptimistic(
-          memosCollection,
-          item.id,
-          mergedTagIds,
-          tagNames
-        );
+        setMemoTagsOptimistic(memosCollection, item.id, mergedTagIds, tagNames);
       }
       toast.success(`Updated tags on ${selected.length} memos`);
     },
@@ -965,10 +972,7 @@ export function MemoTimeline() {
                       <span>Jump to date</span>
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-auto p-2.5">
-                      <Calendar
-                        mode="single"
-                        onSelect={handleJumpToDate}
-                      />
+                      <Calendar mode="single" onSelect={handleJumpToDate} />
                     </PopoverContent>
                   </Popover>
 
@@ -1161,6 +1165,7 @@ export function MemoTimeline() {
                       }}
                     >
                       <TimelineRowView
+                        displayLength={displayLength}
                         editingMemoId={editingMemoId}
                         hasActiveFilters={hasActiveFilters}
                         highlightedMemoId={highlightedMemoId}
@@ -1171,6 +1176,7 @@ export function MemoTimeline() {
                             : false
                         }
                         isFetchingNextPage={isFetchingNextPage}
+                        linkPreviewStyle={linkPreviewStyle}
                         onCancelEdit={handleCancelEdit}
                         onFetchNextClick={handleFetchNextClick}
                         onStartEditMemo={handleStartEditMemo}

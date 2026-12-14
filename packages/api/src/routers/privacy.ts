@@ -3,6 +3,7 @@ import {
   createUnlockToken,
   getUserPrivacyState,
   isUserPrivateUnlocked,
+  setUserPrivateMemosVisible,
   setUserPrivatePin,
   verifyPinHash,
 } from "@kiroku/db/privacy";
@@ -82,12 +83,23 @@ export const privacyRouter = {
         });
       }
 
+      await setUserPrivateMemosVisible(context.db, userId, true);
+
       return createUnlockToken({
         userId,
         pinVersion: state.pinVersion,
         secret: context.privateSecret,
       });
     }),
+
+  lock: protectedProcedure.handler(async ({ context }) => {
+    await setUserPrivateMemosVisible(
+      context.db,
+      context.session.user.id,
+      false
+    );
+    return { isUnlocked: false };
+  }),
 
   resetPin: protectedProcedure
     .input(z.object({ newPin: pinCodeSchema }))

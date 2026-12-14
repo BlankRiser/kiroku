@@ -68,12 +68,11 @@ export function PrivateMemosProvider({
   });
 
   const hasPin = Boolean(isSignedIn && statusQuery.data?.hasPin);
-  const isUnlocked = Boolean(
-    isSignedIn && statusQuery.data?.isUnlocked && hasLocalToken
-  );
+  const isUnlocked = Boolean(isSignedIn && statusQuery.data?.isUnlocked);
   const privateMemoCount = isSignedIn
     ? (statusQuery.data?.privateMemoCount ?? 0)
     : 0;
+  const prevUnlockedRef = useRef<boolean | null>(null);
 
   // Clear local unlock token if user signs out
   useEffect(() => {
@@ -82,6 +81,18 @@ export function PrivateMemosProvider({
       setHasLocalToken(false);
     }
   }, [hasLocalToken, isSignedIn]);
+
+  // Sync memos when server-persisted visibility changes (e.g. toggled on another device)
+  useEffect(() => {
+    if (isPrivacyTransitioningRef.current || statusQuery.data === undefined) {
+      return;
+    }
+    const prev = prevUnlockedRef.current;
+    prevUnlockedRef.current = isUnlocked;
+    if (prev !== null && prev !== isUnlocked) {
+      refreshMemosForPrivacyChange().catch(() => undefined);
+    }
+  }, [isUnlocked, statusQuery.data]);
 
   // Drop stale local token if server rejects it (e.g. PIN was reset elsewhere or expired)
   useEffect(() => {
@@ -158,6 +169,7 @@ export function PrivateMemosProvider({
               : prev
         );
         setHasLocalToken(true);
+        prevUnlockedRef.current = true;
         await invalidatePrivacyAndMemos();
         await refreshMemosForPrivacyChange();
       } finally {
@@ -170,8 +182,10 @@ export function PrivateMemosProvider({
   const lockPrivateView = useCallback(async () => {
     isPrivacyTransitioningRef.current = true;
     try {
+      await client.privacy.lock();
       clearPrivateUnlockToken();
       setHasLocalToken(false);
+      prevUnlockedRef.current = false;
       queryClient.setQueryData(
         orpc.privacy.status.queryOptions().queryKey,
         (prev) =>

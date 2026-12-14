@@ -17,6 +17,7 @@ export interface UserPrivacyState {
   hasPin: boolean;
   pinVersion: number | null;
   privatePinHash: string | null;
+  showPrivateMemos: boolean;
 }
 
 export function hashPin(pin: string): string {
@@ -135,6 +136,7 @@ export async function getUserPrivacyState(
     .select({
       privatePinHash: userPreferences.privatePinHash,
       privatePinUpdatedAt: userPreferences.privatePinUpdatedAt,
+      showPrivateMemos: userPreferences.showPrivateMemos,
     })
     .from(userPreferences)
     .where(eq(userPreferences.userId, userId))
@@ -145,6 +147,7 @@ export async function getUserPrivacyState(
       hasPin: false,
       pinVersion: null,
       privatePinHash: null,
+      showPrivateMemos: false,
     };
   }
 
@@ -152,6 +155,7 @@ export async function getUserPrivacyState(
     hasPin: true,
     pinVersion: row.privatePinUpdatedAt?.getTime() ?? 0,
     privatePinHash: row.privatePinHash,
+    showPrivateMemos: Boolean(row.showPrivateMemos),
   };
 }
 
@@ -181,16 +185,37 @@ export async function setUserPrivatePin(
       userId,
       privatePinHash: pinHash,
       privatePinUpdatedAt: now,
+      showPrivateMemos: false,
     })
     .onConflictDoUpdate({
       target: userPreferences.userId,
       set: {
         privatePinHash: pinHash,
         privatePinUpdatedAt: now,
+        showPrivateMemos: false,
       },
     });
 
   return { pinVersion: now.getTime() };
+}
+
+export async function setUserPrivateMemosVisible(
+  db: Database,
+  userId: string,
+  visible: boolean
+): Promise<void> {
+  await db
+    .insert(userPreferences)
+    .values({
+      userId,
+      showPrivateMemos: visible,
+    })
+    .onConflictDoUpdate({
+      target: userPreferences.userId,
+      set: {
+        showPrivateMemos: visible,
+      },
+    });
 }
 
 export async function isUserPrivateUnlocked(
@@ -199,12 +224,20 @@ export async function isUserPrivateUnlocked(
   token: string | null | undefined,
   secret: string | undefined
 ): Promise<boolean> {
-  if (!(userId && token && secret)) {
+  if (!userId) {
     return false;
   }
 
   const state = await getUserPrivacyState(db, userId);
   if (!state.hasPin || state.pinVersion === null) {
+    return false;
+  }
+
+  if (state.showPrivateMemos) {
+    return true;
+  }
+
+  if (!(token && secret)) {
     return false;
   }
 

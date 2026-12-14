@@ -172,6 +172,11 @@ const TWITTER_HOSTS = new Set([
 ]);
 
 const PINTEREST_HOST_REGEX = /^(?:[a-z0-9-]+\.)?pinterest\.[a-z.]{2,}$/i;
+const SOCIAL_PAGE_HOSTS = new Set([
+  "instagram.com",
+  "www.instagram.com",
+  "m.instagram.com",
+]);
 
 export type MemoUrlKind =
   | "image"
@@ -313,6 +318,9 @@ export function extractYouTubeInfo(rawUrl: string): YouTubeVideoInfo | null {
 export function classifyMediaUrl(rawUrl: string): "image" | "video" | null {
   try {
     const parsed = new URL(rawUrl);
+    if (SOCIAL_PAGE_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return null;
+    }
     const fullPath = `${parsed.pathname}${parsed.search}`;
 
     if (VIDEO_EXTENSION_REGEX.test(fullPath)) {

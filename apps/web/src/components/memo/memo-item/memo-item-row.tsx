@@ -5,6 +5,8 @@ import {
   updateMemoContentOptimistic,
 } from "@kiroku/query-collections/mutations/memo-mutations";
 import type {
+  LinkPreviewStyle,
+  MemoDisplayLength,
   MemoItem,
   MemoPreviewLayout,
   TagItem,
@@ -46,12 +48,14 @@ import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { memosCollection } from "@/lib/collections";
 
 interface MemoItemRowProps {
+  displayLength?: MemoDisplayLength;
   isBatchMode?: boolean;
   isBatchSelected?: boolean;
   isEditing: boolean;
   isHighlighted: boolean;
   isPending: boolean;
   isSelected: boolean;
+  linkPreviewStyle?: LinkPreviewStyle;
   memo: MemoItem;
   onCancelEdit: () => void;
   onStartEdit: (memoId: string) => void;
@@ -283,6 +287,7 @@ function MemoExpandToggleButton({
 function MemoReadOnlyBody({
   item,
   isExpanded,
+  linkPreviewStyle,
   resolvedTags,
   selectedTagIds,
   onOverflowChange,
@@ -293,6 +298,7 @@ function MemoReadOnlyBody({
 }: {
   isExpanded: boolean;
   item: MemoItem;
+  linkPreviewStyle: LinkPreviewStyle;
   onOverflowChange: (overflowing: boolean) => void;
   onRemoveTag: (tagId: string, event: React.MouseEvent) => void;
   onTagClick: (tagId: string, event: React.MouseEvent) => void;
@@ -331,6 +337,7 @@ function MemoReadOnlyBody({
     <div ref={contentRef}>
       <MemoRichContent
         content={item.content}
+        linkPreviewStyle={linkPreviewStyle}
         onToggleCheckbox={onToggleCheckbox}
         previewLayout={previewLayout}
       />
@@ -530,6 +537,8 @@ export const MemoItemRow = memo(function MemoItemRowInner({
   onTagClick,
   onViewInTimeline,
   previewLayout = "inline",
+  displayLength = "cropped",
+  linkPreviewStyle = "card",
 }: MemoItemRowProps) {
   const [draftContent, setDraftContent] = useState(item.content);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -759,6 +768,10 @@ export const MemoItemRow = memo(function MemoItemRowInner({
 
   const showReadOnlyBody = !(isLockedEntry || isEditing);
   const showEditBody = !isLockedEntry && isEditing;
+  const isFullLength = displayLength === "full";
+  const effectiveExpanded = isFullLength || isExpanded;
+  const showExpandButton =
+    showReadOnlyBody && !isFullLength && (isOverflowing || isExpanded);
   const dotClass = getMemoDotClass(item.isPrivate, isLockedEntry);
 
   return (
@@ -791,7 +804,7 @@ export const MemoItemRow = memo(function MemoItemRowInner({
 
         {isEditing ? null : (
           <div className="flex items-center gap-0.5">
-            {showReadOnlyBody && (isOverflowing || isExpanded) ? (
+            {showExpandButton ? (
               <MemoExpandToggleButton
                 isExpanded={isExpanded}
                 onClick={handleToggleExpand}
@@ -841,8 +854,9 @@ export const MemoItemRow = memo(function MemoItemRowInner({
 
       {showReadOnlyBody ? (
         <MemoReadOnlyBody
-          isExpanded={isExpanded}
+          isExpanded={effectiveExpanded}
           item={item}
+          linkPreviewStyle={linkPreviewStyle}
           onOverflowChange={setIsOverflowing}
           onRemoveTag={handleRemoveTag}
           onTagClick={handleTagClick}

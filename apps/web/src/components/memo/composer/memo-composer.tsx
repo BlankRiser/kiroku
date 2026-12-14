@@ -3,7 +3,11 @@ import {
   insertTagOptimistic,
 } from "@kiroku/query-collections/mutations/memo-mutations";
 import type { TagColor } from "@kiroku/shared/constants/tags";
-import type { MemoPreviewLayout, TagItem } from "@kiroku/shared/schemas/memo";
+import type {
+  LinkPreviewStyle,
+  MemoPreviewLayout,
+  TagItem,
+} from "@kiroku/shared/schemas/memo";
 import { Button } from "@kiroku/ui/components/button";
 import { Field } from "@kiroku/ui/components/field";
 import { ScrollArea } from "@kiroku/ui/components/scroll-area";
@@ -707,9 +711,11 @@ function ComposerToolbar({
 
 function ComposerMarkdownPreview({
   content,
+  linkPreviewStyle,
   previewLayout,
 }: {
   content: string;
+  linkPreviewStyle: LinkPreviewStyle;
   previewLayout: MemoPreviewLayout;
 }) {
   if (!content.trim()) {
@@ -725,7 +731,11 @@ function ComposerMarkdownPreview({
 
   return (
     <ScrollArea className="h-full max-h-full px-3.5 pt-3 pr-4 pb-1.5">
-      <MemoRichContent content={content} previewLayout={previewLayout} />
+      <MemoRichContent
+        content={content}
+        linkPreviewStyle={linkPreviewStyle}
+        previewLayout={previewLayout}
+      />
     </ScrollArea>
   );
 }
@@ -1642,6 +1652,9 @@ export function MemoComposer({ onMemoCreated }: MemoComposerProps) {
           {showPreview ? (
             <ComposerMarkdownPreview
               content={content}
+              linkPreviewStyle={
+                memoDefaultsQuery.data?.linkPreviewStyle ?? "card"
+              }
               previewLayout={
                 memoDefaultsQuery.data?.memoPreviewLayout ?? "inline"
               }

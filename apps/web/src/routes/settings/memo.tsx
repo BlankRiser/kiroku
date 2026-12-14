@@ -1,8 +1,11 @@
 import { insertTagOptimistic } from "@kiroku/query-collections/mutations/memo-mutations";
 import type { TagColor } from "@kiroku/shared/constants/tags";
-import type {
-  MapStyleId,
-  MemoPreviewLayout,
+import {
+  LINK_PREVIEW_STYLES,
+  type LinkPreviewStyle,
+  type MapStyleId,
+  type MemoDisplayLength,
+  type MemoPreviewLayout,
 } from "@kiroku/shared/schemas/memo";
 import { Badge } from "@kiroku/ui/components/badge";
 import { Button } from "@kiroku/ui/components/button";
@@ -16,8 +19,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Check,
   LayoutList,
+  Link2,
   Lock,
   Map as MapIcon,
+  Maximize2,
   Plus,
   Rows3,
   StickyNote,
@@ -37,6 +42,361 @@ import { orpc } from "@/utils/orpc";
 export const Route = createFileRoute("/settings/memo")({
   component: MemoSettingsPage,
 });
+
+const DISPLAY_LENGTH_OPTIONS: readonly {
+  description: string;
+  id: MemoDisplayLength;
+  isDefault: boolean;
+  label: string;
+}[] = [
+  {
+    id: "cropped",
+    label: "Cropped with expand toggle",
+    isDefault: true,
+    description:
+      "Cap tall memos at a comfortable reading height with an expand button when content overflows.",
+  },
+  {
+    id: "full",
+    label: "Full length",
+    isDefault: false,
+    description:
+      "Always render each memo at its full height without internal scrolling or cropping.",
+  },
+];
+
+const LINK_PREVIEW_STYLE_OPTIONS: readonly {
+  description: string;
+  id: LinkPreviewStyle;
+  isDefault: boolean;
+  label: string;
+}[] = [
+  {
+    id: "card",
+    label: "Rich card",
+    isDefault: true,
+    description:
+      "Title, metadata, and description on the left with the preview image on the right, visible on desktop and mobile.",
+  },
+  {
+    id: "compact",
+    label: "Compact row",
+    isDefault: false,
+    description:
+      "Single-line layout with a line-height thumbnail on the left, title on the right, and compact price or domain details.",
+  },
+  {
+    id: "banner",
+    label: "Editorial banner",
+    isDefault: false,
+    description:
+      "Full-width preview image on top with title, e-commerce details, and description underneath.",
+  },
+  {
+    id: "thumb-left",
+    label: "Media left",
+    isDefault: false,
+    description:
+      "Square thumbnail anchored on the left with title, product summary, and description on the right.",
+  },
+  {
+    id: "minimal",
+    label: "Minimal link",
+    isDefault: false,
+    description:
+      "Borderless typographic row with favicon, underlined title on hover, and inline price or domain.",
+  },
+  {
+    id: "magazine",
+    label: "Magazine split",
+    isDefault: false,
+    description:
+      "Two-column split card with a flush side image panel and generous reading metadata.",
+  },
+  {
+    id: "pill",
+    label: "Inline pill",
+    isDefault: false,
+    description:
+      "Compact rounded chip with favicon, title, and optional price badge for dense link lists.",
+  },
+  {
+    id: "commerce",
+    label: "Showcase card",
+    isDefault: false,
+    description:
+      "Product-focused card with a dedicated bottom footer strip for price, rating, and stock status.",
+  },
+  {
+    id: "text-only",
+    label: "Clean text",
+    isDefault: false,
+    description:
+      "Distraction-free card without preview images, keeping title, price, and description crisp.",
+  },
+];
+
+function renderWireframeInner(style: LinkPreviewStyle) {
+  switch (style) {
+    case "compact":
+      return (
+        <div className="flex w-full items-center gap-2 rounded-lg border border-border/70 bg-muted/35 px-2.5 py-2">
+          <span className="size-3.5 shrink-0 rounded-xs bg-primary/35" />
+          <span className="h-2 flex-1 rounded-full bg-foreground/25" />
+          <span className="h-2 w-8 shrink-0 rounded-full bg-muted-foreground/30" />
+        </div>
+      );
+    case "banner":
+      return (
+        <div className="w-full overflow-hidden rounded-lg border border-border/70 bg-muted/35">
+          <div className="h-6 w-full border-border/50 border-b bg-primary/20" />
+          <div className="space-y-1.5 p-2">
+            <div className="h-2 w-3/4 rounded-full bg-foreground/25" />
+            <div className="h-1.5 w-1/2 rounded-full bg-muted-foreground/30" />
+          </div>
+        </div>
+      );
+    case "thumb-left":
+      return (
+        <div className="flex w-full items-center gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-2">
+          <div className="size-9 shrink-0 rounded-md bg-primary/25" />
+          <div className="flex-1 space-y-1.5">
+            <div className="h-1.5 w-10 rounded-full bg-muted-foreground/30" />
+            <div className="h-2 w-full rounded-full bg-foreground/25" />
+            <div className="h-1.5 w-2/3 rounded-full bg-muted-foreground/25" />
+          </div>
+        </div>
+      );
+    case "minimal":
+      return (
+        <div className="flex w-full items-center gap-2 rounded-md px-2 py-2">
+          <span className="size-3 shrink-0 rounded-full bg-muted-foreground/40" />
+          <span className="h-2 w-2/3 rounded-full bg-foreground/30" />
+          <span className="ml-auto h-1.5 w-8 rounded-full bg-muted-foreground/25" />
+        </div>
+      );
+    case "magazine":
+      return (
+        <div className="flex h-12 w-full overflow-hidden rounded-lg border border-border/70 bg-muted/35">
+          <div className="h-full w-11 shrink-0 border-border/50 border-r bg-primary/20" />
+          <div className="flex flex-1 flex-col justify-center gap-1.5 p-2">
+            <div className="h-2 w-4/5 rounded-full bg-foreground/25" />
+            <div className="h-1.5 w-1/2 rounded-full bg-muted-foreground/30" />
+          </div>
+        </div>
+      );
+    case "pill":
+      return (
+        <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/80 bg-muted/40 px-2.5 py-1.5">
+          <span className="size-3 shrink-0 rounded-full bg-primary/35" />
+          <span className="h-2 w-16 rounded-full bg-foreground/25" />
+          <span className="h-2.5 w-6 rounded-full bg-primary/20" />
+        </div>
+      );
+    case "commerce":
+      return (
+        <div className="w-full overflow-hidden rounded-lg border border-border/70 bg-muted/35">
+          <div className="flex items-center justify-between gap-2 p-2">
+            <div className="flex-1 space-y-1">
+              <div className="h-2 w-full rounded-full bg-foreground/25" />
+              <div className="h-1.5 w-2/3 rounded-full bg-muted-foreground/25" />
+            </div>
+            <div className="size-6 shrink-0 rounded-sm bg-primary/25" />
+          </div>
+          <div className="flex items-center justify-between border-border/50 border-t bg-muted/50 px-2 py-1">
+            <span className="h-1.5 w-10 rounded-full bg-primary/40" />
+            <span className="h-1.5 w-6 rounded-full bg-muted-foreground/30" />
+          </div>
+        </div>
+      );
+    case "text-only":
+      return (
+        <div className="w-full space-y-1.5 rounded-lg border border-border/70 bg-muted/35 p-2">
+          <div className="h-1.5 w-12 rounded-full bg-muted-foreground/30" />
+          <div className="h-2 w-5/6 rounded-full bg-foreground/25" />
+          <div className="h-1.5 w-2/3 rounded-full bg-muted-foreground/25" />
+        </div>
+      );
+    default:
+      return (
+        <div className="flex w-full items-center justify-between gap-2.5 rounded-lg border border-border/70 bg-muted/35 p-2">
+          <div className="flex-1 space-y-1.5">
+            <div className="h-1.5 w-10 rounded-full bg-muted-foreground/30" />
+            <div className="h-2 w-full rounded-full bg-foreground/25" />
+            <div className="h-1.5 w-2/3 rounded-full bg-muted-foreground/25" />
+          </div>
+          <div className="h-8 w-10 shrink-0 rounded-md bg-primary/25" />
+        </div>
+      );
+  }
+}
+
+function LinkStyleWireframe({ style }: { style: LinkPreviewStyle }) {
+  return (
+    <div aria-hidden="true" className="flex h-14 w-full items-center">
+      {renderWireframeInner(style)}
+    </div>
+  );
+}
+
+function LinkPreviewStyleSection({
+  isPending,
+  onSelectStyle,
+  value,
+}: {
+  isPending: boolean;
+  onSelectStyle: (style: LinkPreviewStyle) => void;
+  value: LinkPreviewStyle;
+}) {
+  const handleOptionClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { linkStyleId } = event.currentTarget.dataset;
+      if (
+        linkStyleId &&
+        (LINK_PREVIEW_STYLES as readonly string[]).includes(linkStyleId)
+      ) {
+        onSelectStyle(linkStyleId as LinkPreviewStyle);
+      }
+    },
+    [onSelectStyle]
+  );
+
+  return (
+    <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 text-foreground">
+          <Link2 className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-4">
+          <div>
+            <h3 className="font-medium text-base text-foreground">
+              Link preview style
+            </h3>
+            <p className="mt-0.5 text-muted-foreground text-xs">
+              Choose how web and e-commerce links render inside memos. Dedicated
+              renderers for images, videos, YouTube, tweets, Pinterest, and maps
+              stay unchanged.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {LINK_PREVIEW_STYLE_OPTIONS.map((option) => {
+              const isSelected = value === option.id;
+              return (
+                <button
+                  aria-pressed={isSelected}
+                  className={cn(
+                    "flex flex-col items-start gap-2.5 rounded-xl border p-3.5 text-left transition-colors",
+                    isSelected
+                      ? "border-primary bg-primary/8 ring-1 ring-primary/30"
+                      : "border-border/80 bg-background/60 hover:bg-muted/50"
+                  )}
+                  data-link-style-id={option.id}
+                  disabled={isPending}
+                  key={option.id}
+                  onClick={handleOptionClick}
+                  type="button"
+                >
+                  <LinkStyleWireframe style={option.id} />
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="font-medium text-foreground text-sm">
+                      {option.label}
+                    </span>
+                    {option.isDefault ? (
+                      <Badge className="text-[10px]" variant="secondary">
+                        Default
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    {option.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MemoDisplayLengthSection({
+  isPending,
+  onSelectLength,
+  value,
+}: {
+  isPending: boolean;
+  onSelectLength: (length: MemoDisplayLength) => void;
+  value: MemoDisplayLength;
+}) {
+  const handleOptionClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const { displayLengthId } = event.currentTarget.dataset;
+      if (displayLengthId === "cropped" || displayLengthId === "full") {
+        onSelectLength(displayLengthId);
+      }
+    },
+    [onSelectLength]
+  );
+
+  return (
+    <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 text-foreground">
+          <Maximize2 className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-4">
+          <div>
+            <h3 className="font-medium text-base text-foreground">
+              Memo item height
+            </h3>
+            <p className="mt-0.5 text-muted-foreground text-xs">
+              Choose whether long memos are cropped with an expand toggle or
+              always displayed at full length.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {DISPLAY_LENGTH_OPTIONS.map((option) => {
+              const isSelected = value === option.id;
+              return (
+                <button
+                  aria-pressed={isSelected}
+                  className={cn(
+                    "flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors",
+                    isSelected
+                      ? "border-primary bg-primary/8 ring-1 ring-primary/30"
+                      : "border-border/80 bg-background/60 hover:bg-muted/50"
+                  )}
+                  data-display-length-id={option.id}
+                  disabled={isPending}
+                  key={option.id}
+                  onClick={handleOptionClick}
+                  type="button"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="font-medium text-foreground text-sm">
+                      {option.label}
+                    </span>
+                    {option.isDefault ? (
+                      <Badge className="text-[10px]" variant="secondary">
+                        Default
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    {option.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const PREVIEW_LAYOUT_OPTIONS: readonly {
   description: string;
@@ -253,7 +613,87 @@ function MemoSettingsPage() {
   const defaultTagId = memoDefaultsQuery.data?.defaultTagId ?? null;
   const memoPreviewLayout: MemoPreviewLayout =
     memoDefaultsQuery.data?.memoPreviewLayout ?? "inline";
+  const memoDisplayLength: MemoDisplayLength =
+    memoDefaultsQuery.data?.memoDisplayLength ?? "cropped";
+  const linkPreviewStyle: LinkPreviewStyle =
+    memoDefaultsQuery.data?.linkPreviewStyle ?? "card";
   const mapStyle: MapStyleId = memoDefaultsQuery.data?.mapStyle ?? "osm";
+
+  const handleSelectLinkPreviewStyle = useCallback(
+    (nextStyle: LinkPreviewStyle) => {
+      if (nextStyle === linkPreviewStyle) {
+        return;
+      }
+      updateDefaultsMutation
+        .mutateAsync({
+          defaultMemoPrivate,
+          defaultTagId,
+          memoPreviewLayout,
+          memoDisplayLength,
+          linkPreviewStyle: nextStyle,
+          mapStyle,
+        })
+        .then(() => {
+          toast.success("Link preview style updated");
+        })
+        .catch((err) => {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : "Could not update link preview style"
+          );
+        });
+    },
+    [
+      defaultMemoPrivate,
+      defaultTagId,
+      linkPreviewStyle,
+      mapStyle,
+      memoDisplayLength,
+      memoPreviewLayout,
+      updateDefaultsMutation,
+    ]
+  );
+
+  const handleSelectDisplayLength = useCallback(
+    (nextLength: MemoDisplayLength) => {
+      if (nextLength === memoDisplayLength) {
+        return;
+      }
+      updateDefaultsMutation
+        .mutateAsync({
+          defaultMemoPrivate,
+          defaultTagId,
+          memoPreviewLayout,
+          memoDisplayLength: nextLength,
+          linkPreviewStyle,
+          mapStyle,
+        })
+        .then(() => {
+          toast.success(
+            nextLength === "full"
+              ? "Memos will always display at full length"
+              : "Long memos will crop with an expand toggle"
+          );
+        })
+        .catch((err) => {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : "Could not update memo height setting"
+          );
+        });
+    },
+    [
+      defaultMemoPrivate,
+      defaultTagId,
+      linkPreviewStyle,
+      mapStyle,
+      memoDisplayLength,
+      memoPreviewLayout,
+      updateDefaultsMutation,
+    ]
+  );
 
   const handleSelectMapStyle = useCallback(
     (nextStyle: MapStyleId) => {
@@ -467,6 +907,18 @@ function MemoSettingsPage() {
         isPending={updateDefaultsMutation.isPending}
         onSelectLayout={handleSelectPreviewLayout}
         value={memoPreviewLayout}
+      />
+
+      <LinkPreviewStyleSection
+        isPending={updateDefaultsMutation.isPending}
+        onSelectStyle={handleSelectLinkPreviewStyle}
+        value={linkPreviewStyle}
+      />
+
+      <MemoDisplayLengthSection
+        isPending={updateDefaultsMutation.isPending}
+        onSelectLength={handleSelectDisplayLength}
+        value={memoDisplayLength}
       />
 
       <MapStyleSection
