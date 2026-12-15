@@ -1,12 +1,13 @@
 import "@/global.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
+import { ShareIntentProvider } from "expo-share-intent";
 import { HeroUINativeProvider, Spinner } from "heroui-native";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-
+import { ShareIntentHandler } from "@/components/share-intent-handler";
 import { AppThemeProvider } from "@/contexts/app-theme-context";
 import { PrivacyProvider } from "@/contexts/privacy-context";
 import { ServerProvider, useServer } from "@/contexts/server-context";
@@ -96,20 +97,23 @@ function StackLayout() {
 
 export default function Layout() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ServerProvider>
-        <PrivacyProvider>
-          <GestureHandlerRootView style={{ flex: 1 }}>
-            <KeyboardProvider>
-              <AppThemeProvider>
-                <HeroUINativeProvider>
-                  <StackLayout />
-                </HeroUINativeProvider>
-              </AppThemeProvider>
-            </KeyboardProvider>
-          </GestureHandlerRootView>
-        </PrivacyProvider>
-      </ServerProvider>
-    </QueryClientProvider>
+    <ShareIntentProvider>
+      <QueryClientProvider client={queryClient}>
+        <ServerProvider>
+          <PrivacyProvider>
+            <GestureHandlerRootView style={{ flex: 1 }}>
+              <KeyboardProvider>
+                <AppThemeProvider>
+                  <HeroUINativeProvider>
+                    <ShareIntentHandler />
+                    <StackLayout />
+                  </HeroUINativeProvider>
+                </AppThemeProvider>
+              </KeyboardProvider>
+            </GestureHandlerRootView>
+          </PrivacyProvider>
+        </ServerProvider>
+      </QueryClientProvider>
+    </ShareIntentProvider>
   );
 }

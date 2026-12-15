@@ -2,6 +2,7 @@ import path from "node:path";
 import { cors } from "@elysiajs/cors";
 import { appRouter } from "@kiroku/api/routers/index";
 import { LOCAL_WORKSPACE_USER_ID } from "@kiroku/db/memos";
+import { getUserMemoDefaults } from "@kiroku/db/preferences";
 import {
   isAllowedOrigin,
   parseCorsOrigins,
@@ -16,7 +17,7 @@ import { getTweet, type Tweet } from "react-tweet/api";
 
 import { createContext } from "./context";
 import { ENV } from "./env.server";
-import { auth } from "./services";
+import { auth, db } from "./services";
 import {
   getMimeTypeForFilename,
   getStorageInfo,
@@ -25,7 +26,6 @@ import {
 } from "./storage";
 
 const TWEET_ID_REGEX = /^\d{1,30}$/;
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const UNSAFE_FILENAME_REGEX = /[^a-zA-Z0-9._-]/g;
 const TWEET_CACHE_TTL_MS = 1000 * 60 * 10;
 const TWEET_CACHE_MAX_ENTRIES = 200;
@@ -170,14 +170,17 @@ new Elysia()
         .basename(userId)
         .replace(UNSAFE_FILENAME_REGEX, "_");
 
+      const { maxUploadSizeMb } = await getUserMemoDefaults(db, userId);
+      const maxUploadBytes = maxUploadSizeMb * 1024 * 1024;
+
       const formData = await request.formData();
       const file = formData.get("file");
       if (!(file instanceof File)) {
         return Response.json({ error: "Missing file" }, { status: 400 });
       }
-      if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+      if (file.size <= 0 || file.size > maxUploadBytes) {
         return Response.json(
-          { error: "File must be between 1 byte and 25 MB" },
+          { error: `File must be between 1 byte and ${maxUploadSizeMb} MB` },
           { status: 400 }
         );
       }

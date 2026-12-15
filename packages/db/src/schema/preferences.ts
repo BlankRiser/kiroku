@@ -1,5 +1,11 @@
 import { defineRelationsPart } from "drizzle-orm";
-import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 import { tag } from "./memos";
@@ -18,6 +24,7 @@ export const userPreferences = pgTable("user_preferences", {
   memoDisplayLength: text("memo_display_length").default("cropped").notNull(),
   linkPreviewStyle: text("link_preview_style").default("card").notNull(),
   mapStyle: text("map_style").default("osm").notNull(),
+  maxUploadSizeMb: integer("max_upload_size_mb").default(15).notNull(),
   showPrivateMemos: boolean("show_private_memos").default(false).notNull(),
   privatePinHash: text("private_pin_hash"),
   privatePinUpdatedAt: timestamp("private_pin_updated_at", {

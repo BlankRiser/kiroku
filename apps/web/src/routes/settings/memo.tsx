@@ -579,6 +579,109 @@ function MapStyleSection({
   );
 }
 
+const MAX_UPLOAD_SIZE_OPTIONS = [5, 10, 15, 25, 50, 100] as const;
+
+function getSettingsErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : fallback;
+}
+
+function MaxUploadSizeCard({
+  defaults,
+}: {
+  defaults?: {
+    defaultMemoPrivate: boolean;
+    defaultTagId: string | null;
+    linkPreviewStyle: LinkPreviewStyle;
+    mapStyle: MapStyleId;
+    maxUploadSizeMb: number;
+    memoDisplayLength: MemoDisplayLength;
+    memoPreviewLayout: MemoPreviewLayout;
+  };
+}) {
+  const queryClient = useQueryClient();
+  const updateMutation = useMutation({
+    ...orpc.preferences.updateMemoDefaults.mutationOptions(),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: orpc.preferences.getMemoDefaults.queryKey(),
+      });
+    },
+  });
+
+  const handleButtonClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (!defaults) {
+        return;
+      }
+      const value = Number(event.currentTarget.dataset.sizeMb);
+      if (
+        Number.isFinite(value) &&
+        value > 0 &&
+        value !== defaults.maxUploadSizeMb
+      ) {
+        updateMutation
+          .mutateAsync({ ...defaults, maxUploadSizeMb: value })
+          .then(() => {
+            toast.success(`Max file size set to ${value} MB`);
+          })
+          .catch((err) => {
+            toast.error(
+              getSettingsErrorMessage(err, "Could not update max file size")
+            );
+          });
+      }
+    },
+    [defaults, updateMutation]
+  );
+
+  const maxUploadSizeMb = defaults ? defaults.maxUploadSizeMb : 15;
+
+  return (
+    <div className="rounded-xl border border-border/80 bg-card/60 p-5 shadow-2xs">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/40 text-foreground">
+          <StickyNote className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div>
+            <h3 className="font-medium text-base text-foreground">
+              Max upload file size
+            </h3>
+            <p className="mt-0.5 text-muted-foreground text-xs">
+              Maximum size allowed for uploaded images, videos, and files
+              (default 15 MB).
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {MAX_UPLOAD_SIZE_OPTIONS.map((sizeMb) => {
+              const isSelected = maxUploadSizeMb === sizeMb;
+              return (
+                <button
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-medium text-xs transition-colors",
+                    isSelected
+                      ? "border-primary/40 bg-primary/10 text-primary"
+                      : "border-border/70 bg-background/60 text-foreground hover:border-border hover:bg-muted/30"
+                  )}
+                  data-size-mb={sizeMb}
+                  key={sizeMb}
+                  onClick={handleButtonClick}
+                  type="button"
+                >
+                  <span>
+                    {sizeMb} MB{sizeMb === 15 ? " (Default)" : ""}
+                  </span>
+                  {isSelected ? <Check className="size-3.5" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MemoSettingsPage() {
   const { data: session } = authClient.useSession();
   const isSignedIn = Boolean(session?.user);
@@ -607,17 +710,16 @@ function MemoSettingsPage() {
     },
   });
 
-  const defaultMemoPrivate = Boolean(
-    memoDefaultsQuery.data?.defaultMemoPrivate
-  );
-  const defaultTagId = memoDefaultsQuery.data?.defaultTagId ?? null;
+  const defaults = memoDefaultsQuery.data;
+  const defaultMemoPrivate = Boolean(defaults?.defaultMemoPrivate);
+  const defaultTagId = defaults?.defaultTagId ?? null;
   const memoPreviewLayout: MemoPreviewLayout =
-    memoDefaultsQuery.data?.memoPreviewLayout ?? "inline";
+    defaults?.memoPreviewLayout ?? "inline";
   const memoDisplayLength: MemoDisplayLength =
-    memoDefaultsQuery.data?.memoDisplayLength ?? "cropped";
+    defaults?.memoDisplayLength ?? "cropped";
   const linkPreviewStyle: LinkPreviewStyle =
-    memoDefaultsQuery.data?.linkPreviewStyle ?? "card";
-  const mapStyle: MapStyleId = memoDefaultsQuery.data?.mapStyle ?? "osm";
+    defaults?.linkPreviewStyle ?? "card";
+  const mapStyle: MapStyleId = defaults?.mapStyle ?? "osm";
 
   const handleSelectLinkPreviewStyle = useCallback(
     (nextStyle: LinkPreviewStyle) => {
@@ -638,9 +740,7 @@ function MemoSettingsPage() {
         })
         .catch((err) => {
           toast.error(
-            err instanceof Error
-              ? err.message
-              : "Could not update link preview style"
+            getSettingsErrorMessage(err, "Could not update link preview style")
           );
         });
     },
@@ -1077,6 +1177,8 @@ function MemoSettingsPage() {
           </div>
         </div>
       </div>
+
+      <MaxUploadSizeCard defaults={defaults} />
     </section>
   );
 }

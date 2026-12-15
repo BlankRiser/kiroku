@@ -13,6 +13,7 @@ import { useColorScheme } from "react-native";
 import { Uniwind } from "uniwind";
 
 import { useServer } from "@/contexts/server-context";
+import { syncAppIconForTheme } from "@/lib/app-icon";
 import type { ServerAuthClient } from "@/lib/auth-client";
 import {
   type ColorMode,
@@ -191,6 +192,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const setTheme = useCallback(
     (theme: KirokuTheme) => {
       applyPreferences({ ...preferences, theme });
+      syncAppIconForTheme(theme).catch(() => undefined);
     },
     [preferences, applyPreferences]
   );

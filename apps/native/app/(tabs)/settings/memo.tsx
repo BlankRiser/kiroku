@@ -53,6 +53,8 @@ const MAP_STYLE_LABELS: Record<MapStyleId, string> = {
   liberty: "Liberty",
 };
 
+const MAX_FILE_SIZE_OPTIONS = [5, 10, 15, 25, 50, 100] as const;
+
 function OptionCheckRow<T extends string>({
   value,
   label,
@@ -214,6 +216,7 @@ function MemoSettingsContent({ orpc }: { orpc: ServerOrpc }) {
       defaultTagId?: string | null;
       linkPreviewStyle?: LinkPreviewStyle;
       mapStyle?: MapStyleId;
+      maxUploadSizeMb?: number;
       memoDisplayLength?: MemoDisplayLength;
       memoPreviewLayout?: MemoPreviewLayout;
     }) => {
@@ -233,6 +236,7 @@ function MemoSettingsContent({ orpc }: { orpc: ServerOrpc }) {
           patch.memoDisplayLength ?? defaults.memoDisplayLength,
         linkPreviewStyle: patch.linkPreviewStyle ?? defaults.linkPreviewStyle,
         mapStyle: patch.mapStyle ?? defaults.mapStyle,
+        maxUploadSizeMb: patch.maxUploadSizeMb ?? defaults.maxUploadSizeMb,
       });
     },
     [defaults, updateMutation]
@@ -272,6 +276,11 @@ function MemoSettingsContent({ orpc }: { orpc: ServerOrpc }) {
 
   const handleSelectMapStyle = useCallback(
     (mapStyle: MapStyleId) => updateField({ mapStyle }),
+    [updateField]
+  );
+
+  const handleSelectMaxFileSize = useCallback(
+    (sizeStr: string) => updateField({ maxUploadSizeMb: Number(sizeStr) }),
     [updateField]
   );
 
@@ -472,7 +481,7 @@ function MemoSettingsContent({ orpc }: { orpc: ServerOrpc }) {
       <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
         Map Style
       </Text>
-      <View className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <View className="mb-6 overflow-hidden rounded-2xl border border-border bg-surface">
         {MAP_STYLE_IDS.map((id, index) => (
           <OptionCheckRow
             isSelected={defaults.mapStyle === id}
@@ -481,6 +490,22 @@ function MemoSettingsContent({ orpc }: { orpc: ServerOrpc }) {
             onSelect={handleSelectMapStyle}
             showDivider={index < MAP_STYLE_IDS.length - 1}
             value={id}
+          />
+        ))}
+      </View>
+
+      <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
+        Max Upload File Size
+      </Text>
+      <View className="overflow-hidden rounded-2xl border border-border bg-surface">
+        {MAX_FILE_SIZE_OPTIONS.map((sizeMb, index) => (
+          <OptionCheckRow
+            isSelected={(defaults.maxUploadSizeMb ?? 15) === sizeMb}
+            key={sizeMb}
+            label={`${sizeMb} MB${sizeMb === 15 ? " (Default)" : ""}`}
+            onSelect={handleSelectMaxFileSize}
+            showDivider={index < MAX_FILE_SIZE_OPTIONS.length - 1}
+            value={String(sizeMb)}
           />
         ))}
       </View>

@@ -120,11 +120,16 @@ export type {
   MemoPreviewLayout,
 } from "@kiroku/shared/schemas/memo";
 
+export const DEFAULT_MAX_UPLOAD_SIZE_MB = 15;
+export const MIN_MAX_UPLOAD_SIZE_MB = 1;
+export const MAX_MAX_UPLOAD_SIZE_MB = 100;
+
 export interface StoredMemoDefaults {
   defaultMemoPrivate: boolean;
   defaultTagId: string | null;
   linkPreviewStyle: LinkPreviewStyle;
   mapStyle: MapStyleId;
+  maxUploadSizeMb: number;
   memoDisplayLength: MemoDisplayLength;
   memoPreviewLayout: MemoPreviewLayout;
 }
@@ -156,6 +161,18 @@ function normalizeMapStyle(value: string | null | undefined): MapStyleId {
   return "osm";
 }
 
+function normalizeMaxUploadSizeMb(value: number | null | undefined): number {
+  if (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= MIN_MAX_UPLOAD_SIZE_MB &&
+    value <= MAX_MAX_UPLOAD_SIZE_MB
+  ) {
+    return Math.round(value);
+  }
+  return DEFAULT_MAX_UPLOAD_SIZE_MB;
+}
+
 export async function getUserMemoDefaults(
   db: Database,
   userId: string
@@ -168,6 +185,7 @@ export async function getUserMemoDefaults(
       memoDisplayLength: userPreferences.memoDisplayLength,
       linkPreviewStyle: userPreferences.linkPreviewStyle,
       mapStyle: userPreferences.mapStyle,
+      maxUploadSizeMb: userPreferences.maxUploadSizeMb,
     })
     .from(userPreferences)
     .where(eq(userPreferences.userId, userId))
@@ -180,6 +198,7 @@ export async function getUserMemoDefaults(
     memoDisplayLength: normalizeMemoDisplayLength(row?.memoDisplayLength),
     linkPreviewStyle: normalizeLinkPreviewStyle(row?.linkPreviewStyle),
     mapStyle: normalizeMapStyle(row?.mapStyle),
+    maxUploadSizeMb: normalizeMaxUploadSizeMb(row?.maxUploadSizeMb),
   };
 }
 
@@ -191,6 +210,7 @@ export async function upsertUserMemoDefaults(
     defaultTagId: string | null;
     linkPreviewStyle?: LinkPreviewStyle;
     mapStyle?: MapStyleId;
+    maxUploadSizeMb?: number;
     memoDisplayLength?: MemoDisplayLength;
     memoPreviewLayout?: MemoPreviewLayout;
   }
@@ -217,6 +237,9 @@ export async function upsertUserMemoDefaults(
     defaults.linkPreviewStyle
   );
   const nextMapStyle = normalizeMapStyle(defaults.mapStyle);
+  const nextMaxUploadSizeMb = normalizeMaxUploadSizeMb(
+    defaults.maxUploadSizeMb
+  );
 
   const [row] = await db
     .insert(userPreferences)
@@ -228,6 +251,7 @@ export async function upsertUserMemoDefaults(
       memoDisplayLength: nextDisplayLength,
       linkPreviewStyle: nextLinkPreviewStyle,
       mapStyle: nextMapStyle,
+      maxUploadSizeMb: nextMaxUploadSizeMb,
     })
     .onConflictDoUpdate({
       target: userPreferences.userId,
@@ -244,6 +268,9 @@ export async function upsertUserMemoDefaults(
           ? {}
           : { linkPreviewStyle: nextLinkPreviewStyle }),
         ...(defaults.mapStyle === undefined ? {} : { mapStyle: nextMapStyle }),
+        ...(defaults.maxUploadSizeMb === undefined
+          ? {}
+          : { maxUploadSizeMb: nextMaxUploadSizeMb }),
       },
     })
     .returning({
@@ -253,6 +280,7 @@ export async function upsertUserMemoDefaults(
       memoDisplayLength: userPreferences.memoDisplayLength,
       linkPreviewStyle: userPreferences.linkPreviewStyle,
       mapStyle: userPreferences.mapStyle,
+      maxUploadSizeMb: userPreferences.maxUploadSizeMb,
     });
 
   return {
@@ -262,5 +290,6 @@ export async function upsertUserMemoDefaults(
     memoDisplayLength: normalizeMemoDisplayLength(row?.memoDisplayLength),
     linkPreviewStyle: normalizeLinkPreviewStyle(row?.linkPreviewStyle),
     mapStyle: normalizeMapStyle(row?.mapStyle),
+    maxUploadSizeMb: normalizeMaxUploadSizeMb(row?.maxUploadSizeMb),
   };
 }

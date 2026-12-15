@@ -30,6 +30,7 @@ export const memoDefaultsInputSchema = z.object({
   memoDisplayLength: memoDisplayLengthSchema.optional(),
   linkPreviewStyle: linkPreviewStyleSchema.optional(),
   mapStyle: mapStyleSchema.optional(),
+  maxUploadSizeMb: z.number().int().min(1).max(100).optional(),
 });
 
 export const preferencesRouter = {

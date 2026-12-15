@@ -13,7 +13,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#36493D",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -32,13 +32,162 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
+          "imageWidth": 140,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#F2EFE4",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#212521"
           }
         }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
+            "NSExtensionActivationSupportsText": true,
+            "NSExtensionActivationSupportsImageWithMaxCount": 10,
+            "NSExtensionActivationSupportsMovieWithMaxCount": 5,
+            "NSExtensionActivationSupportsFileWithMaxCount": 10
+          },
+          "androidIntentFilters": [
+            "text/*",
+            "image/*",
+            "video/*",
+            "*/*"
+          ],
+          "androidMultiIntentFilters": [
+            "image/*",
+            "video/*",
+            "*/*"
+          ]
+        }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Midnight",
+            "ios": "./assets/images/icons/midnight.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/midnight-fg.png",
+              "backgroundColor": "#17211A"
+            }
+          },
+          {
+            "name": "Latte",
+            "ios": "./assets/images/icons/latte.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/latte-fg.png",
+              "backgroundColor": "#94624B"
+            }
+          },
+          {
+            "name": "Mist",
+            "ios": "./assets/images/icons/mist.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/mist-fg.png",
+              "backgroundColor": "#527094"
+            }
+          },
+          {
+            "name": "Dusk",
+            "ios": "./assets/images/icons/dusk.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/dusk-fg.png",
+              "backgroundColor": "#746179"
+            }
+          },
+          {
+            "name": "Catppuccin",
+            "ios": "./assets/images/icons/catppuccin.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/catppuccin-fg.png",
+              "backgroundColor": "#1E1E2E"
+            }
+          },
+          {
+            "name": "Dracula",
+            "ios": "./assets/images/icons/dracula.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/dracula-fg.png",
+              "backgroundColor": "#282A36"
+            }
+          },
+          {
+            "name": "Vesper",
+            "ios": "./assets/images/icons/vesper.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/vesper-fg.png",
+              "backgroundColor": "#101010"
+            }
+          },
+          {
+            "name": "T3Chat",
+            "ios": "./assets/images/icons/t3-chat.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/t3-chat-fg.png",
+              "backgroundColor": "#A13A6D"
+            }
+          },
+          {
+            "name": "TokyoNight",
+            "ios": "./assets/images/icons/tokyo-night.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/tokyo-night-fg.png",
+              "backgroundColor": "#1A1B26"
+            }
+          },
+          {
+            "name": "Nord",
+            "ios": "./assets/images/icons/nord.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/nord-fg.png",
+              "backgroundColor": "#2E3440"
+            }
+          },
+          {
+            "name": "Poimandres",
+            "ios": "./assets/images/icons/poimandres.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/poimandres-fg.png",
+              "backgroundColor": "#1B1E28"
+            }
+          },
+          {
+            "name": "Vitesse",
+            "ios": "./assets/images/icons/vitesse.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/vitesse-fg.png",
+              "backgroundColor": "#121212"
+            }
+          },
+          {
+            "name": "NightOwl",
+            "ios": "./assets/images/icons/night-owl.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/night-owl-fg.png",
+              "backgroundColor": "#011627"
+            }
+          },
+          {
+            "name": "RosePine",
+            "ios": "./assets/images/icons/rose-pine.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/rose-pine-fg.png",
+              "backgroundColor": "#191724"
+            }
+          },
+          {
+            "name": "Gruvbox",
+            "ios": "./assets/images/icons/gruvbox.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/gruvbox-fg.png",
+              "backgroundColor": "#1D2021"
+            }
+          }
+        ]
       ]
     ],
     "experiments": {

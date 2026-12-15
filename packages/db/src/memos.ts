@@ -98,6 +98,36 @@ export async function ensureWorkspaceUser(
   return LOCAL_WORKSPACE_USER_ID;
 }
 
+async function fetchTagsByMemo(
+  db: Database,
+  memoIds: string[]
+): Promise<Map<string, { ids: string[]; names: string[] }>> {
+  const tagsByMemo = new Map<string, { ids: string[]; names: string[] }>();
+  const tagRows = await db
+    .select({
+      memoId: memoTag.memoId,
+      tagId: tag.id,
+      tagName: tag.name,
+    })
+    .from(memoTag)
+    .innerJoin(tag, eq(memoTag.tagId, tag.id))
+    .where(inArray(memoTag.memoId, memoIds));
+
+  for (const row of tagRows) {
+    const existing = tagsByMemo.get(row.memoId);
+    if (existing) {
+      existing.ids.push(row.tagId);
+      existing.names.push(row.tagName);
+    } else {
+      tagsByMemo.set(row.memoId, {
+        ids: [row.tagId],
+        names: [row.tagName],
+      });
+    }
+  }
+  return tagsByMemo;
+}
+
 async function hydrateMemos(
   db: Database,
   rows: (typeof memo.$inferSelect)[],
@@ -108,34 +138,11 @@ async function hydrateMemos(
   }
 
   const privateUnlocked = Boolean(options.privateUnlocked);
+  const allMemoIds = rows.map((row) => row.id);
   const visibleRows = rows.filter((row) => !row.isPrivate || privateUnlocked);
   const visibleMemoIds = visibleRows.map((row) => row.id);
 
-  const tagsByMemo = new Map<string, { ids: string[]; names: string[] }>();
-  if (visibleMemoIds.length > 0) {
-    const tagRows = await db
-      .select({
-        memoId: memoTag.memoId,
-        tagId: tag.id,
-        tagName: tag.name,
-      })
-      .from(memoTag)
-      .innerJoin(tag, eq(memoTag.tagId, tag.id))
-      .where(inArray(memoTag.memoId, visibleMemoIds));
-
-    for (const row of tagRows) {
-      const existing = tagsByMemo.get(row.memoId);
-      if (existing) {
-        existing.ids.push(row.tagId);
-        existing.names.push(row.tagName);
-      } else {
-        tagsByMemo.set(row.memoId, {
-          ids: [row.tagId],
-          names: [row.tagName],
-        });
-      }
-    }
-  }
+  const tagsByMemo = await fetchTagsByMemo(db, allMemoIds);
 
   // Gather any cached link preview text only for unlocked/public memos
   const allUrls = new Set<string>();
@@ -194,6 +201,7 @@ async function hydrateMemos(
     const isLocked = row.isPrivate && !privateUnlocked;
     const archivedAt = row.archivedAt ? row.archivedAt.toISOString() : null;
     const deletedAt = row.deletedAt ? row.deletedAt.toISOString() : null;
+    const tagInfo = tagsByMemo.get(row.id) ?? { ids: [], names: [] };
     if (isLocked) {
       return {
         id: row.id,
@@ -201,8 +209,8 @@ async function hydrateMemos(
         parentId: row.parentId ?? null,
         replyCount: 0,
         content: "",
-        tagIds: [],
-        tagKeys: "",
+        tagIds: tagInfo.ids,
+        tagKeys: buildTagKeys(tagInfo.ids),
         searchText: "",
         isPrivate: true,
         isLocked: true,
@@ -215,7 +223,6 @@ async function hydrateMemos(
       };
     }
 
-    const tagInfo = tagsByMemo.get(row.id) ?? { ids: [], names: [] };
     const memoUrls = urlsByMemo.get(row.id) ?? [];
     const linkText = memoUrls
       .map((url) => previewTextByUrl.get(url) ?? "")
@@ -325,6 +332,23 @@ function buildContentFilterCondition(
   }
 }
 
+function buildDateRangeConditions(dateFrom?: string, dateTo?: string) {
+  const rangeConditions: ReturnType<typeof gte>[] = [];
+  if (dateFrom) {
+    const fromDate = new Date(dateFrom);
+    if (!Number.isNaN(fromDate.getTime())) {
+      rangeConditions.push(gte(memo.createdAt, fromDate));
+    }
+  }
+  if (dateTo) {
+    const toDate = new Date(dateTo);
+    if (!Number.isNaN(toDate.getTime())) {
+      rangeConditions.push(lte(memo.createdAt, toDate));
+    }
+  }
+  return rangeConditions;
+}
+
 function buildListMemoConditions(
   db: Database,
   userId: string,
@@ -358,24 +382,11 @@ function buildListMemoConditions(
     conditions.push(cursorCondition);
   }
 
-  if (input.dateFrom) {
-    const fromDate = new Date(input.dateFrom);
-    if (!Number.isNaN(fromDate.getTime())) {
-      conditions.push(gte(memo.createdAt, fromDate));
-    }
-  }
-
-  if (input.dateTo) {
-    const toDate = new Date(input.dateTo);
-    if (!Number.isNaN(toDate.getTime())) {
-      conditions.push(lte(memo.createdAt, toDate));
-    }
-  }
+  conditions.push(...buildDateRangeConditions(input.dateFrom, input.dateTo));
 
   const trimmedSearch = input.search?.trim();
-  const hasTagFilter = Boolean(input.tagIds && input.tagIds.length > 0);
-  if (!options.privateUnlocked && (trimmedSearch || hasTagFilter)) {
-    // Do not leak private memo existence via content search or tag filters while locked
+  if (!options.privateUnlocked && trimmedSearch) {
+    // Do not leak private memo content via text search while locked
     conditions.push(eq(memo.isPrivate, false));
   }
 
