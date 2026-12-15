@@ -13,6 +13,7 @@ const AnimatedView = Animated.createAnimatedComponent(View);
 
 type Props = AnimatedProps<ViewProps> & {
   className?: string;
+  contentContainerStyle?: ScrollViewProps["contentContainerStyle"];
   isScrollable?: boolean;
   scrollViewProps?: Omit<ScrollViewProps, "contentContainerStyle">;
 };
@@ -20,6 +21,7 @@ type Props = AnimatedProps<ViewProps> & {
 export function Container({
   children,
   className,
+  contentContainerStyle,
   isScrollable = true,
   scrollViewProps,
   ...props
@@ -36,7 +38,7 @@ export function Container({
     >
       {isScrollable ? (
         <ScrollView
-          contentContainerStyle={{ flexGrow: 1 }}
+          contentContainerStyle={[{ flexGrow: 1 }, contentContainerStyle]}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           {...scrollViewProps}

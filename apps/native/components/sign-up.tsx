@@ -14,7 +14,7 @@ import { useRef } from "react";
 import { Text, View } from "react-native";
 import z from "zod";
 
-import { authClient } from "@/lib/auth-client";
+import { useActiveAuthClient } from "@/contexts/server-context";
 import { queryClient } from "@/utils/orpc";
 
 const signUpSchema = z.object({
@@ -64,6 +64,7 @@ function getErrorMessage(error: unknown): string | null {
 }
 
 export function SignUp() {
+  const authClient = useActiveAuthClient();
   const emailInputRef = useRef<InputRef>(null);
   const passwordInputRef = useRef<InputRef>(null);
   const { toast } = useToast();

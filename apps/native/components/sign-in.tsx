@@ -14,7 +14,7 @@ import { useRef } from "react";
 import { Text, View } from "react-native";
 import z from "zod";
 
-import { authClient } from "@/lib/auth-client";
+import { useActiveAuthClient } from "@/contexts/server-context";
 import { queryClient } from "@/utils/orpc";
 
 const signInSchema = z.object({
@@ -59,6 +59,7 @@ function getErrorMessage(error: unknown): string | null {
 }
 
 function SignIn() {
+  const authClient = useActiveAuthClient();
   const passwordInputRef = useRef<InputRef>(null);
   const { toast } = useToast();
 

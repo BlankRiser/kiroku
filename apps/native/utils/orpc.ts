@@ -5,9 +5,17 @@ import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 
-import { authClient } from "@/lib/auth-client";
+import { getActiveAuthClient } from "@/lib/auth-client";
 
-import { ENV } from "../src/env";
+let activePrivateToken: string | null = null;
+
+export function setActivePrivateToken(token: string | null): void {
+  activePrivateToken = token;
+}
+
+export function getActivePrivateToken(): string | null {
+  return activePrivateToken;
+}
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -29,28 +37,40 @@ async function expoFetch(request: Request, init?: RequestInit) {
   });
 }
 
-export const link = new RPCLink({
-  url: `${ENV.EXPO_PUBLIC_SERVER_URL}/rpc`,
-  fetch(request, init) {
-    return expoFetch(request, {
-      ...init,
-      // Better Auth Expo forwards the session cookie manually on native.
-      credentials: Platform.OS === "web" ? "include" : "omit",
-    });
-  },
-  async headers() {
-    if (Platform.OS === "web") {
-      return {};
-    }
-    const headers = new Map<string, string>();
-    const cookies = await authClient.getCookie();
-    if (cookies) {
-      headers.set("Cookie", cookies);
-    }
-    return Object.fromEntries(headers);
-  },
-});
+export function createServerOrpc(serverUrl: string) {
+  const link = new RPCLink({
+    url: `${serverUrl}/rpc`,
+    fetch(request, init) {
+      return expoFetch(request, {
+        ...init,
+        // Better Auth Expo forwards the session cookie manually on native.
+        credentials: Platform.OS === "web" ? "include" : "omit",
+      });
+    },
+    async headers() {
+      if (Platform.OS === "web") {
+        if (activePrivateToken) {
+          return { "x-kiroku-private-token": activePrivateToken };
+        }
+        return {};
+      }
+      const headers = new Map<string, string>();
+      const activeClient = getActiveAuthClient();
+      const cookies = activeClient ? await activeClient.getCookie() : null;
+      if (cookies) {
+        headers.set("Cookie", cookies);
+      }
+      if (activePrivateToken) {
+        headers.set("x-kiroku-private-token", activePrivateToken);
+      }
+      return Object.fromEntries(headers);
+    },
+  });
 
-export const client: AppRouterClient = createORPCClient(link);
+  const client: AppRouterClient = createORPCClient(link);
+  const orpc = createTanstackQueryUtils(client);
 
-export const orpc = createTanstackQueryUtils(client);
+  return { client, orpc };
+}
+
+export type ServerOrpc = ReturnType<typeof createServerOrpc>["orpc"];
