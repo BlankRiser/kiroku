@@ -127,7 +127,7 @@ export function MemoThreadSection({
                 </time>
                 <Button
                   aria-label="Delete follow-up note"
-                  className="size-5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/reply:opacity-100"
+                  className="size-5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/reply:opacity-100"
                   disabled={deleteReplyMutation.isPending}
                   onClick={() => deleteReplyMutation.mutate(reply.id)}
                   size="icon-xs"
@@ -154,7 +154,7 @@ export function MemoThreadSection({
         <CornerDownRight className="mb-1.5 size-3.5 shrink-0 text-muted-foreground" />
         <textarea
           aria-label="Add a follow-up note"
-          className="max-h-32 min-h-7 flex-1 resize-none bg-transparent text-[13.5px] text-foreground leading-relaxed outline-none placeholder:text-muted-foreground/75"
+          className="max-h-32 flex-1 resize-none bg-transparent text-[13.5px] text-foreground leading-relaxed outline-none placeholder:text-muted-foreground/75"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Add a follow-up note... (Cmd/Ctrl+Enter)"
