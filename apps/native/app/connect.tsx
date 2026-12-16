@@ -102,7 +102,9 @@ function SavedServerCard({
     <Card className="p-4" variant="secondary">
       <View className="flex-row items-center justify-between gap-3">
         <Pressable
-          className="flex-1 active:opacity-70"
+          accessibilityLabel={`Select ${server.name}${isActive ? ", active" : ""}`}
+          accessibilityRole="button"
+          className="min-h-11 flex-1 justify-center active:opacity-70"
           disabled={isBusy}
           onPress={handleSelect}
         >
@@ -127,7 +129,8 @@ function SavedServerCard({
           ) : (
             <Pressable
               accessibilityLabel={`Connect to ${server.name}`}
-              className="rounded-lg p-2 active:opacity-70"
+              accessibilityRole="button"
+              className="min-h-11 min-w-11 items-center justify-center rounded-lg p-2 active:opacity-70"
               disabled={isBusy}
               onPress={handleSelect}
             >
@@ -140,7 +143,8 @@ function SavedServerCard({
           )}
           <Pressable
             accessibilityLabel={`Remove ${server.name}`}
-            className="rounded-lg p-2 active:opacity-70"
+            accessibilityRole="button"
+            className="min-h-11 min-w-11 items-center justify-center rounded-lg p-2 active:opacity-70"
             disabled={isBusy}
             onPress={handleRemove}
           >
@@ -245,9 +249,12 @@ export default function ConnectServerScreen() {
   }, []);
 
   return (
-    <Container className="p-6">
+    <Container className="p-6" maxWidth={600}>
       <View className="mt-4 mb-6">
-        <Text className="mb-2 font-bold text-3xl text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="mb-2 font-bold text-3xl text-foreground"
+        >
           Connect to Server
         </Text>
         <Text className="text-muted text-sm">

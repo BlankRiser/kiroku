@@ -10,6 +10,7 @@ import { Container } from "@/components/container";
 import { useAppTheme } from "@/contexts/app-theme-context";
 import { useServer } from "@/contexts/server-context";
 import { COLOR_MODES, KIROKU_THEMES } from "@/lib/themes";
+import { useResponsive } from "@/lib/use-responsive";
 
 const WHITESPACE_REGEX = /\s+/;
 
@@ -46,7 +47,9 @@ function GroupedSettingsRow({
 
   return (
     <Pressable
-      className="flex-row items-center justify-between pl-4 active:opacity-70"
+      accessibilityLabel={value ? `${title}, ${value}` : title}
+      accessibilityRole="button"
+      className="min-h-12 flex-row items-center justify-between pl-4 active:opacity-70"
       onPress={onPress}
     >
       <View
@@ -90,6 +93,9 @@ function ProfileRow({
 
   return (
     <Pressable
+      accessibilityHint="Opens account settings"
+      accessibilityLabel={`${userName}, ${subtitle}`}
+      accessibilityRole="button"
       className="mb-6 flex-row items-center gap-3.5 rounded-2xl border border-border bg-surface p-4 active:opacity-75"
       onPress={onPress}
     >
@@ -116,6 +122,7 @@ function ProfileRow({
 
 export default function SettingsRootScreen() {
   const insets = useSafeAreaInsets();
+  const { horizontalPadding } = useResponsive();
   const { theme, mode } = useAppTheme();
   const { activeServer, authClient } = useServer();
 
@@ -162,11 +169,14 @@ export default function SettingsRootScreen() {
       className="bg-background"
       contentContainerStyle={{
         paddingTop: insets.top + 12,
-        paddingHorizontal: 20,
+        paddingHorizontal: horizontalPadding,
         paddingBottom: 112,
       }}
     >
-      <Text className="mb-5 font-bold text-3xl text-foreground tracking-tight">
+      <Text
+        accessibilityRole="header"
+        className="mb-5 font-bold text-3xl text-foreground tracking-tight"
+      >
         Settings
       </Text>
 

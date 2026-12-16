@@ -76,9 +76,10 @@ function OptionCheckRow<T extends string>({
 
   return (
     <Pressable
+      accessibilityLabel={label}
       accessibilityRole="radio"
       accessibilityState={{ selected: isSelected }}
-      className={`flex-row items-center justify-between px-4 py-3 active:opacity-70 ${
+      className={`min-h-12 flex-row items-center justify-between px-4 py-3 active:opacity-70 ${
         showDivider ? "border-border border-b" : ""
       }`}
       onPress={handlePress}
@@ -106,8 +107,11 @@ function TagColorSwatch({
 
   return (
     <Pressable
-      accessibilityLabel={color.label}
-      className="h-6 w-6 items-center justify-center rounded-full"
+      accessibilityLabel={`${color.label} tag color`}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: isSelected }}
+      className="h-7 w-7 items-center justify-center rounded-full"
+      hitSlop={10}
       onPress={handlePress}
       style={{
         backgroundColor: color.hex,
@@ -144,7 +148,9 @@ function TagManageRow({
       <TagBadge color={tag.color} name={tag.name} />
       <Pressable
         accessibilityLabel={`Delete ${tag.name}`}
-        className="p-1 active:opacity-60"
+        accessibilityRole="button"
+        className="min-h-9 min-w-9 items-center justify-center p-1.5 active:opacity-60"
+        hitSlop={10}
         onPress={handleDelete}
       >
         <Ionicons color={dangerColor} name="trash-outline" size={16} />

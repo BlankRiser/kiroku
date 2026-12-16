@@ -33,9 +33,14 @@ export default function AuthScreen() {
   }
 
   return (
-    <Container className="p-6">
+    <Container className="p-6" maxWidth={520}>
       <View className="mt-2 mb-6">
-        <Text className="mb-1 font-bold text-3xl text-foreground">Kiroku</Text>
+        <Text
+          accessibilityRole="header"
+          className="mb-1 font-bold text-3xl text-foreground"
+        >
+          Kiroku
+        </Text>
         <Text className="text-muted text-sm">
           Sign in or create an account on your connected server.
         </Text>
@@ -67,9 +72,11 @@ export default function AuthScreen() {
         </View>
       </Card>
 
-      <View className="mb-4 flex-row gap-2">
+      <View accessibilityRole="tablist" className="mb-4 flex-row gap-2">
         <Pressable
-          className={`flex-1 items-center rounded-lg py-2.5 ${
+          accessibilityRole="tab"
+          accessibilityState={{ selected: mode === "sign-in" }}
+          className={`min-h-11 flex-1 items-center justify-center rounded-lg py-2.5 ${
             mode === "sign-in" ? "bg-accent" : "bg-default"
           }`}
           onPress={handleSelectSignIn}
@@ -83,7 +90,9 @@ export default function AuthScreen() {
           </Text>
         </Pressable>
         <Pressable
-          className={`flex-1 items-center rounded-lg py-2.5 ${
+          accessibilityRole="tab"
+          accessibilityState={{ selected: mode === "sign-up" }}
+          className={`min-h-11 flex-1 items-center justify-center rounded-lg py-2.5 ${
             mode === "sign-up" ? "bg-accent" : "bg-default"
           }`}
           onPress={handleSelectSignUp}

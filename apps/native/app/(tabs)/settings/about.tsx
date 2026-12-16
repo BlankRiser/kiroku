@@ -79,7 +79,10 @@ export default function AboutSettingsScreen() {
         </Text>
       </View>
 
-      <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
+      <Text
+        accessibilityRole="header"
+        className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+      >
         Application
       </Text>
       <View className="mb-6 overflow-hidden rounded-xl border border-border bg-surface">
@@ -95,7 +98,10 @@ export default function AboutSettingsScreen() {
         />
       </View>
 
-      <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
+      <Text
+        accessibilityRole="header"
+        className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+      >
         Server
       </Text>
       <View className="overflow-hidden rounded-xl border border-border bg-surface">

@@ -113,7 +113,9 @@ function MemoItemCardImpl({
 
         <Pressable
           accessibilityLabel="Memo actions"
-          className="rounded-lg p-1 active:opacity-60"
+          accessibilityRole="button"
+          className="min-h-9 min-w-9 items-center justify-center rounded-lg p-1.5 active:opacity-60"
+          hitSlop={10}
           onPress={handleOpenActions}
         >
           <Ionicons color={mutedColor} name="ellipsis-horizontal" size={18} />
@@ -122,6 +124,9 @@ function MemoItemCardImpl({
 
       {memoItem.isLocked ? (
         <Pressable
+          accessibilityHint="Opens PIN entry to reveal private memo"
+          accessibilityLabel="Locked private memo"
+          accessibilityRole="button"
           className="flex-row items-center gap-3 rounded-xl border border-border bg-default/50 p-3.5 active:opacity-75"
           onPress={onUnlockRequest}
         >

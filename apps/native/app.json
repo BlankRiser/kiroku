@@ -3,7 +3,7 @@
     "name": "kiroku",
     "slug": "kiroku",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "kiroku",
     "userInterfaceStyle": "automatic",
@@ -51,17 +51,8 @@
             "NSExtensionActivationSupportsMovieWithMaxCount": 5,
             "NSExtensionActivationSupportsFileWithMaxCount": 10
           },
-          "androidIntentFilters": [
-            "text/*",
-            "image/*",
-            "video/*",
-            "*/*"
-          ],
-          "androidMultiIntentFilters": [
-            "image/*",
-            "video/*",
-            "*/*"
-          ]
+          "androidIntentFilters": ["text/*", "image/*", "video/*", "*/*"],
+          "androidMultiIntentFilters": ["image/*", "video/*", "*/*"]
         }
       ],
       [

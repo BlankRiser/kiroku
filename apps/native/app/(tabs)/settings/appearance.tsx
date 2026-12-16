@@ -14,6 +14,7 @@ import {
   type NativeThemeDefinition,
   type ResolvedColorMode,
 } from "@/lib/themes";
+import { useResponsive } from "@/lib/use-responsive";
 
 function triggerSelectionHaptic() {
   if (Platform.OS === "ios" || Platform.OS === "android") {
@@ -50,9 +51,10 @@ function ModeOption({
 
   return (
     <Pressable
+      accessibilityLabel={`${label} mode`}
       accessibilityRole="radio"
       accessibilityState={{ selected: isSelected }}
-      className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-lg py-2.5 ${
+      className={`min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-lg py-2.5 ${
         isSelected ? "bg-accent" : "bg-transparent"
       }`}
       onPress={handlePress}
@@ -78,11 +80,13 @@ function ThemePaletteCard({
   item,
   resolvedMode,
   isSelected,
+  columnClassName,
   onSelect,
 }: {
   item: NativeThemeDefinition;
   resolvedMode: ResolvedColorMode;
   isSelected: boolean;
+  columnClassName: string;
   onSelect: (theme: KirokuTheme) => void;
 }) {
   const accentColor = useThemeColor("accent");
@@ -95,8 +99,9 @@ function ThemePaletteCard({
   }, [item.id, onSelect]);
 
   return (
-    <View className="w-1/2 p-1.5">
+    <View className={`${columnClassName} p-1.5`}>
       <Pressable
+        accessibilityLabel={`${item.name} theme, ${item.accentLabel}`}
         accessibilityRole="radio"
         accessibilityState={{ selected: isSelected }}
         className={`overflow-hidden rounded-xl border bg-surface active:opacity-80 ${
@@ -189,6 +194,7 @@ function ThemePaletteCard({
 }
 
 export default function AppearanceSettingsScreen() {
+  const { isTablet, isLargeTablet, horizontalPadding } = useResponsive();
   const {
     theme,
     mode,
@@ -199,6 +205,13 @@ export default function AppearanceSettingsScreen() {
     isSyncedWithAccount,
   } = useAppTheme();
 
+  let columnClassName = "w-1/2";
+  if (isLargeTablet) {
+    columnClassName = "w-1/4";
+  } else if (isTablet) {
+    columnClassName = "w-1/3";
+  }
+
   let syncText = "Saved locally on this device";
   if (isSyncedWithAccount) {
     syncText = isSaving
@@ -207,12 +220,23 @@ export default function AppearanceSettingsScreen() {
   }
 
   return (
-    <Container className="p-5" contentContainerStyle={{ paddingBottom: 112 }}>
+    <Container
+      contentContainerStyle={{
+        padding: horizontalPadding,
+        paddingBottom: 112,
+      }}
+    >
       <View className="mb-5">
-        <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
+        <Text
+          accessibilityRole="header"
+          className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+        >
           Color Mode
         </Text>
-        <View className="flex-row rounded-xl border border-border bg-surface p-1">
+        <View
+          accessibilityRole="radiogroup"
+          className="flex-row rounded-xl border border-border bg-surface p-1"
+        >
           {COLOR_MODES.map((item) => (
             <ModeOption
               id={item.id}
@@ -227,15 +251,22 @@ export default function AppearanceSettingsScreen() {
 
       <View className="mb-4">
         <View className="mb-2 flex-row items-center justify-between px-1">
-          <Text className="font-medium text-muted text-xs uppercase tracking-wider">
+          <Text
+            accessibilityRole="header"
+            className="font-medium text-muted text-xs uppercase tracking-wider"
+          >
             Theme Palette
           </Text>
           <Text className="text-muted text-xs">{syncText}</Text>
         </View>
 
-        <View className="-mx-1.5 flex-row flex-wrap">
+        <View
+          accessibilityRole="radiogroup"
+          className="-mx-1.5 flex-row flex-wrap"
+        >
           {KIROKU_THEMES.map((item) => (
             <ThemePaletteCard
+              columnClassName={columnClassName}
               isSelected={theme === item.id}
               item={item}
               key={item.id}

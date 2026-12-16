@@ -48,7 +48,10 @@ function ServerSettingsContent({
 
   return (
     <Container className="p-5" contentContainerStyle={{ paddingBottom: 112 }}>
-      <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
+      <Text
+        accessibilityRole="header"
+        className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+      >
         Active Instance
       </Text>
       <View className="mb-6 rounded-xl border border-border bg-surface p-4">
@@ -76,12 +79,17 @@ function ServerSettingsContent({
         </View>
       </View>
 
-      <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
+      <Text
+        accessibilityRole="header"
+        className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+      >
         Connection
       </Text>
       <View className="overflow-hidden rounded-xl border border-border bg-surface">
         <Pressable
-          className="flex-row items-center gap-3 px-4 py-3.5 active:opacity-70"
+          accessibilityLabel="Disconnect Server"
+          accessibilityRole="button"
+          className="min-h-12 flex-row items-center gap-3 px-4 py-3.5 active:opacity-70"
           onPress={handleDisconnect}
         >
           <Ionicons color={dangerColor} name="unlink-outline" size={20} />

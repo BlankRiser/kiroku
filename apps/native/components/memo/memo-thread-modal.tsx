@@ -22,6 +22,7 @@ import {
 
 import { MemoRichContent } from "@/components/memo/memo-rich-content";
 import { useServer } from "@/contexts/server-context";
+import { useResponsive } from "@/lib/use-responsive";
 
 export function MemoThreadModal({
   parentMemo,
@@ -40,6 +41,7 @@ export function MemoThreadModal({
   const { toast } = useToast();
   const qc = useQueryClient();
   const mutedColor = useThemeColor("muted");
+  const { contentMaxWidth } = useResponsive();
   const [replyText, setReplyText] = useState("");
 
   const repliesQuery = useQuery({
@@ -101,16 +103,41 @@ export function MemoThreadModal({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1 bg-background"
       >
-        <View className="flex-row items-center justify-between border-border border-b px-4 py-3.5">
-          <Text className="font-semibold text-base text-foreground">
-            Thread
-          </Text>
-          <Pressable className="p-1 active:opacity-70" onPress={onClose}>
-            <Ionicons color={mutedColor} name="close" size={22} />
-          </Pressable>
+        <View className="border-border border-b px-4 py-3.5">
+          <View
+            className="w-full flex-row items-center justify-between self-center"
+            style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}
+          >
+            <Text
+              accessibilityRole="header"
+              className="font-semibold text-base text-foreground"
+            >
+              Thread
+            </Text>
+            <Pressable
+              accessibilityLabel="Close thread"
+              accessibilityRole="button"
+              className="min-h-10 min-w-10 items-center justify-center p-1 active:opacity-70"
+              hitSlop={8}
+              onPress={onClose}
+            >
+              <Ionicons color={mutedColor} name="close" size={22} />
+            </Pressable>
+          </View>
         </View>
 
-        <ScrollView className="flex-1 px-4 pt-4">
+        <ScrollView
+          className="flex-1 px-4 pt-4"
+          contentContainerStyle={
+            contentMaxWidth
+              ? {
+                  width: "100%",
+                  maxWidth: contentMaxWidth,
+                  alignSelf: "center",
+                }
+              : undefined
+          }
+        >
           <View className="mb-4 rounded-2xl border border-border bg-surface p-4">
             <Text className="mb-2 text-muted text-xs">
               {formatMemoTime(parentMemo.createdAt)}
@@ -151,25 +178,30 @@ export function MemoThreadModal({
           ))}
         </ScrollView>
 
-        <View className="flex-row items-center gap-2 border-border border-t bg-surface px-4 py-3">
-          <TextInput
-            className="flex-1 rounded-xl border border-border bg-background px-3.5 py-2 text-foreground text-sm"
-            onChangeText={setReplyText}
-            placeholder="Write a reply..."
-            placeholderTextColor={mutedColor}
-            value={replyText}
-          />
-          <Button
-            isDisabled={createReplyMutation.isPending || !replyText.trim()}
-            onPress={handleSendReply}
-            size="sm"
+        <View className="border-border border-t bg-surface px-4 py-3">
+          <View
+            className="w-full flex-row items-center gap-2 self-center"
+            style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}
           >
-            {createReplyMutation.isPending ? (
-              <Spinner color="default" size="sm" />
-            ) : (
-              <Button.Label>Reply</Button.Label>
-            )}
-          </Button>
+            <TextInput
+              className="flex-1 rounded-xl border border-border bg-background px-3.5 py-2 text-foreground text-sm"
+              onChangeText={setReplyText}
+              placeholder="Write a reply..."
+              placeholderTextColor={mutedColor}
+              value={replyText}
+            />
+            <Button
+              isDisabled={createReplyMutation.isPending || !replyText.trim()}
+              onPress={handleSendReply}
+              size="sm"
+            >
+              {createReplyMutation.isPending ? (
+                <Spinner color="default" size="sm" />
+              ) : (
+                <Button.Label>Reply</Button.Label>
+              )}
+            </Button>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>

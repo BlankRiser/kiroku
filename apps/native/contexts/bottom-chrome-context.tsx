@@ -24,7 +24,9 @@ interface BottomChromeContextValue {
   chromeProgress: SharedValue<number>;
   handleScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   isChromeVisible: boolean;
+  setTabBarRowHeight: (height: number) => void;
   showChrome: () => void;
+  tabBarRowHeight: number;
 }
 
 const BottomChromeContext = createContext<BottomChromeContextValue | undefined>(
@@ -38,6 +40,7 @@ export function BottomChromeProvider({
 }) {
   const chromeProgress = useSharedValue(1);
   const [isChromeVisible, setIsChromeVisible] = useState(true);
+  const [tabBarRowHeight, setTabBarRowHeight] = useState(58);
   const isVisibleRef = useRef(true);
   const lastScrollYRef = useRef(0);
 
@@ -101,10 +104,12 @@ export function BottomChromeProvider({
     () => ({
       chromeProgress,
       isChromeVisible,
+      tabBarRowHeight,
+      setTabBarRowHeight,
       showChrome,
       handleScroll,
     }),
-    [chromeProgress, isChromeVisible, showChrome, handleScroll]
+    [chromeProgress, isChromeVisible, tabBarRowHeight, showChrome, handleScroll]
   );
 
   return (

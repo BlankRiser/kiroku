@@ -4,7 +4,13 @@ import { Tabs, useRouter } from "expo-router";
 import { useThemeColor } from "heroui-native";
 import type { ComponentProps } from "react";
 import { useCallback } from "react";
-import { Platform, Pressable, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,6 +19,7 @@ import {
   useBottomChrome,
 } from "@/contexts/bottom-chrome-context";
 import { emitOpenMemoComposer } from "@/lib/memo-compose-events";
+import { useResponsive } from "@/lib/use-responsive";
 
 type RouterTabBarProps = Parameters<
   NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
@@ -55,10 +62,12 @@ const TAB_ROUTES: Record<
 function FloatingTabItem({
   route,
   isFocused,
+  showLabel,
   onNavigate,
 }: {
   route: TabRouteInfo;
   isFocused: boolean;
+  showLabel: boolean;
   onNavigate: (href: "/(tabs)" | "/(tabs)/tasks" | "/(tabs)/settings") => void;
 }) {
   const foregroundColor = useThemeColor("foreground");
@@ -86,7 +95,7 @@ function FloatingTabItem({
       accessibilityLabel={meta.label}
       accessibilityRole="tab"
       accessibilityState={isFocused ? { selected: true } : {}}
-      className={`h-11 flex-1 items-center justify-center rounded-full ${
+      className={`h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full px-2 ${
         isFocused ? "bg-default" : "bg-transparent"
       }`}
       onPress={handlePress}
@@ -96,6 +105,16 @@ function FloatingTabItem({
         name={isFocused ? meta.active : meta.inactive}
         size={22}
       />
+      {showLabel ? (
+        <Text
+          className={`font-medium text-sm ${
+            isFocused ? "text-foreground" : "text-muted"
+          }`}
+          numberOfLines={1}
+        >
+          {meta.label}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -104,7 +123,19 @@ function FloatingPillTabBar({ state }: RouterTabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const accentForegroundColor = useThemeColor("accent-foreground");
-  const { chromeProgress, isChromeVisible, showChrome } = useBottomChrome();
+  const { chromeProgress, isChromeVisible, setTabBarRowHeight, showChrome } =
+    useBottomChrome();
+  const { isTablet } = useResponsive();
+
+  const handleRowLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const nextHeight = Math.ceil(event.nativeEvent.layout.height);
+      if (nextHeight > 0) {
+        setTabBarRowHeight(nextHeight);
+      }
+    },
+    [setTabBarRowHeight]
+  );
 
   const activeRouteName = state.routes[state.index]?.name;
 
@@ -138,44 +169,53 @@ function FloatingPillTabBar({ state }: RouterTabBarProps) {
 
   return (
     <Animated.View
-      className="absolute right-0 bottom-0 left-0 flex-row items-center gap-3 px-5"
+      className="absolute right-0 bottom-0 left-0 items-center px-5"
       pointerEvents={isChromeVisible ? "box-none" : "none"}
       style={[{ paddingBottom: Math.max(insets.bottom, 12) }, animatedStyle]}
     >
       <View
-        className="flex-1 flex-row items-center gap-1 rounded-full border border-border bg-surface p-1"
-        style={{
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.14,
-          shadowRadius: 20,
-          elevation: 8,
-        }}
+        className="w-full flex-row items-center gap-3"
+        onLayout={handleRowLayout}
+        style={isTablet ? { maxWidth: 520 } : undefined}
       >
-        {state.routes.map((route, index) => (
-          <FloatingTabItem
-            isFocused={state.index === index}
-            key={route.key}
-            onNavigate={handleNavigate}
-            route={route}
-          />
-        ))}
-      </View>
+        <View
+          className="flex-1 flex-row items-center gap-1 rounded-full border border-border bg-surface p-1"
+          style={{
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.14,
+            shadowRadius: 20,
+            elevation: 8,
+          }}
+        >
+          {state.routes.map((route, index) => (
+            <FloatingTabItem
+              isFocused={state.index === index}
+              key={route.key}
+              onNavigate={handleNavigate}
+              route={route}
+              showLabel={isTablet}
+            />
+          ))}
+        </View>
 
-      <Pressable
-        accessibilityLabel="New memo"
-        className="h-12 w-12 items-center justify-center rounded-full bg-accent active:opacity-85"
-        onPress={handleComposePress}
-        style={{
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.2,
-          shadowRadius: 16,
-          elevation: 8,
-        }}
-      >
-        <Ionicons color={accentForegroundColor} name="add" size={24} />
-      </Pressable>
+        <Pressable
+          accessibilityHint="Opens the new memo composer"
+          accessibilityLabel="New memo"
+          accessibilityRole="button"
+          className="h-12 w-12 items-center justify-center rounded-full bg-accent active:opacity-85"
+          onPress={handleComposePress}
+          style={{
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.2,
+            shadowRadius: 16,
+            elevation: 8,
+          }}
+        >
+          <Ionicons color={accentForegroundColor} name="add" size={24} />
+        </Pressable>
+      </View>
     </Animated.View>
   );
 }

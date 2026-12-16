@@ -82,7 +82,10 @@ function AccountSettingsContent({
 
   return (
     <Container className="p-5" contentContainerStyle={{ paddingBottom: 112 }}>
-      <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
+      <Text
+        accessibilityRole="header"
+        className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+      >
         Profile
       </Text>
       <Surface
@@ -120,12 +123,17 @@ function AccountSettingsContent({
         </View>
       </Surface>
 
-      <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
+      <Text
+        accessibilityRole="header"
+        className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+      >
         Session
       </Text>
       <View className="overflow-hidden rounded-xl border border-border bg-surface">
         <Pressable
-          className="flex-row items-center gap-3 px-4 py-3.5 active:opacity-70"
+          accessibilityLabel={`Sign Out of ${email || "this account"}`}
+          accessibilityRole="button"
+          className="min-h-12 flex-row items-center gap-3 px-4 py-3.5 active:opacity-70"
           onPress={handleSignOut}
         >
           <Ionicons color={dangerColor} name="log-out-outline" size={20} />

@@ -48,7 +48,14 @@ export function TagBadge({
 
   if (onPress || onPressId) {
     return (
-      <Pressable className="active:opacity-70" onPress={handlePress}>
+      <Pressable
+        accessibilityLabel={`Tag ${name}`}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
+        className="active:opacity-70"
+        hitSlop={6}
+        onPress={handlePress}
+      >
         {content}
       </Pressable>
     );

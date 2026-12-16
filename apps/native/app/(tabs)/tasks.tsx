@@ -6,10 +6,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Container } from "@/components/container";
 import { useServer } from "@/contexts/server-context";
+import { useResponsive } from "@/lib/use-responsive";
 import type { ServerOrpc } from "@/utils/orpc";
 
 function TasksTabContent({ orpc }: { orpc: ServerOrpc }) {
   const insets = useSafeAreaInsets();
+  const { horizontalPadding } = useResponsive();
   const mutedColor = useThemeColor("muted");
   const accentColor = useThemeColor("accent");
   const dangerColor = useThemeColor("danger");
@@ -22,12 +24,15 @@ function TasksTabContent({ orpc }: { orpc: ServerOrpc }) {
       className="bg-background"
       contentContainerStyle={{
         paddingTop: insets.top + 12,
-        paddingHorizontal: 20,
+        paddingHorizontal: horizontalPadding,
         paddingBottom: 112,
       }}
     >
       <View className="mb-5 flex-row items-end justify-between">
-        <Text className="font-bold text-3xl text-foreground tracking-tight">
+        <Text
+          accessibilityRole="header"
+          className="font-bold text-3xl text-foreground tracking-tight"
+        >
           Tasks
         </Text>
         {todos.length > 0 ? (
@@ -76,7 +81,9 @@ function TasksTabContent({ orpc }: { orpc: ServerOrpc }) {
             const isCompleted = todo.status === "completed";
             return (
               <View
-                className={`flex-row items-center gap-3 px-4 py-3.5 ${
+                accessibilityLabel={`${todo.title}, ${isCompleted ? "completed" : "pending"}`}
+                accessible
+                className={`min-h-12 flex-row items-center gap-3 px-4 py-3.5 ${
                   index < todos.length - 1 ? "border-border border-b" : ""
                 }`}
                 key={todo.id}

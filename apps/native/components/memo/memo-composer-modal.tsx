@@ -1,9 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { MemoItem, TagItem } from "@kiroku/shared/schemas/memo";
+import { openBrowserAsync } from "expo-web-browser";
 import { Button, Spinner, useThemeColor } from "heroui-native";
 import { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -14,10 +16,88 @@ import {
 } from "react-native";
 
 import { TagBadge } from "@/components/memo/tag-badge";
+import type {
+  ComposerAttachment,
+  MemoComposerDraft,
+} from "@/lib/memo-compose-events";
+import { useResponsive } from "@/lib/use-responsive";
+
+function getAttachmentIcon(mimeType: string): keyof typeof Ionicons.glyphMap {
+  if (mimeType.startsWith("image/")) {
+    return "image-outline";
+  }
+  if (mimeType.startsWith("video/")) {
+    return "videocam-outline";
+  }
+  if (mimeType === "application/pdf" || mimeType.startsWith("text/")) {
+    return "document-text-outline";
+  }
+  return "attach-outline";
+}
+
+function AttachmentRow({
+  attachment,
+  onPreview,
+  onRemove,
+}: {
+  attachment: ComposerAttachment;
+  onPreview: (url: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  const foregroundColor = useThemeColor("foreground");
+  const mutedColor = useThemeColor("muted");
+
+  const handlePreview = useCallback(() => {
+    onPreview(attachment.url);
+  }, [attachment.url, onPreview]);
+
+  const handleRemove = useCallback(() => {
+    onRemove(attachment.id);
+  }, [attachment.id, onRemove]);
+
+  return (
+    <View className="flex-row items-center gap-2 rounded-xl border border-border bg-surface p-2.5">
+      <Pressable
+        accessibilityHint="Opens file in preview"
+        accessibilityLabel={`Preview ${attachment.filename}`}
+        accessibilityRole="button"
+        className="min-h-10 flex-1 flex-row items-center gap-3 active:opacity-75"
+        onPress={handlePreview}
+      >
+        <View className="h-10 w-10 items-center justify-center rounded-lg bg-default">
+          <Ionicons
+            color={foregroundColor}
+            name={getAttachmentIcon(attachment.mimeType)}
+            size={20}
+          />
+        </View>
+        <View className="flex-1">
+          <Text
+            className="font-medium text-foreground text-sm"
+            numberOfLines={1}
+          >
+            {attachment.filename}
+          </Text>
+          <Text className="text-muted text-xs">Tap to preview</Text>
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityLabel={`Remove ${attachment.filename}`}
+        accessibilityRole="button"
+        className="min-h-10 min-w-10 items-center justify-center p-1.5 active:opacity-70"
+        hitSlop={8}
+        onPress={handleRemove}
+      >
+        <Ionicons color={mutedColor} name="close-circle" size={20} />
+      </Pressable>
+    </View>
+  );
+}
 
 export function MemoComposerModal({
   visible,
   editingMemo,
+  initialDraft,
   tags,
   defaultTagId,
   defaultPrivate,
@@ -27,6 +107,7 @@ export function MemoComposerModal({
 }: {
   visible: boolean;
   editingMemo: MemoItem | null;
+  initialDraft?: MemoComposerDraft | null;
   tags: readonly TagItem[];
   defaultTagId: string | null;
   defaultPrivate: boolean;
@@ -41,8 +122,10 @@ export function MemoComposerModal({
   const foregroundColor = useThemeColor("foreground");
   const mutedColor = useThemeColor("muted");
   const accentColor = useThemeColor("accent");
+  const { contentMaxWidth } = useResponsive();
 
   const [content, setContent] = useState("");
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [isPrivate, setIsPrivate] = useState(defaultPrivate);
 
@@ -52,14 +135,23 @@ export function MemoComposerModal({
     }
     if (editingMemo) {
       setContent(editingMemo.content);
+      setAttachments([]);
       setSelectedTagIds(editingMemo.tagIds);
       setIsPrivate(editingMemo.isPrivate);
+    } else if (initialDraft) {
+      const draftTagId =
+        initialDraft.tagId === undefined ? defaultTagId : initialDraft.tagId;
+      setContent(initialDraft.content);
+      setAttachments(initialDraft.attachments ?? []);
+      setSelectedTagIds(draftTagId ? [draftTagId] : []);
+      setIsPrivate(initialDraft.isPrivate ?? defaultPrivate);
     } else {
       setContent("");
+      setAttachments([]);
       setSelectedTagIds(defaultTagId ? [defaultTagId] : []);
       setIsPrivate(defaultPrivate);
     }
-  }, [visible, editingMemo, defaultTagId, defaultPrivate]);
+  }, [visible, editingMemo, initialDraft, defaultTagId, defaultPrivate]);
 
   const handleToggleTag = useCallback((tagId: string) => {
     setSelectedTagIds((prev) =>
@@ -82,17 +174,39 @@ export function MemoComposerModal({
     setIsPrivate((prev) => !prev);
   }, []);
 
+  const handlePreviewAttachment = useCallback(async (url: string) => {
+    try {
+      await openBrowserAsync(url);
+    } catch {
+      try {
+        await Linking.openURL(url);
+      } catch {
+        // Ignore open URL failures
+      }
+    }
+  }, []);
+
+  const handleRemoveAttachment = useCallback((id: string) => {
+    setAttachments((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const canSave = content.trim().length > 0 || attachments.length > 0;
+
   const handleSave = useCallback(async () => {
     const trimmed = content.trim();
-    if (!trimmed) {
+    const attachmentLines = attachments.map((item) => item.url);
+    const combinedContent = [trimmed, ...attachmentLines]
+      .filter(Boolean)
+      .join("\n\n");
+    if (!combinedContent) {
       return;
     }
     await onSubmit({
-      content: trimmed,
+      content: combinedContent,
       tagIds: selectedTagIds,
       isPrivate,
     });
-  }, [content, isPrivate, onSubmit, selectedTagIds]);
+  }, [attachments, content, isPrivate, onSubmit, selectedTagIds]);
 
   return (
     <Modal
@@ -105,28 +219,51 @@ export function MemoComposerModal({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1 bg-background"
       >
-        <View className="flex-row items-center justify-between border-border border-b px-4 py-3.5">
-          <Pressable className="px-1 py-1 active:opacity-70" onPress={onClose}>
-            <Text className="text-base text-muted">Cancel</Text>
-          </Pressable>
-          <Text className="font-semibold text-base text-foreground">
-            {editingMemo ? "Edit Memo" : "New Memo"}
-          </Text>
-          <Button
-            isDisabled={isSaving || !content.trim()}
-            onPress={handleSave}
-            size="sm"
+        <View className="border-border border-b px-4 py-3.5">
+          <View
+            className="w-full flex-row items-center justify-between self-center"
+            style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}
           >
-            {isSaving ? (
-              <Spinner color="default" size="sm" />
-            ) : (
-              <Button.Label>{editingMemo ? "Save" : "Post"}</Button.Label>
-            )}
-          </Button>
+            <Pressable
+              accessibilityLabel="Cancel"
+              accessibilityRole="button"
+              className="min-h-10 justify-center px-1 py-1 active:opacity-70"
+              hitSlop={8}
+              onPress={onClose}
+            >
+              <Text className="text-base text-muted">Cancel</Text>
+            </Pressable>
+            <Text
+              accessibilityRole="header"
+              className="font-semibold text-base text-foreground"
+            >
+              {editingMemo ? "Edit Memo" : "New Memo"}
+            </Text>
+            <Button
+              isDisabled={isSaving || !canSave}
+              onPress={handleSave}
+              size="sm"
+            >
+              {isSaving ? (
+                <Spinner color="default" size="sm" />
+              ) : (
+                <Button.Label>Save</Button.Label>
+              )}
+            </Button>
+          </View>
         </View>
 
         <ScrollView
           className="flex-1 px-4 pt-4"
+          contentContainerStyle={
+            contentMaxWidth
+              ? {
+                  width: "100%",
+                  maxWidth: contentMaxWidth,
+                  alignSelf: "center",
+                }
+              : undefined
+          }
           keyboardShouldPersistTaps="handled"
         >
           <TextInput
@@ -159,35 +296,71 @@ export function MemoComposerModal({
               </View>
             </View>
           ) : null}
+
+          {attachments.length > 0 ? (
+            <View className="mt-4 border-border border-t pt-3 pb-4">
+              <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
+                Attachments ({attachments.length})
+              </Text>
+              <View className="gap-2">
+                {attachments.map((attachment) => (
+                  <AttachmentRow
+                    attachment={attachment}
+                    key={attachment.id}
+                    onPreview={handlePreviewAttachment}
+                    onRemove={handleRemoveAttachment}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
         </ScrollView>
 
-        <View className="flex-row items-center justify-between border-border border-t bg-surface px-4 py-2.5">
-          <View className="flex-row items-center gap-3">
-            <Pressable
-              className="flex-row items-center gap-1.5 rounded-lg bg-default px-2.5 py-1.5 active:opacity-70"
-              onPress={handleInsertCheckbox}
-            >
-              <Ionicons
-                color={foregroundColor}
-                name="checkbox-outline"
-                size={16}
-              />
-              <Text className="font-medium text-foreground text-xs">Task</Text>
-            </Pressable>
+        <View className="border-border border-t bg-surface px-4 py-2.5">
+          <View
+            className="w-full flex-row items-center justify-between self-center"
+            style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}
+          >
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                accessibilityLabel="Insert task checkbox"
+                accessibilityRole="button"
+                className="min-h-10 flex-row items-center gap-1.5 rounded-lg bg-default px-3 py-1.5 active:opacity-70"
+                hitSlop={6}
+                onPress={handleInsertCheckbox}
+              >
+                <Ionicons
+                  color={foregroundColor}
+                  name="checkbox-outline"
+                  size={16}
+                />
+                <Text className="font-medium text-foreground text-xs">
+                  Task
+                </Text>
+              </Pressable>
 
-            <Pressable
-              className="flex-row items-center gap-1.5 rounded-lg bg-default px-2.5 py-1.5 active:opacity-70"
-              onPress={handleTogglePrivate}
-            >
-              <Ionicons
-                color={isPrivate ? accentColor : mutedColor}
-                name={isPrivate ? "lock-closed" : "lock-open-outline"}
-                size={16}
-              />
-              <Text className="font-medium text-foreground text-xs">
-                {isPrivate ? "Private" : "Public"}
-              </Text>
-            </Pressable>
+              <Pressable
+                accessibilityLabel={
+                  isPrivate
+                    ? "Private memo, tap to make public"
+                    : "Public memo, tap to make private"
+                }
+                accessibilityRole="switch"
+                accessibilityState={{ checked: isPrivate }}
+                className="min-h-10 flex-row items-center gap-1.5 rounded-lg bg-default px-3 py-1.5 active:opacity-70"
+                hitSlop={6}
+                onPress={handleTogglePrivate}
+              >
+                <Ionicons
+                  color={isPrivate ? accentColor : mutedColor}
+                  name={isPrivate ? "lock-closed" : "lock-open-outline"}
+                  size={16}
+                />
+                <Text className="font-medium text-foreground text-xs">
+                  {isPrivate ? "Private" : "Public"}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>

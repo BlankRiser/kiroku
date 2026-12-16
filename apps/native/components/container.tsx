@@ -9,12 +9,15 @@ import {
 import Animated, { type AnimatedProps } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useResponsive } from "@/lib/use-responsive";
+
 const AnimatedView = Animated.createAnimatedComponent(View);
 
 type Props = AnimatedProps<ViewProps> & {
   className?: string;
   contentContainerStyle?: ScrollViewProps["contentContainerStyle"];
   isScrollable?: boolean;
+  maxWidth?: number | false;
   scrollViewProps?: Omit<ScrollViewProps, "contentContainerStyle">;
 };
 
@@ -23,10 +26,14 @@ export function Container({
   className,
   contentContainerStyle,
   isScrollable = true,
+  maxWidth,
   scrollViewProps,
   ...props
 }: PropsWithChildren<Props>) {
   const insets = useSafeAreaInsets();
+  const { contentMaxWidth } = useResponsive();
+  const resolvedMaxWidth =
+    maxWidth === false ? undefined : (maxWidth ?? contentMaxWidth);
 
   return (
     <AnimatedView
@@ -43,10 +50,35 @@ export function Container({
           keyboardShouldPersistTaps="handled"
           {...scrollViewProps}
         >
-          {children}
+          {resolvedMaxWidth ? (
+            <View
+              style={{
+                width: "100%",
+                maxWidth: resolvedMaxWidth,
+                alignSelf: "center",
+              }}
+            >
+              {children}
+            </View>
+          ) : (
+            children
+          )}
         </ScrollView>
       ) : (
-        <View className="flex-1">{children}</View>
+        <View
+          className="flex-1"
+          style={
+            resolvedMaxWidth
+              ? {
+                  width: "100%",
+                  maxWidth: resolvedMaxWidth,
+                  alignSelf: "center",
+                }
+              : undefined
+          }
+        >
+          {children}
+        </View>
       )}
     </AnimatedView>
   );

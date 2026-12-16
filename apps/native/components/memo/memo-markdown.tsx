@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { openBrowserAsync } from "expo-web-browser";
 import { useThemeColor } from "heroui-native";
 import { useCallback } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
@@ -8,8 +9,17 @@ const CHECKBOX_REGEX = /^(\s*[-*+]\s+)\[([ xX])\]\s+(.*)$/;
 const BULLET_REGEX = /^(\s*)[-*+]\s+(.*)$/;
 const ORDERED_REGEX = /^(\s*)(\d+)\.\s+(.*)$/;
 const BLOCKQUOTE_REGEX = /^>\s?(.*)$/;
+const URL_SCHEME_REGEX = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
 const INLINE_TOKEN_REGEX =
-  /(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\((https?:\/\/[^)]+)\)|https?:\/\/[^\s<>()]+)/g;
+  /(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\(([^)\s]+)\)|https?:\/\/[^\s<>()]+)/g;
+
+function normalizeLinkUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || URL_SCHEME_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+  return `https://${trimmed}`;
+}
 
 function InlineLink({
   url,
@@ -20,12 +30,25 @@ function InlineLink({
   label: string;
   accentColor: string;
 }) {
-  const handlePress = useCallback(() => {
-    Linking.openURL(url).catch(() => undefined);
+  const handlePress = useCallback(async () => {
+    const targetUrl = normalizeLinkUrl(url);
+    if (!targetUrl) {
+      return;
+    }
+    try {
+      await openBrowserAsync(targetUrl);
+    } catch {
+      try {
+        await Linking.openURL(targetUrl);
+      } catch {
+        // Ignore open URL failures
+      }
+    }
   }, [url]);
 
   return (
     <Text
+      accessibilityRole="link"
       className="underline"
       onPress={handlePress}
       style={{ color: accentColor }}

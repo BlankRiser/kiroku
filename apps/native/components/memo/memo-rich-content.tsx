@@ -19,6 +19,7 @@ import {
   getMediaFilenameFromUrl,
 } from "@kiroku/shared/utils/urls";
 import { useQuery } from "@tanstack/react-query";
+import { openBrowserAsync } from "expo-web-browser";
 import { useThemeColor } from "heroui-native";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -40,8 +41,16 @@ import {
 
 const MAX_CROPPED_HEIGHT = 280;
 
-function openExternalUrl(url: string) {
-  Linking.openURL(url).catch(() => undefined);
+async function openExternalUrl(url: string) {
+  try {
+    await openBrowserAsync(url);
+  } catch {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      // Ignore open URL failures
+    }
+  }
 }
 
 function MediaItem({ url }: { url: string }) {
@@ -513,6 +522,41 @@ function WebLinkPreviewCard({
   );
 }
 
+function FileAttachmentCard({ url }: { url: string }) {
+  const foregroundColor = useThemeColor("foreground");
+  const mutedColor = useThemeColor("muted");
+  const filename = getMediaFilenameFromUrl(url) || "File attachment";
+
+  const handlePress = useCallback(() => {
+    openExternalUrl(url);
+  }, [url]);
+
+  return (
+    <Pressable
+      accessibilityHint="Opens file in preview"
+      accessibilityLabel={`Preview ${filename}`}
+      accessibilityRole="button"
+      className="mt-2.5 min-h-12 flex-row items-center gap-3 rounded-xl border border-border bg-default/60 p-3 active:opacity-75"
+      onPress={handlePress}
+    >
+      <View className="h-10 w-10 items-center justify-center rounded-lg bg-surface">
+        <Ionicons
+          color={foregroundColor}
+          name="document-text-outline"
+          size={20}
+        />
+      </View>
+      <View className="flex-1">
+        <Text className="font-medium text-foreground text-sm" numberOfLines={1}>
+          {filename}
+        </Text>
+        <Text className="text-muted text-xs">Tap to preview file</Text>
+      </View>
+      <Ionicons color={mutedColor} name="open-outline" size={16} />
+    </Pressable>
+  );
+}
+
 function PreviewCardByKind({
   url,
   kind,
@@ -529,6 +573,9 @@ function PreviewCardByKind({
   }
   if (kind === "video") {
     return <VideoAttachmentCard url={url} />;
+  }
+  if (kind === "file") {
+    return <FileAttachmentCard url={url} />;
   }
   if (kind === "youtube") {
     return <YouTubeCard preview={preview} url={url} />;

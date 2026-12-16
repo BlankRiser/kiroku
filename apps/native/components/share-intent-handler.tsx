@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import {
   type ShareIntent,
   type ShareIntentFile,
@@ -10,6 +10,10 @@ import { Platform } from "react-native";
 
 import { useServer } from "@/contexts/server-context";
 import type { ServerAuthClient } from "@/lib/auth-client";
+import {
+  type ComposerAttachment,
+  emitOpenMemoComposer,
+} from "@/lib/memo-compose-events";
 import type { ServerOrpc } from "@/utils/orpc";
 
 interface UploadResponse {
@@ -21,6 +25,41 @@ interface UploadResponse {
 
 const DEFAULT_MAX_UPLOAD_MB = 15;
 
+function normalizeNativeFileUri(path: string): string {
+  if (path.startsWith("/")) {
+    return `file://${path}`;
+  }
+  return path;
+}
+
+function uploadViaXhr({
+  url,
+  headers,
+  formData,
+}: {
+  url: string;
+  headers: Record<string, string>;
+  formData: FormData;
+}): Promise<{ ok: boolean; text: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    for (const [key, value] of Object.entries(headers)) {
+      xhr.setRequestHeader(key, value);
+    }
+    xhr.onload = () => {
+      resolve({
+        ok: xhr.status >= 200 && xhr.status < 300,
+        text: xhr.responseText ?? "",
+      });
+    };
+    xhr.onerror = () => {
+      reject(new Error("Network error while uploading shared file"));
+    };
+    xhr.send(formData);
+  });
+}
+
 async function uploadSharedFile({
   serverUrl,
   authClient,
@@ -31,7 +70,7 @@ async function uploadSharedFile({
   authClient: ServerAuthClient;
   file: ShareIntentFile;
   maxUploadSizeMb: number;
-}): Promise<string> {
+}): Promise<ComposerAttachment> {
   const maxBytes = maxUploadSizeMb * 1024 * 1024;
   if (typeof file.size === "number" && file.size > maxBytes) {
     throw new Error(
@@ -39,39 +78,63 @@ async function uploadSharedFile({
     );
   }
 
-  const formData = new FormData();
-  formData.append("file", {
-    uri: file.path,
-    name: file.fileName || "attachment",
-    type: file.mimeType || "application/octet-stream",
-  } as unknown as Blob);
+  const filename = file.fileName || "attachment";
+  const mimeType = file.mimeType || "application/octet-stream";
+  const uploadUrl = `${serverUrl}/api/uploads`;
 
-  const headers: Record<string, string> = {};
-  if (Platform.OS !== "web") {
+  let responseOk = false;
+  let payload: UploadResponse = {};
+
+  if (Platform.OS === "web") {
+    const fileResponse = await globalThis.fetch(file.path);
+    const blob = await fileResponse.blob();
+    const formData = new FormData();
+    formData.append("file", blob, filename);
+
+    const response = await globalThis.fetch(uploadUrl, {
+      method: "POST",
+      body: formData,
+      credentials: "include",
+    });
+    responseOk = response.ok;
+    payload = (await response.json()) as UploadResponse;
+  } else {
+    const formData = new FormData();
+    formData.append("file", {
+      uri: normalizeNativeFileUri(file.path),
+      name: filename,
+      type: mimeType,
+    } as unknown as Blob);
+
+    const headers: Record<string, string> = {};
     const cookies = await authClient.getCookie();
     if (cookies) {
       headers.Cookie = cookies;
     }
+
+    const result = await uploadViaXhr({
+      url: uploadUrl,
+      headers,
+      formData,
+    });
+    responseOk = result.ok;
+    if (result.text) {
+      payload = JSON.parse(result.text) as UploadResponse;
+    }
   }
 
-  const response = await globalThis.fetch(`${serverUrl}/api/uploads`, {
-    method: "POST",
-    headers,
-    body: formData,
-    credentials: Platform.OS === "web" ? "include" : "omit",
-  });
-
-  const payload = (await response.json()) as UploadResponse;
-  if (!(response.ok && payload.url)) {
+  if (!(responseOk && payload.url)) {
     throw new Error(payload.error || "Could not upload shared file");
   }
 
-  const filename = payload.filename || file.fileName || "attachment";
-  const mimeType = payload.mimeType || file.mimeType || "";
-  if (mimeType.startsWith("image/")) {
-    return `![${filename}](${payload.url})`;
-  }
-  return `[${filename}](${payload.url})`;
+  const resolvedFilename = payload.filename || filename;
+  const resolvedMimeType = payload.mimeType || mimeType;
+  return {
+    id: `${payload.url}-${resolvedFilename}`,
+    url: payload.url,
+    filename: resolvedFilename,
+    mimeType: resolvedMimeType,
+  };
 }
 
 async function fetchShareMemoDefaults(orpc: ServerOrpc) {
@@ -92,7 +155,7 @@ async function fetchShareMemoDefaults(orpc: ServerOrpc) {
   }
 }
 
-async function buildSharedMemoContent({
+async function buildSharedMemoDraft({
   shareIntent,
   serverUrl,
   authClient,
@@ -102,7 +165,7 @@ async function buildSharedMemoContent({
   serverUrl: string;
   authClient: ServerAuthClient;
   maxUploadSizeMb: number;
-}): Promise<string> {
+}): Promise<{ attachments: ComposerAttachment[]; content: string }> {
   const contentParts: string[] = [];
   const rawText = shareIntent.text?.trim() ?? "";
   const rawWebUrl = shareIntent.webUrl?.trim() ?? "";
@@ -115,21 +178,24 @@ async function buildSharedMemoContent({
   }
 
   const sharedFiles = shareIntent.files ?? [];
-  if (sharedFiles.length > 0) {
-    const uploadedAttachments = await Promise.all(
-      sharedFiles.map((file) =>
-        uploadSharedFile({
-          serverUrl,
-          authClient,
-          file,
-          maxUploadSizeMb,
-        })
-      )
-    );
-    contentParts.push(...uploadedAttachments);
-  }
+  const attachments =
+    sharedFiles.length > 0
+      ? await Promise.all(
+          sharedFiles.map((file) =>
+            uploadSharedFile({
+              serverUrl,
+              authClient,
+              file,
+              maxUploadSizeMb,
+            })
+          )
+        )
+      : [];
 
-  return contentParts.join("\n\n").trim();
+  return {
+    content: contentParts.join("\n\n").trim(),
+    attachments,
+  };
 }
 
 function AuthenticatedShareIntentProcessor({
@@ -147,7 +213,6 @@ function AuthenticatedShareIntentProcessor({
       resetOnBackground: true,
     });
   const { toast } = useToast();
-  const qc = useQueryClient();
   const isProcessingRef = useRef(false);
 
   useEffect(() => {
@@ -167,27 +232,23 @@ function AuthenticatedShareIntentProcessor({
     async function processShareIntent() {
       try {
         const defaults = await fetchShareMemoDefaults(orpc);
-        const finalContent = await buildSharedMemoContent({
+        const draft = await buildSharedMemoDraft({
           shareIntent,
           serverUrl,
           authClient,
           maxUploadSizeMb: defaults.maxUploadSizeMb,
         });
 
-        if (!finalContent) {
+        if (!draft.content && draft.attachments.length === 0) {
           return;
         }
 
-        await orpc.memos.create.call({
-          content: finalContent,
-          tagIds: defaults.defaultTagId ? [defaults.defaultTagId] : undefined,
+        router.navigate("/(tabs)");
+        emitOpenMemoComposer({
+          content: draft.content,
+          attachments: draft.attachments,
+          tagId: defaults.defaultTagId,
           isPrivate: defaults.defaultMemoPrivate,
-        });
-
-        await qc.invalidateQueries();
-        toast.show({
-          variant: "success",
-          label: "Saved to Kiroku",
         });
       } catch (err) {
         toast.show({
@@ -195,7 +256,7 @@ function AuthenticatedShareIntentProcessor({
           label:
             err instanceof Error
               ? err.message
-              : "Could not save shared content",
+              : "Could not process shared content",
         });
       } finally {
         isProcessingRef.current = false;
@@ -208,7 +269,6 @@ function AuthenticatedShareIntentProcessor({
     authClient,
     hasShareIntent,
     orpc,
-    qc,
     resetShareIntent,
     serverUrl,
     session?.user,

@@ -10,6 +10,7 @@ import { useCallback } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 import { TagBadge } from "@/components/memo/tag-badge";
+import { useResponsive } from "@/lib/use-responsive";
 
 export const STATUS_OPTIONS: readonly { id: MemoStatus; label: string }[] = [
   { id: "active", label: "Active" },
@@ -55,7 +56,10 @@ function StatusSegmentButton({
 
   return (
     <Pressable
-      className={`flex-1 items-center rounded-lg py-2 ${
+      accessibilityLabel={label}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isActive }}
+      className={`min-h-10 flex-1 items-center justify-center rounded-lg py-2 ${
         isActive ? "bg-accent" : "bg-transparent"
       }`}
       onPress={handlePress}
@@ -88,11 +92,15 @@ function SheetFilterPill<T extends string>({
 
   return (
     <Pressable
-      className={`rounded-full border px-3 py-1.5 ${
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isActive }}
+      className={`min-h-9 justify-center rounded-full border px-3 py-1.5 ${
         isActive
           ? "border-accent bg-accent"
           : "border-border bg-default/50 active:opacity-70"
       }`}
+      hitSlop={4}
       onPress={handlePress}
     >
       <Text
@@ -140,6 +148,7 @@ export function MemoFiltersSheet({
   onResetAll: () => void;
 }) {
   const mutedColor = useThemeColor("muted");
+  const { isTablet, modalMaxWidth } = useResponsive();
 
   const handleEmptyTrash = useCallback(() => {
     onEmptyTrash();
@@ -153,22 +162,37 @@ export function MemoFiltersSheet({
       transparent
       visible={visible}
     >
-      <Pressable className="flex-1 justify-end bg-black/45" onPress={onClose}>
+      <Pressable
+        className={`flex-1 bg-black/45 ${
+          isTablet ? "items-center justify-center px-6" : "justify-end"
+        }`}
+        onPress={onClose}
+      >
         <Pressable
-          className="max-h-[82%] rounded-t-3xl border-border border-t bg-surface px-5 pt-3 pb-8"
+          className={`max-h-[82%] w-full border-border bg-surface px-5 pt-3 pb-6 ${
+            isTablet ? "rounded-3xl border" : "rounded-t-3xl border-t pb-8"
+          }`}
           onPress={undefined}
+          style={modalMaxWidth ? { maxWidth: modalMaxWidth } : undefined}
         >
-          <View className="mb-3 items-center">
-            <View className="h-1 w-10 rounded-full bg-border" />
-          </View>
+          {isTablet ? null : (
+            <View className="mb-3 items-center">
+              <View className="h-1 w-10 rounded-full bg-border" />
+            </View>
+          )}
 
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="font-semibold text-foreground text-lg">
+            <Text
+              accessibilityRole="header"
+              className="font-semibold text-foreground text-lg"
+            >
               View & Filters
             </Text>
             <Pressable
               accessibilityLabel="Close filters"
-              className="p-1 active:opacity-70"
+              accessibilityRole="button"
+              className="min-h-10 min-w-10 items-center justify-center p-1 active:opacity-70"
+              hitSlop={8}
               onPress={onClose}
             >
               <Ionicons color={mutedColor} name="close" size={20} />

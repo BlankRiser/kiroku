@@ -40,8 +40,12 @@ import { PinSheet } from "@/components/memo/pin-sheet";
 import { useBottomChrome } from "@/contexts/bottom-chrome-context";
 import { usePrivacy } from "@/contexts/privacy-context";
 import { useServer } from "@/contexts/server-context";
-import { subscribeOpenMemoComposer } from "@/lib/memo-compose-events";
+import {
+  type MemoComposerDraft,
+  subscribeOpenMemoComposer,
+} from "@/lib/memo-compose-events";
 import type { ServerInstance } from "@/lib/server-store";
+import { useResponsive } from "@/lib/use-responsive";
 import type { ServerOrpc } from "@/utils/orpc";
 
 type TimelineRow =
@@ -131,12 +135,19 @@ function MemosHeader({
   return (
     <View className="mb-3">
       <View className="flex-row items-center justify-between gap-2">
-        <Text className="font-bold text-3xl text-foreground tracking-tight">
+        <Text
+          accessibilityRole="header"
+          className="font-bold text-3xl text-foreground tracking-tight"
+        >
           {title}
         </Text>
 
         <Pressable
-          className="flex-row items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 active:opacity-70"
+          accessibilityHint="Opens server connection settings"
+          accessibilityLabel={`Server ${serverName}, ${isOnline ? "online" : "offline"}`}
+          accessibilityRole="button"
+          className="min-h-9 flex-row items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 active:opacity-70"
+          hitSlop={6}
           onPress={onServerPress}
         >
           <View
@@ -155,7 +166,10 @@ function MemosHeader({
             Filtered by {activeFilterSummary}
           </Text>
           <Pressable
+            accessibilityLabel="Reset filters"
+            accessibilityRole="button"
             className="ml-2 active:opacity-70"
+            hitSlop={10}
             onPress={onClearFilters}
           >
             <Text className="font-medium text-accent text-xs">Reset</Text>
@@ -196,6 +210,7 @@ function BottomSearchFilterDock({
   const accentColor = useThemeColor("accent");
   const accentForegroundColor = useThemeColor("accent-foreground");
   const { chromeProgress, isChromeVisible } = useBottomChrome();
+  const { isTablet } = useResponsive();
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: chromeProgress.value,
@@ -206,15 +221,16 @@ function BottomSearchFilterDock({
 
   return (
     <KeyboardStickyView
-      className="pointer-events-box-none absolute right-0 left-0 px-5"
+      className="pointer-events-box-none absolute right-0 left-0 items-center px-5"
       offset={{ closed: 0, opened: keyboardOpenedOffset }}
       pointerEvents={isChromeVisible ? "box-none" : "none"}
       style={{ bottom: bottomOffset }}
     >
       <Animated.View
-        className="flex-row items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-2"
+        className="w-full flex-row items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-2"
         style={[
           {
+            maxWidth: isTablet ? 640 : undefined,
             shadowColor: "#000",
             shadowOffset: { width: 0, height: 6 },
             shadowOpacity: 0.12,
@@ -226,6 +242,7 @@ function BottomSearchFilterDock({
       >
         <Ionicons color={mutedColor} name="search" size={16} />
         <TextInput
+          accessibilityLabel="Search memos"
           className="flex-1 py-0.5 text-foreground text-sm"
           onChangeText={onSearchChange}
           placeholder="Search memos..."
@@ -236,7 +253,9 @@ function BottomSearchFilterDock({
         {searchInput ? (
           <Pressable
             accessibilityLabel="Clear search"
+            accessibilityRole="button"
             className="p-0.5 active:opacity-70"
+            hitSlop={10}
             onPress={onClearSearch}
           >
             <Ionicons color={mutedColor} name="close-circle" size={17} />
@@ -250,7 +269,9 @@ function BottomSearchFilterDock({
             accessibilityLabel={
               isUnlocked ? "Lock private memos" : "Unlock private memos"
             }
+            accessibilityRole="button"
             className="rounded-full p-1.5 active:opacity-70"
+            hitSlop={8}
             onPress={onPrivacyPress}
           >
             <Ionicons
@@ -263,7 +284,9 @@ function BottomSearchFilterDock({
 
         <Pressable
           accessibilityLabel="Open view and filters"
+          accessibilityRole="button"
           className="flex-row items-center gap-1.5 rounded-full px-2 py-1 active:opacity-70"
+          hitSlop={8}
           onPress={onOpenFilters}
           style={showBadge ? { backgroundColor: accentColor } : undefined}
         >
@@ -298,7 +321,8 @@ function MemosTabContent({
   const { toast } = useToast();
   const { hasPin, isUnlocked, privateMemoCount, lock, requestUnlock } =
     usePrivacy();
-  const { handleScroll } = useBottomChrome();
+  const { handleScroll, tabBarRowHeight } = useBottomChrome();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
 
   const accentColor = useThemeColor("accent");
   const foregroundColor = useThemeColor("foreground");
@@ -313,6 +337,9 @@ function MemosTabContent({
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [composerDraft, setComposerDraft] = useState<MemoComposerDraft | null>(
+    null
+  );
   const [editingMemo, setEditingMemo] = useState<MemoItem | null>(null);
   const [actionsMemo, setActionsMemo] = useState<MemoItem | null>(null);
   const [threadMemo, setThreadMemo] = useState<MemoItem | null>(null);
@@ -326,8 +353,9 @@ function MemosTabContent({
 
   useEffect(
     () =>
-      subscribeOpenMemoComposer(() => {
+      subscribeOpenMemoComposer((draft) => {
         setEditingMemo(null);
+        setComposerDraft(draft ?? null);
         setComposerOpen(true);
       }),
     []
@@ -474,6 +502,7 @@ function MemosTabContent({
 
   const handleCloseComposer = useCallback(() => {
     setComposerOpen(false);
+    setComposerDraft(null);
     setEditingMemo(null);
   }, []);
 
@@ -600,11 +629,25 @@ function MemosTabContent({
 
   const renderTimelineItem = useCallback(
     ({ item }: { item: TimelineRow }) => {
+      const containerStyle = contentMaxWidth
+        ? {
+            width: "100%" as const,
+            maxWidth: contentMaxWidth,
+            alignSelf: "center" as const,
+          }
+        : undefined;
+
       if (item.type === "pinned-header") {
         return (
-          <View className="mt-2 mb-2 flex-row items-center gap-1.5 px-1">
+          <View
+            className="mt-2 mb-2 flex-row items-center gap-1.5 px-1"
+            style={containerStyle}
+          >
             <Ionicons color={accentColor} name="pin" size={13} />
-            <Text className="font-semibold text-muted text-xs uppercase tracking-wider">
+            <Text
+              accessibilityRole="header"
+              className="font-semibold text-muted text-xs uppercase tracking-wider"
+            >
               Pinned ({item.count})
             </Text>
           </View>
@@ -613,8 +656,14 @@ function MemosTabContent({
 
       if (item.type === "date") {
         return (
-          <View className="mt-3 mb-2 flex-row items-center justify-between px-1">
-            <Text className="font-semibold text-muted text-xs uppercase tracking-wider">
+          <View
+            className="mt-3 mb-2 flex-row items-center justify-between px-1"
+            style={containerStyle}
+          >
+            <Text
+              accessibilityRole="header"
+              className="font-semibold text-muted text-xs uppercase tracking-wider"
+            >
               {item.label}
             </Text>
             <Text className="text-muted text-xs">{item.count}</Text>
@@ -623,23 +672,26 @@ function MemosTabContent({
       }
 
       return (
-        <MemoItemCard
-          displayLength={memoDisplayLength}
-          linkPreviewStyle={linkPreviewStyle}
-          memoItem={item.memo}
-          onOpenActions={setActionsMemo}
-          onOpenThread={setThreadMemo}
-          onTagPress={handleToggleTagFilter}
-          onToggleCheckbox={handleToggleCheckbox}
-          onUnlockRequest={requestUnlock}
-          previewLayout={memoPreviewLayout}
-          selectedTagIds={selectedTagIds}
-          tagsById={tagsById}
-        />
+        <View style={containerStyle}>
+          <MemoItemCard
+            displayLength={memoDisplayLength}
+            linkPreviewStyle={linkPreviewStyle}
+            memoItem={item.memo}
+            onOpenActions={setActionsMemo}
+            onOpenThread={setThreadMemo}
+            onTagPress={handleToggleTagFilter}
+            onToggleCheckbox={handleToggleCheckbox}
+            onUnlockRequest={requestUnlock}
+            previewLayout={memoPreviewLayout}
+            selectedTagIds={selectedTagIds}
+            tagsById={tagsById}
+          />
+        </View>
       );
     },
     [
       accentColor,
+      contentMaxWidth,
       handleToggleCheckbox,
       handleToggleTagFilter,
       linkPreviewStyle,
@@ -695,7 +747,7 @@ function MemosTabContent({
     >
       <FlashList
         contentContainerStyle={{
-          paddingHorizontal: 16,
+          paddingHorizontal: horizontalPadding,
           paddingBottom: bottomPaddingInset + 140,
         }}
         data={timelineRows}
@@ -732,14 +784,26 @@ function MemosTabContent({
           ) : null
         }
         ListHeaderComponent={
-          <MemosHeader
-            activeFilterSummary={activeFilterSummary}
-            isOnline={isOnline}
-            onClearFilters={handleResetAllFilters}
-            onServerPress={handleOpenServers}
-            serverName={server.name}
-            statusFilter={statusFilter}
-          />
+          <View
+            style={
+              contentMaxWidth
+                ? {
+                    width: "100%",
+                    maxWidth: contentMaxWidth,
+                    alignSelf: "center",
+                  }
+                : undefined
+            }
+          >
+            <MemosHeader
+              activeFilterSummary={activeFilterSummary}
+              isOnline={isOnline}
+              onClearFilters={handleResetAllFilters}
+              onServerPress={handleOpenServers}
+              serverName={server.name}
+              statusFilter={statusFilter}
+            />
+          </View>
         }
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.4}
@@ -759,7 +823,7 @@ function MemosTabContent({
 
       <BottomSearchFilterDock
         activeFilterCount={activeFilterCount}
-        bottomOffset={bottomPaddingInset + 58}
+        bottomOffset={bottomPaddingInset + tabBarRowHeight + 4}
         hasNonActiveFolder={statusFilter !== "active"}
         isUnlocked={isUnlocked}
         keyboardOpenedOffset={bottomPaddingInset + 46}
@@ -793,6 +857,7 @@ function MemosTabContent({
         defaultPrivate={defaultMemoPrivate}
         defaultTagId={defaultTagId}
         editingMemo={editingMemo}
+        initialDraft={composerDraft}
         isSaving={createMutation.isPending || updateMutation.isPending}
         onClose={handleCloseComposer}
         onSubmit={handleComposerSubmit}
