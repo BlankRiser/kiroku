@@ -11,7 +11,7 @@ import { useShallow } from "zustand/react/shallow";
 const HIDE_DELTA_THRESHOLD = 6;
 const SHOW_DELTA_THRESHOLD = -4;
 const TOP_ALWAYS_VISIBLE_OFFSET = 40;
-const ANIMATION_DURATION_MS = 220;
+const ANIMATION_DURATION_MS = 150;
 
 const chromeProgress: SharedValue<number> = makeMutable(1);
 let isVisibleRef = true;

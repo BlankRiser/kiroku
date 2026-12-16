@@ -23,6 +23,7 @@
     "@orpc/client": "catalog:",
     "@orpc/tanstack-query": "catalog:",
     "@shopify/flash-list": "~2.3.2",
+    "@shopify/react-native-skia": "2.14.0",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@varlock/expo-integration": "1.2.2",

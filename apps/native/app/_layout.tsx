@@ -2,15 +2,20 @@ import "@/global.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { ShareIntentProvider } from "expo-share-intent";
+import { preventAutoHideAsync } from "expo-splash-screen";
 import { HeroUINativeProvider, Spinner } from "heroui-native";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { AnimatedSplashScreen } from "@/components/animated-splash-screen";
 import { ShareIntentHandler } from "@/components/share-intent-handler";
+
+preventAutoHideAsync().catch(() => undefined);
+
 import type { ServerAuthClient } from "@/lib/auth-client";
 import { PrivacySyncManager } from "@/stores/privacy-store";
-import { useServer } from "@/stores/server-store";
+import { useServer, useServerStore } from "@/stores/server-store";
 import { ThemeSyncManager } from "@/stores/theme-store";
 import { queryClient } from "@/utils/orpc";
 
@@ -95,6 +100,20 @@ function StackLayout() {
   );
 }
 
+function RootContent() {
+  const isHydrated = useServerStore((state) => state.isHydrated);
+
+  return (
+    <>
+      <ThemeSyncManager />
+      <PrivacySyncManager />
+      <ShareIntentHandler />
+      <StackLayout />
+      <AnimatedSplashScreen isReady={isHydrated} />
+    </>
+  );
+}
+
 export default function Layout() {
   return (
     <ShareIntentProvider>
@@ -102,10 +121,7 @@ export default function Layout() {
         <GestureHandlerRootView style={{ flex: 1 }}>
           <KeyboardProvider>
             <HeroUINativeProvider>
-              <ThemeSyncManager />
-              <PrivacySyncManager />
-              <ShareIntentHandler />
-              <StackLayout />
+              <RootContent />
             </HeroUINativeProvider>
           </KeyboardProvider>
         </GestureHandlerRootView>

@@ -36,6 +36,7 @@ interface ServerStoreState extends PersistedServerState {
     url: string;
   }) => Promise<ConnectResult>;
   disconnectServer: () => Promise<void>;
+  finishHydration: () => void;
   isHydrated: boolean;
   orpc: ServerOrpc | null;
   removeServer: (id: string) => Promise<void>;
@@ -88,6 +89,35 @@ export const useServerStore = create<ServerStoreState>()(
       authClient: null,
       orpc: null,
       isHydrated: false,
+
+      finishHydration: () => {
+        const { servers, activeServerId } = get();
+        if (servers.length > 0) {
+          set({
+            ...deriveServerHandles(servers, activeServerId),
+            isHydrated: true,
+          });
+          return;
+        }
+
+        // One-time migration from legacy SecureStore if MMKV is empty
+        loadSavedServers()
+          .then((legacy) => {
+            if (legacy.servers.length > 0) {
+              set({
+                servers: legacy.servers,
+                activeServerId: legacy.activeServerId,
+                ...deriveServerHandles(legacy.servers, legacy.activeServerId),
+                isHydrated: true,
+              });
+              return;
+            }
+            set({ isHydrated: true });
+          })
+          .catch(() => {
+            set({ isHydrated: true });
+          });
+      },
 
       connectToServer: async (input) => {
         const validation = await validateServerConnection(input.url);
@@ -193,35 +223,12 @@ export const useServerStore = create<ServerStoreState>()(
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) {
-          useServerStore.setState({ isHydrated: true });
-          return;
-        }
-
-        if (state.servers.length > 0) {
-          useServerStore.setState({
-            ...deriveServerHandles(state.servers, state.activeServerId),
-            isHydrated: true,
+          queueMicrotask(() => {
+            useServerStore.setState({ isHydrated: true });
           });
           return;
         }
-
-        // One-time migration from legacy SecureStore if MMKV is empty
-        loadSavedServers()
-          .then((legacy) => {
-            if (legacy.servers.length > 0) {
-              useServerStore.setState({
-                servers: legacy.servers,
-                activeServerId: legacy.activeServerId,
-                ...deriveServerHandles(legacy.servers, legacy.activeServerId),
-                isHydrated: true,
-              });
-              return;
-            }
-            useServerStore.setState({ isHydrated: true });
-          })
-          .catch(() => {
-            useServerStore.setState({ isHydrated: true });
-          });
+        state.finishHydration();
       },
     }
   )
