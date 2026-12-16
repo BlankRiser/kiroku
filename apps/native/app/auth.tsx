@@ -7,7 +7,7 @@ import { Pressable, Text, View } from "react-native";
 import { Container } from "@/components/container";
 import { SignIn } from "@/components/sign-in";
 import { SignUp } from "@/components/sign-up";
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
 
 type AuthMode = "sign-in" | "sign-up";
 

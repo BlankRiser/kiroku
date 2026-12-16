@@ -8,10 +8,10 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ShareIntentHandler } from "@/components/share-intent-handler";
-import { AppThemeProvider } from "@/contexts/app-theme-context";
-import { PrivacyProvider } from "@/contexts/privacy-context";
-import { ServerProvider, useServer } from "@/contexts/server-context";
 import type { ServerAuthClient } from "@/lib/auth-client";
+import { PrivacySyncManager } from "@/stores/privacy-store";
+import { useServer } from "@/stores/server-store";
+import { ThemeSyncManager } from "@/stores/theme-store";
 import { queryClient } from "@/utils/orpc";
 
 export const unstable_settings = {
@@ -99,20 +99,16 @@ export default function Layout() {
   return (
     <ShareIntentProvider>
       <QueryClientProvider client={queryClient}>
-        <ServerProvider>
-          <PrivacyProvider>
-            <GestureHandlerRootView style={{ flex: 1 }}>
-              <KeyboardProvider>
-                <AppThemeProvider>
-                  <HeroUINativeProvider>
-                    <ShareIntentHandler />
-                    <StackLayout />
-                  </HeroUINativeProvider>
-                </AppThemeProvider>
-              </KeyboardProvider>
-            </GestureHandlerRootView>
-          </PrivacyProvider>
-        </ServerProvider>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <KeyboardProvider>
+            <HeroUINativeProvider>
+              <ThemeSyncManager />
+              <PrivacySyncManager />
+              <ShareIntentHandler />
+              <StackLayout />
+            </HeroUINativeProvider>
+          </KeyboardProvider>
+        </GestureHandlerRootView>
       </QueryClientProvider>
     </ShareIntentProvider>
   );

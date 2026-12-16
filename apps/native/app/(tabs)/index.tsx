@@ -37,15 +37,15 @@ import {
 import { MemoItemCard } from "@/components/memo/memo-item-card";
 import { MemoThreadModal } from "@/components/memo/memo-thread-modal";
 import { PinSheet } from "@/components/memo/pin-sheet";
-import { useBottomChrome } from "@/contexts/bottom-chrome-context";
-import { usePrivacy } from "@/contexts/privacy-context";
-import { useServer } from "@/contexts/server-context";
 import {
   type MemoComposerDraft,
   subscribeOpenMemoComposer,
 } from "@/lib/memo-compose-events";
 import type { ServerInstance } from "@/lib/server-store";
 import { useResponsive } from "@/lib/use-responsive";
+import { useBottomChrome } from "@/stores/bottom-chrome-store";
+import { usePrivacy } from "@/stores/privacy-store";
+import { useServer } from "@/stores/server-store";
 import type { ServerOrpc } from "@/utils/orpc";
 
 type TimelineRow =

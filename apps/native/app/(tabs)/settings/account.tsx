@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
 import type { ServerAuthClient } from "@/lib/auth-client";
 import { queryClient } from "@/utils/orpc";
 

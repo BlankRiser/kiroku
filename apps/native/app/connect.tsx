@@ -20,10 +20,10 @@ import { Pressable, Text, View } from "react-native";
 import z from "zod";
 
 import { Container } from "@/components/container";
-import { useServer } from "@/contexts/server-context";
 import type { ServerInstance } from "@/lib/server-store";
 import { normalizeServerUrl } from "@/lib/server-validation";
 import { ENV } from "@/src/env";
+import { useServer } from "@/stores/server-store";
 
 const serverSchema = z.object({
   url: z

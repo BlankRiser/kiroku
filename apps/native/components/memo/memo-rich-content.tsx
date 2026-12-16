@@ -32,7 +32,7 @@ import {
 } from "react-native";
 
 import { MemoMarkdown } from "@/components/memo/memo-markdown";
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
 import {
   buildInlineMemoSegments,
   normalizePreviewUrlKey,

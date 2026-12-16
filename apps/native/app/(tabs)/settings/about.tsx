@@ -3,8 +3,8 @@ import Constants from "expo-constants";
 import { Text, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { useAppTheme } from "@/contexts/app-theme-context";
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
+import { useAppTheme } from "@/stores/theme-store";
 import { COLOR_MODES, KIROKU_THEMES } from "@/lib/themes";
 
 interface StorageInfoResponse {

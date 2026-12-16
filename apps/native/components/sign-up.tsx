@@ -14,7 +14,7 @@ import { useRef } from "react";
 import { Text, View } from "react-native";
 import z from "zod";
 
-import { useActiveAuthClient } from "@/contexts/server-context";
+import { useActiveAuthClient } from "@/stores/server-store";
 import { queryClient } from "@/utils/orpc";
 
 const signUpSchema = z.object({

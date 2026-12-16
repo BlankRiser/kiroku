@@ -21,7 +21,7 @@ import {
 } from "react-native";
 
 import { MemoRichContent } from "@/components/memo/memo-rich-content";
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
 import { useResponsive } from "@/lib/use-responsive";
 
 export function MemoThreadModal({

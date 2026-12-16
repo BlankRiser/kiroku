@@ -22,7 +22,7 @@ import { Pressable, Switch, Text, View } from "react-native";
 
 import { Container } from "@/components/container";
 import { TagBadge } from "@/components/memo/tag-badge";
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
 import type { ServerOrpc } from "@/utils/orpc";
 
 const DISPLAY_LENGTH_LABELS: Record<MemoDisplayLength, string> = {

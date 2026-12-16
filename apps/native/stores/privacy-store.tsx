@@ -1,58 +1,80 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type React from "react";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useEffect } from "react";
+import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 
-import { useServer } from "@/contexts/server-context";
 import type { ServerAuthClient } from "@/lib/auth-client";
+import { useServerStore } from "@/stores/server-store";
 import { type ServerOrpc, setActivePrivateToken } from "@/utils/orpc";
 
-interface PrivacyContextValue {
+interface PrivacyActions {
+  lock: () => Promise<void>;
+  setupPin: (pin: string) => Promise<void>;
+  unlock: (pin: string) => Promise<void>;
+}
+
+const DEFAULT_ACTIONS: PrivacyActions = {
+  lock: async () => undefined,
+  setupPin: async () => undefined,
+  unlock: async () => undefined,
+};
+
+let privacyActions: PrivacyActions = DEFAULT_ACTIONS;
+
+interface PrivacyStoreState {
   hasPin: boolean;
   isLoading: boolean;
   isUnlocked: boolean;
   lock: () => Promise<void>;
   privateMemoCount: number;
   requestUnlock: () => void;
+  setServerState: (state: {
+    hasPin: boolean;
+    isLoading: boolean;
+    isUnlocked: boolean;
+    privateMemoCount: number;
+  }) => void;
   setShowPinSheet: (open: boolean) => void;
   setupPin: (pin: string) => Promise<void>;
   showPinSheet: boolean;
   unlock: (pin: string) => Promise<void>;
 }
 
-const PrivacyContext = createContext<PrivacyContextValue | undefined>(
-  undefined
-);
+export const usePrivacyStore = create<PrivacyStoreState>()((set) => ({
+  hasPin: false,
+  isUnlocked: false,
+  privateMemoCount: 0,
+  isLoading: false,
+  showPinSheet: false,
+
+  setShowPinSheet: (open) => {
+    set({ showPinSheet: open });
+  },
+
+  requestUnlock: () => {
+    set({ showPinSheet: true });
+  },
+
+  setServerState: (serverState) => {
+    set(serverState);
+  },
+
+  lock: () => privacyActions.lock(),
+  setupPin: (pin) => privacyActions.setupPin(pin),
+  unlock: (pin) => privacyActions.unlock(pin),
+}));
 
 function PrivacyServerSync({
   authClient,
   orpc,
-  onStateChange,
-  registerActions,
 }: {
   authClient: ServerAuthClient;
   orpc: ServerOrpc;
-  onStateChange: (state: {
-    hasPin: boolean;
-    isLoading: boolean;
-    isUnlocked: boolean;
-    privateMemoCount: number;
-  }) => void;
-  registerActions: (actions: {
-    lock: () => Promise<void>;
-    setupPin: (pin: string) => Promise<void>;
-    unlock: (pin: string) => Promise<void>;
-  }) => void;
 }) {
   const { data: session } = authClient.useSession();
   const qc = useQueryClient();
   const isSignedIn = Boolean(session?.user?.id);
+  const setServerState = usePrivacyStore((state) => state.setServerState);
 
   const statusQuery = useQuery({
     ...orpc.privacy.status.queryOptions(),
@@ -65,16 +87,16 @@ function PrivacyServerSync({
   const lockMutation = useMutation(orpc.privacy.lock.mutationOptions());
 
   useEffect(() => {
-    onStateChange({
+    setServerState({
       hasPin: statusQuery.data?.hasPin ?? false,
       isUnlocked: statusQuery.data?.isUnlocked ?? false,
       privateMemoCount: statusQuery.data?.privateMemoCount ?? 0,
       isLoading: isSignedIn && statusQuery.status === "pending",
     });
-  }, [isSignedIn, statusQuery.data, statusQuery.status, onStateChange]);
+  }, [isSignedIn, statusQuery.data, statusQuery.status, setServerState]);
 
   useEffect(() => {
-    registerActions({
+    privacyActions = {
       setupPin: async (pin: string) => {
         await setupMutation.mutateAsync({ pin });
         await qc.invalidateQueries({
@@ -106,31 +128,24 @@ function PrivacyServerSync({
         await lockMutation.mutateAsync({});
         await qc.invalidateQueries();
       },
-    });
-  }, [lockMutation, orpc, qc, registerActions, setupMutation, unlockMutation]);
+    };
+
+    return () => {
+      privacyActions = DEFAULT_ACTIONS;
+    };
+  }, [lockMutation, orpc, qc, setupMutation, unlockMutation]);
 
   return null;
 }
 
-export function PrivacyProvider({ children }: { children: React.ReactNode }) {
-  const { activeServer, authClient, orpc } = useServer();
-  const [showPinSheet, setShowPinSheet] = useState(false);
-  const [state, setState] = useState({
-    hasPin: false,
-    isUnlocked: false,
-    privateMemoCount: 0,
-    isLoading: false,
-  });
-
-  const [actions, setActions] = useState<{
-    lock: () => Promise<void>;
-    setupPin: (pin: string) => Promise<void>;
-    unlock: (pin: string) => Promise<void>;
-  }>({
-    lock: async () => undefined,
-    setupPin: async () => undefined,
-    unlock: async () => undefined,
-  });
+export function PrivacySyncManager() {
+  const { activeServer, authClient, orpc } = useServerStore(
+    useShallow((state) => ({
+      activeServer: state.activeServer,
+      authClient: state.authClient,
+      orpc: state.orpc,
+    }))
+  );
 
   useEffect(() => {
     if (!activeServer) {
@@ -138,42 +153,26 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
     }
   }, [activeServer]);
 
-  const requestUnlock = useCallback(() => {
-    setShowPinSheet(true);
-  }, []);
+  if (!(activeServer && authClient && orpc)) {
+    return null;
+  }
 
-  const value = useMemo<PrivacyContextValue>(
-    () => ({
-      ...state,
-      showPinSheet,
-      setShowPinSheet,
-      requestUnlock,
-      lock: actions.lock,
-      setupPin: actions.setupPin,
-      unlock: actions.unlock,
-    }),
-    [state, showPinSheet, requestUnlock, actions]
-  );
-
-  return (
-    <PrivacyContext.Provider value={value}>
-      {activeServer && authClient && orpc ? (
-        <PrivacyServerSync
-          authClient={authClient}
-          onStateChange={setState}
-          orpc={orpc}
-          registerActions={setActions}
-        />
-      ) : null}
-      {children}
-    </PrivacyContext.Provider>
-  );
+  return <PrivacyServerSync authClient={authClient} orpc={orpc} />;
 }
 
-export function usePrivacy(): PrivacyContextValue {
-  const context = useContext(PrivacyContext);
-  if (!context) {
-    throw new Error("usePrivacy must be used within PrivacyProvider");
-  }
-  return context;
+export function usePrivacy() {
+  return usePrivacyStore(
+    useShallow((state) => ({
+      hasPin: state.hasPin,
+      isLoading: state.isLoading,
+      isUnlocked: state.isUnlocked,
+      lock: state.lock,
+      privateMemoCount: state.privateMemoCount,
+      requestUnlock: state.requestUnlock,
+      setShowPinSheet: state.setShowPinSheet,
+      setupPin: state.setupPin,
+      showPinSheet: state.showPinSheet,
+      unlock: state.unlock,
+    }))
+  );
 }

@@ -8,7 +8,7 @@ import { useToast } from "heroui-native";
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
 import type { ServerAuthClient } from "@/lib/auth-client";
 import {
   type ComposerAttachment,

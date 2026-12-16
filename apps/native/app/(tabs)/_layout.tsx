@@ -14,12 +14,9 @@ import {
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import {
-  BottomChromeProvider,
-  useBottomChrome,
-} from "@/contexts/bottom-chrome-context";
 import { emitOpenMemoComposer } from "@/lib/memo-compose-events";
 import { useResponsive } from "@/lib/use-responsive";
+import { useBottomChrome } from "@/stores/bottom-chrome-store";
 
 type RouterTabBarProps = Parameters<
   NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
@@ -241,9 +238,5 @@ function TabsNavigator() {
 }
 
 export default function TabsLayout() {
-  return (
-    <BottomChromeProvider>
-      <TabsNavigator />
-    </BottomChromeProvider>
-  );
+  return <TabsNavigator />;
 }

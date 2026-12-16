@@ -5,8 +5,8 @@ import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Container } from "@/components/container";
-import { useServer } from "@/contexts/server-context";
 import { useResponsive } from "@/lib/use-responsive";
+import { useServer } from "@/stores/server-store";
 import type { ServerOrpc } from "@/utils/orpc";
 
 function TasksTabContent({ orpc }: { orpc: ServerOrpc }) {

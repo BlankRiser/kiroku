@@ -7,8 +7,8 @@ import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Container } from "@/components/container";
-import { useAppTheme } from "@/contexts/app-theme-context";
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
+import { useAppTheme } from "@/stores/theme-store";
 import { COLOR_MODES, KIROKU_THEMES } from "@/lib/themes";
 import { useResponsive } from "@/lib/use-responsive";
 

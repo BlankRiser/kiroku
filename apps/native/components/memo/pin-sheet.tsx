@@ -12,7 +12,7 @@ import {
 import { useCallback, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 
-import { usePrivacy } from "@/contexts/privacy-context";
+import { usePrivacy } from "@/stores/privacy-store";
 
 const SIX_DIGIT_REGEX = /^\d{6}$/;
 

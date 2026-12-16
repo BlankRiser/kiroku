@@ -6,7 +6,7 @@ import { useCallback } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { useServer } from "@/contexts/server-context";
+import { useServer } from "@/stores/server-store";
 import type { ServerInstance } from "@/lib/server-store";
 import type { ServerOrpc } from "@/utils/orpc";
 

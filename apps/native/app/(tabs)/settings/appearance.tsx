@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { useAppTheme } from "@/contexts/app-theme-context";
+import { useAppTheme } from "@/stores/theme-store";
 import {
   COLOR_MODES,
   type ColorMode,
