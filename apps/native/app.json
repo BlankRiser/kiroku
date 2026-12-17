@@ -177,7 +177,8 @@
           }
         ]
       ],
-      "./plugins/with-themed-android-icons"
+      "./plugins/with-themed-android-icons",
+      "./plugins/with-cleartext-traffic"
     ],
     "experiments": {
       "typedRoutes": true,
