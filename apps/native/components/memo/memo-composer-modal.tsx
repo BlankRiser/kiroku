@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TagBadge } from "@/components/memo/tag-badge";
 import type {
@@ -122,6 +123,7 @@ export function MemoComposerModal({
   const foregroundColor = useThemeColor("foreground");
   const mutedColor = useThemeColor("muted");
   const accentColor = useThemeColor("accent");
+  const insets = useSafeAreaInsets();
   const { contentMaxWidth } = useResponsive();
 
   const [content, setContent] = useState("");
@@ -208,48 +210,52 @@ export function MemoComposerModal({
     });
   }, [attachments, content, isPrivate, onSubmit, selectedTagIds]);
 
+  const topHeaderPadding =
+    Platform.OS === "android" ? Math.max(insets.top, 12) : 14;
+  const bottomBarPadding = Math.max(insets.bottom, 12);
+  const trimmedLength = content.trim().length;
+
   return (
     <Modal
       animationType="slide"
       onRequestClose={onClose}
       presentationStyle="pageSheet"
+      statusBarTranslucent={false}
       visible={visible}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1 bg-background"
       >
-        <View className="border-border border-b px-4 py-3.5">
+        <View
+          className="border-border border-b bg-background px-4 pb-3"
+          style={{ paddingTop: topHeaderPadding }}
+        >
           <View
             className="w-full flex-row items-center justify-between self-center"
             style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}
           >
-            <Pressable
-              accessibilityLabel="Cancel"
-              accessibilityRole="button"
-              className="min-h-10 justify-center px-1 py-1 active:opacity-70"
-              hitSlop={8}
-              onPress={onClose}
-            >
-              <Text className="text-base text-muted">Cancel</Text>
-            </Pressable>
-            <Text
-              accessibilityRole="header"
-              className="font-semibold text-base text-foreground"
-            >
-              {editingMemo ? "Edit Memo" : "New Memo"}
-            </Text>
-            <Button
-              isDisabled={isSaving || !canSave}
-              onPress={handleSave}
-              size="sm"
-            >
-              {isSaving ? (
-                <Spinner color="default" size="sm" />
-              ) : (
-                <Button.Label>Save</Button.Label>
-              )}
-            </Button>
+            <View className="flex-row items-center gap-2">
+              <Text
+                accessibilityRole="header"
+                className="font-semibold text-foreground text-lg tracking-tight"
+              >
+                {editingMemo ? "Edit Memo" : "New Memo"}
+              </Text>
+              {isPrivate ? (
+                <View className="flex-row items-center gap-1 rounded-full bg-surface px-2 py-0.5">
+                  <Ionicons color={accentColor} name="lock-closed" size={11} />
+                  <Text className="font-medium text-[11px] text-foreground">
+                    Private
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            {trimmedLength > 0 ? (
+              <Text className="text-muted text-xs tabular-nums">
+                {trimmedLength} chars
+              </Text>
+            ) : null}
           </View>
         </View>
 
@@ -261,14 +267,15 @@ export function MemoComposerModal({
                   width: "100%",
                   maxWidth: contentMaxWidth,
                   alignSelf: "center",
+                  paddingBottom: 24,
                 }
-              : undefined
+              : { paddingBottom: 24 }
           }
           keyboardShouldPersistTaps="handled"
         >
           <TextInput
             autoFocus
-            className="min-h-40 text-base text-foreground leading-6"
+            className="min-h-44 text-base text-foreground leading-6"
             multiline
             onChangeText={setContent}
             placeholder="Write a memo, paste a link, or add - [ ] tasks..."
@@ -278,8 +285,8 @@ export function MemoComposerModal({
           />
 
           {tags.length > 0 ? (
-            <View className="mt-4 border-border border-t pt-3">
-              <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
+            <View className="mt-4 border-border border-t pt-3.5">
+              <Text className="mb-2.5 font-medium text-muted text-xs uppercase tracking-wider">
                 Tags
               </Text>
               <View className="flex-row flex-wrap gap-2">
@@ -298,8 +305,8 @@ export function MemoComposerModal({
           ) : null}
 
           {attachments.length > 0 ? (
-            <View className="mt-4 border-border border-t pt-3 pb-4">
-              <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
+            <View className="mt-4 border-border border-t pt-3.5 pb-4">
+              <Text className="mb-2.5 font-medium text-muted text-xs uppercase tracking-wider">
                 Attachments ({attachments.length})
               </Text>
               <View className="gap-2">
@@ -316,17 +323,20 @@ export function MemoComposerModal({
           ) : null}
         </ScrollView>
 
-        <View className="border-border border-t bg-surface px-4 py-2.5">
+        <View
+          className="border-border border-t bg-surface px-4 pt-3"
+          style={{ paddingBottom: bottomBarPadding }}
+        >
           <View
-            className="w-full flex-row items-center justify-between self-center"
+            className="w-full gap-3 self-center"
             style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}
           >
-            <View className="flex-row items-center gap-3">
+            <View className="flex-row items-center gap-2.5">
               <Pressable
                 accessibilityLabel="Insert task checkbox"
                 accessibilityRole="button"
-                className="min-h-10 flex-row items-center gap-1.5 rounded-lg bg-default px-3 py-1.5 active:opacity-70"
-                hitSlop={6}
+                className="min-h-10 flex-row items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 active:opacity-75"
+                hitSlop={4}
                 onPress={handleInsertCheckbox}
               >
                 <Ionicons
@@ -347,8 +357,8 @@ export function MemoComposerModal({
                 }
                 accessibilityRole="switch"
                 accessibilityState={{ checked: isPrivate }}
-                className="min-h-10 flex-row items-center gap-1.5 rounded-lg bg-default px-3 py-1.5 active:opacity-70"
-                hitSlop={6}
+                className="min-h-10 flex-row items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 active:opacity-75"
+                hitSlop={4}
                 onPress={handleTogglePrivate}
               >
                 <Ionicons
@@ -360,6 +370,32 @@ export function MemoComposerModal({
                   {isPrivate ? "Private" : "Public"}
                 </Text>
               </Pressable>
+            </View>
+
+            <View className="flex-row items-center gap-2.5">
+              <Button
+                className="flex-1"
+                isDisabled={isSaving}
+                onPress={onClose}
+                size="md"
+                variant="secondary"
+              >
+                <Button.Label>Cancel</Button.Label>
+              </Button>
+              <Button
+                className="flex-1"
+                isDisabled={isSaving || !canSave}
+                onPress={handleSave}
+                size="md"
+              >
+                {isSaving ? (
+                  <Spinner color="default" size="sm" />
+                ) : (
+                  <Button.Label>
+                    {editingMemo ? "Save Changes" : "Save Memo"}
+                  </Button.Label>
+                )}
+              </Button>
             </View>
           </View>
         </View>

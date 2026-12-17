@@ -4,6 +4,10 @@ export const RICH_LINK_META_KINDS = [
   "product",
   "event",
   "place",
+  "music",
+  "imdb",
+  "book",
+  "game",
   "slug_fallback",
 ] as const;
 
@@ -18,16 +22,62 @@ export const RICH_LINK_AVAILABILITY_VALUES = [
 export type RichLinkAvailability =
   (typeof RICH_LINK_AVAILABILITY_VALUES)[number];
 
+export const MUSIC_PREVIEW_KIND_VALUES = [
+  "track",
+  "album",
+  "playlist",
+  "episode",
+  "show",
+  "artist",
+] as const;
+
+export type MusicPreviewKind = (typeof MUSIC_PREVIEW_KIND_VALUES)[number];
+
+export const MEDIA_TITLE_KIND_VALUES = ["movie", "tv", "book"] as const;
+export type MediaTitleKind = (typeof MEDIA_TITLE_KIND_VALUES)[number];
+
+export const RICH_LINK_SOURCE_VALUES = [
+  "tmdb",
+  "imdb",
+  "hardcover",
+  "steam",
+  "epic",
+] as const;
+export type RichLinkSource = (typeof RICH_LINK_SOURCE_VALUES)[number];
+
 export interface RichLinkMeta {
+  album?: string | null;
+  artist?: string | null;
+  audioUrl?: string | null;
+  authors?: string[] | null;
   availability?: RichLinkAvailability | null;
   brand?: string | null;
+  cast?: string[] | null;
   currency?: string | null;
+  developer?: string | null;
+  director?: string | null;
+  discountPercent?: number | null;
+  durationSeconds?: number | null;
   eventDate?: string | null;
+  externalId?: string | null;
+  genres?: string[] | null;
   highPrice?: number | null;
   kind: RichLinkMetaKind;
+  mediaType?: MediaTitleKind | null;
+  metacriticScore?: number | null;
+  musicKind?: MusicPreviewKind | null;
+  pages?: number | null;
+  platforms?: string[] | null;
+  playerCount?: number | null;
   price?: number | null;
+  priceFormatted?: string | null;
+  publisher?: string | null;
   rating?: number | null;
+  releaseDate?: string | null;
+  releaseYear?: number | null;
   reviewCount?: number | null;
+  runtimeMinutes?: number | null;
+  source?: RichLinkSource | null;
   venue?: string | null;
 }
 

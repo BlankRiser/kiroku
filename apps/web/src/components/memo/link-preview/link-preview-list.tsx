@@ -15,10 +15,13 @@ import {
   parseMapLocationFromUrl,
 } from "@kiroku/shared/utils/maps";
 import {
+  buildTwitchEmbedUrl,
   classifyMemoUrl,
   decodeHtmlEntities,
   extractTweetId,
+  extractTwitchInfo,
   extractUrlsFromMarkdown,
+  extractVimeoInfo,
   extractYouTubeInfo,
   getDomainFromUrl,
   getMediaFilenameFromUrl,
@@ -49,6 +52,9 @@ import {
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { GamePreviewCard } from "@/components/memo/link-preview/game-preview-card";
+import { HardcoverPreviewCard } from "@/components/memo/link-preview/hardcover-preview-card";
+import { ImdbPreviewCard } from "@/components/memo/link-preview/imdb-preview-card";
 import {
   MapPreviewCard,
   type MapPreviewEntry,
@@ -58,11 +64,13 @@ import {
   type MediaGalleryItem,
   MediaPreviewGallery,
 } from "@/components/memo/link-preview/media-preview-card";
+import { MusicPreviewCard } from "@/components/memo/link-preview/music-preview-card";
 import {
   PinterestPreviewCard,
   PinterestPreviewSkeleton,
 } from "@/components/memo/link-preview/pinterest-preview-card";
 import { TweetPreviewCard } from "@/components/memo/link-preview/tweet-preview-card";
+import { VideoEmbedPreviewCard } from "@/components/memo/link-preview/video-embed-preview-card";
 import { YouTubePreviewCard } from "@/components/memo/link-preview/youtube-preview-card";
 import { MemoMarkdown } from "@/components/memo/markdown/memo-markdown";
 import { buildInlineMemoSegments } from "@/lib/memo-inline-segments";
@@ -170,6 +178,8 @@ function needsServerResolution(entry: ClassifiedMemoUrl): boolean {
   if (
     entry.kind === "link" ||
     entry.kind === "youtube" ||
+    entry.kind === "vimeo" ||
+    entry.kind === "twitch" ||
     entry.kind === "pinterest"
   ) {
     return true;
@@ -199,7 +209,11 @@ function isPreviewEntryActive(
     }
     return hasTextMetadata(previewsByUrl.get(entry.normalized));
   }
-  if (entry.kind === "youtube") {
+  if (
+    entry.kind === "youtube" ||
+    entry.kind === "vimeo" ||
+    entry.kind === "twitch"
+  ) {
     return true;
   }
   if (entry.kind === "pinterest") {
@@ -1327,6 +1341,22 @@ function LinkPreviewCard({
     [preview.url]
   );
 
+  if (richMeta?.kind === "music" && linkPreviewStyle !== "text-only") {
+    return <MusicPreviewCard imageReady={imageReady} preview={preview} />;
+  }
+
+  if (richMeta?.kind === "imdb" && linkPreviewStyle !== "text-only") {
+    return <ImdbPreviewCard imageReady={imageReady} preview={preview} />;
+  }
+
+  if (richMeta?.kind === "book" && linkPreviewStyle !== "text-only") {
+    return <HardcoverPreviewCard imageReady={imageReady} preview={preview} />;
+  }
+
+  if (richMeta?.kind === "game" && linkPreviewStyle !== "text-only") {
+    return <GamePreviewCard imageReady={imageReady} preview={preview} />;
+  }
+
   const Renderer =
     LINK_CARD_RENDERERS[linkPreviewStyle] ?? DefaultLinkPreviewCard;
   return (
@@ -1523,6 +1553,38 @@ function FileAttachmentCard({ url }: { url: string }) {
   );
 }
 
+function getTwitchKindLabel(kind: "channel" | "video" | "clip"): string {
+  if (kind === "clip") {
+    return "Twitch Clip";
+  }
+  if (kind === "video") {
+    return "Twitch Video";
+  }
+  return "Twitch";
+}
+
+function renderTwitchEntry(
+  entry: ClassifiedMemoUrl,
+  preview: LinkPreviewItem | undefined
+): React.ReactNode {
+  const info = extractTwitchInfo(entry.url);
+  if (!info) {
+    return null;
+  }
+  const parentHost =
+    typeof window === "undefined" ? "localhost" : window.location.hostname;
+  return (
+    <VideoEmbedPreviewCard
+      embedUrl={buildTwitchEmbedUrl(info, parentHost)}
+      key={entry.normalized}
+      preview={preview}
+      provider="twitch"
+      providerLabel={getTwitchKindLabel(info.kind)}
+      url={entry.url}
+    />
+  );
+}
+
 function renderNonMediaEntry(
   entry: ClassifiedMemoUrl,
   options: Omit<LinkPreviewListViewProps, "classifiedUrls">
@@ -1549,6 +1611,28 @@ function renderNonMediaEntry(
         url={entry.url}
       />
     ) : null;
+  }
+
+  if (entry.kind === "vimeo") {
+    const info = extractVimeoInfo(entry.url);
+    const preview = options.previewsByUrl.get(entry.normalized);
+    return info ? (
+      <VideoEmbedPreviewCard
+        embedUrl={info.embedUrl}
+        key={entry.normalized}
+        preview={preview}
+        provider="vimeo"
+        providerLabel={preview?.siteName || "Vimeo"}
+        url={entry.url}
+      />
+    ) : null;
+  }
+
+  if (entry.kind === "twitch") {
+    return renderTwitchEntry(
+      entry,
+      options.previewsByUrl.get(entry.normalized)
+    );
   }
 
   if (entry.kind === "tweet") {

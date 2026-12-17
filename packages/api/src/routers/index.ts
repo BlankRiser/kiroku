@@ -2,6 +2,7 @@ import type { RouterClient } from "@orpc/server";
 
 import { protectedProcedure, publicProcedure } from "../index";
 import { notesRouter, tasksRouter } from "./future";
+import { integrationsRouter } from "./integrations";
 import { linkPreviewsRouter } from "./link-previews";
 import { memosRouter } from "./memos";
 import { preferencesRouter } from "./preferences";
@@ -16,6 +17,7 @@ export const appRouter = {
     user: context.session?.user,
   })),
   preferences: preferencesRouter,
+  integrations: integrationsRouter,
   privacy: privacyRouter,
   memos: memosRouter,
   tags: tagsRouter,

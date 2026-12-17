@@ -2,8 +2,11 @@ import z from "zod";
 
 import { isValidTagColor, type TagColor } from "../constants/tags";
 import {
+  MEDIA_TITLE_KIND_VALUES,
+  MUSIC_PREVIEW_KIND_VALUES,
   RICH_LINK_AVAILABILITY_VALUES,
   RICH_LINK_META_KINDS,
+  RICH_LINK_SOURCE_VALUES,
 } from "../utils/commerce";
 import { MAP_PROVIDER_IDS } from "../utils/maps";
 
@@ -61,15 +64,38 @@ export const mapLocationSchema = z.object({
 });
 
 export const richLinkMetaSchema = z.object({
+  album: z.string().nullable().optional(),
+  artist: z.string().nullable().optional(),
+  audioUrl: z.string().nullable().optional(),
+  authors: z.array(z.string()).nullable().optional(),
   availability: z.enum(RICH_LINK_AVAILABILITY_VALUES).nullable().optional(),
   brand: z.string().nullable().optional(),
+  cast: z.array(z.string()).nullable().optional(),
   currency: z.string().nullable().optional(),
+  developer: z.string().nullable().optional(),
+  director: z.string().nullable().optional(),
+  discountPercent: z.number().nullable().optional(),
+  durationSeconds: z.number().nullable().optional(),
   eventDate: z.string().nullable().optional(),
+  externalId: z.string().nullable().optional(),
+  genres: z.array(z.string()).nullable().optional(),
   highPrice: z.number().nullable().optional(),
   kind: z.enum(RICH_LINK_META_KINDS),
+  mediaType: z.enum(MEDIA_TITLE_KIND_VALUES).nullable().optional(),
+  metacriticScore: z.number().nullable().optional(),
+  musicKind: z.enum(MUSIC_PREVIEW_KIND_VALUES).nullable().optional(),
+  pages: z.number().nullable().optional(),
+  platforms: z.array(z.string()).nullable().optional(),
+  playerCount: z.number().nullable().optional(),
   price: z.number().nullable().optional(),
+  priceFormatted: z.string().nullable().optional(),
+  publisher: z.string().nullable().optional(),
   rating: z.number().nullable().optional(),
+  releaseDate: z.string().nullable().optional(),
+  releaseYear: z.number().nullable().optional(),
   reviewCount: z.number().nullable().optional(),
+  runtimeMinutes: z.number().nullable().optional(),
+  source: z.enum(RICH_LINK_SOURCE_VALUES).nullable().optional(),
   venue: z.string().nullable().optional(),
 });
 

@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { ShareIntentProvider } from "expo-share-intent";
 import { preventAutoHideAsync } from "expo-splash-screen";
-import { HeroUINativeProvider, Spinner } from "heroui-native";
+import { HeroUINativeProvider, Spinner, useThemeColor } from "heroui-native";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -57,6 +57,8 @@ function StackLayout() {
   const { activeServer, authClient, isHydrated } = useServer();
   const segments = useSegments();
   const router = useRouter();
+  const foregroundColor = useThemeColor("foreground");
+  const backgroundColor = useThemeColor("background");
 
   useEffect(() => {
     if (!isHydrated) {
@@ -81,7 +83,17 @@ function StackLayout() {
       {activeServer && authClient ? (
         <ActiveServerRouterGuard authClient={authClient} />
       ) : null}
-      <Stack screenOptions={{}}>
+      <Stack
+        screenOptions={{
+          headerTintColor: foregroundColor,
+          headerStyle: { backgroundColor },
+          headerTitleStyle: {
+            fontWeight: "600",
+            color: foregroundColor,
+          },
+          headerShadowVisible: false,
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="connect"

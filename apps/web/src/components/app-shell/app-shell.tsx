@@ -33,6 +33,7 @@ import {
   LockOpen,
   MessageSquareText,
   Palette,
+  Plug,
   Settings,
   StickyNote,
   UserCog,
@@ -98,6 +99,11 @@ const SETTINGS_NAV = [
     to: "/settings/memo",
     label: "Memo",
     icon: StickyNote,
+  },
+  {
+    to: "/settings/integrations",
+    label: "Integrations",
+    icon: Plug,
   },
   {
     to: "/settings/rules",

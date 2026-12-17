@@ -32,6 +32,13 @@ import {
 } from "react-native";
 
 import { MemoMarkdown } from "@/components/memo/memo-markdown";
+import {
+  NativeGameCard,
+  NativeHardcoverCard,
+  NativeImdbCard,
+  NativeMusicCard,
+  NativeVideoEmbedCard,
+} from "@/components/memo/rich-link-cards";
 import { useServer } from "@/stores/server-store";
 import {
   buildInlineMemoSegments,
@@ -580,11 +587,26 @@ function PreviewCardByKind({
   if (kind === "youtube") {
     return <YouTubeCard preview={preview} url={url} />;
   }
+  if (kind === "vimeo" || kind === "twitch") {
+    return <NativeVideoEmbedCard preview={preview} provider={kind} url={url} />;
+  }
   if (kind === "tweet") {
     return <TweetCard url={url} />;
   }
   if (kind === "map") {
     return <MapCard preview={preview} url={url} />;
+  }
+  if (preview?.richMeta?.kind === "music") {
+    return <NativeMusicCard preview={preview} />;
+  }
+  if (preview?.richMeta?.kind === "imdb") {
+    return <NativeImdbCard preview={preview} />;
+  }
+  if (preview?.richMeta?.kind === "book") {
+    return <NativeHardcoverCard preview={preview} />;
+  }
+  if (preview?.richMeta?.kind === "game") {
+    return <NativeGameCard preview={preview} />;
   }
   return (
     <WebLinkPreviewCard preview={preview} style={linkPreviewStyle} url={url} />

@@ -3,9 +3,9 @@ import Constants from "expo-constants";
 import { Text, View } from "react-native";
 
 import { Container } from "@/components/container";
+import { COLOR_MODES, KIROKU_THEMES } from "@/lib/themes";
 import { useServer } from "@/stores/server-store";
 import { useAppTheme } from "@/stores/theme-store";
-import { COLOR_MODES, KIROKU_THEMES } from "@/lib/themes";
 
 interface StorageInfoResponse {
   bucket: string;
@@ -56,7 +56,7 @@ export default function AboutSettingsScreen() {
     },
   });
 
-  const appVersion = Constants.expoConfig?.version ?? "1.0.0";
+  const appVersion = Constants.expoConfig?.version ?? "0.0.4";
   const themeLabel =
     KIROKU_THEMES.find((item) => item.id === theme)?.name ?? theme;
   const modeLabel = COLOR_MODES.find((item) => item.id === mode)?.label ?? mode;

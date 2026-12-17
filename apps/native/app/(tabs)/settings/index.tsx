@@ -7,10 +7,10 @@ import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Container } from "@/components/container";
-import { useServer } from "@/stores/server-store";
-import { useAppTheme } from "@/stores/theme-store";
 import { COLOR_MODES, KIROKU_THEMES } from "@/lib/themes";
 import { useResponsive } from "@/lib/use-responsive";
+import { useServer } from "@/stores/server-store";
+import { useAppTheme } from "@/stores/theme-store";
 
 const WHITESPACE_REGEX = /\s+/;
 
@@ -126,8 +126,6 @@ export default function SettingsRootScreen() {
   const { theme, mode } = useAppTheme();
   const { activeServer, authClient } = useServer();
 
-  const accentColor = useThemeColor("accent");
-  const accentForegroundColor = useThemeColor("accent-foreground");
   const foregroundColor = useThemeColor("foreground");
   const defaultColor = useThemeColor("default");
 
@@ -138,7 +136,7 @@ export default function SettingsRootScreen() {
     KIROKU_THEMES.find((item) => item.id === theme)?.name ?? "Paper";
   const activeModeLabel =
     COLOR_MODES.find((item) => item.id === mode)?.label ?? "Light";
-  const appVersion = Constants.expoConfig?.version ?? "1.0.0";
+  const appVersion = Constants.expoConfig?.version ?? "0.0.4";
 
   const handleOpenAccount = useCallback(() => {
     router.push("/(tabs)/settings/account");
@@ -150,6 +148,10 @@ export default function SettingsRootScreen() {
 
   const handleOpenMemo = useCallback(() => {
     router.push("/(tabs)/settings/memo");
+  }, []);
+
+  const handleOpenIntegrations = useCallback(() => {
+    router.push("/(tabs)/settings/integrations");
   }, []);
 
   const handleOpenServer = useCallback(() => {
@@ -189,9 +191,20 @@ export default function SettingsRootScreen() {
 
       <View className="mb-6 overflow-hidden rounded-2xl border border-border bg-surface">
         <GroupedSettingsRow
+          icon="server"
+          iconBgColor={defaultColor}
+          iconColor={foregroundColor}
+          onPress={handleOpenServer}
+          title="Server"
+          value={activeServer?.name ?? "None"}
+        />
+      </View>
+
+      <View className="mb-6 overflow-hidden rounded-2xl border border-border bg-surface">
+        <GroupedSettingsRow
           icon="color-palette"
-          iconBgColor={accentColor}
-          iconColor={accentForegroundColor}
+          iconBgColor={defaultColor}
+          iconColor={foregroundColor}
           onPress={handleOpenAppearance}
           showDivider
           title="Appearance"
@@ -202,18 +215,15 @@ export default function SettingsRootScreen() {
           iconBgColor={defaultColor}
           iconColor={foregroundColor}
           onPress={handleOpenMemo}
+          showDivider
           title="Memo Defaults"
         />
-      </View>
-
-      <View className="mb-6 overflow-hidden rounded-2xl border border-border bg-surface">
         <GroupedSettingsRow
-          icon="server"
+          icon="extension-puzzle"
           iconBgColor={defaultColor}
           iconColor={foregroundColor}
-          onPress={handleOpenServer}
-          title="Server"
-          value={activeServer?.name ?? "None"}
+          onPress={handleOpenIntegrations}
+          title="Integrations"
         />
       </View>
 

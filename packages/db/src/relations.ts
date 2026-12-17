@@ -5,6 +5,7 @@ import * as schema from "./schema";
 export const relations = {
   ...defineRelations(schema),
   ...schema.authRelations,
+  ...schema.integrationsRelations,
   ...schema.memosRelations,
   ...schema.preferencesRelations,
   ...schema.todosRelations,

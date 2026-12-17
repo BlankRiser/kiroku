@@ -160,6 +160,24 @@ const TWEET_PATH_REGEX =
 const YOUTUBE_VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
 const YOUTUBE_DURATION_REGEX = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i;
 const DIGITS_ONLY_REGEX = /^\d+$/;
+const VIMEO_ID_REGEX = /^\d{5,12}$/;
+const TWITCH_RESERVED_PATHS = new Set([
+  "directory",
+  "downloads",
+  "jobs",
+  "login",
+  "p",
+  "payments",
+  "products",
+  "search",
+  "settings",
+  "signup",
+  "store",
+  "subscriptions",
+  "turbo",
+  "videos",
+  "wallet",
+]);
 
 const TWITTER_HOSTS = new Set([
   "twitter.com",
@@ -187,6 +205,8 @@ export type MemoUrlKind =
   | "file"
   | "tweet"
   | "youtube"
+  | "vimeo"
+  | "twitch"
   | "pinterest"
   | "map"
   | "link";
@@ -360,12 +380,122 @@ export function classifyMediaUrl(
   }
 }
 
+export interface VimeoVideoInfo {
+  embedUrl: string;
+  videoId: string;
+}
+
+export function extractVimeoInfo(rawUrl: string): VimeoVideoInfo | null {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase().replace(WWW_PREFIX_REGEX, "");
+    if (host !== "vimeo.com" && host !== "player.vimeo.com") {
+      return null;
+    }
+
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    let candidate = "";
+
+    if (host === "player.vimeo.com" && segments[0] === "video") {
+      candidate = segments[1] ?? "";
+    } else if (segments[0] === "channels" && segments.length >= 3) {
+      candidate = segments[2] ?? "";
+    } else if (
+      segments[0] === "groups" &&
+      segments[2] === "videos" &&
+      segments.length >= 4
+    ) {
+      candidate = segments[3] ?? "";
+    } else {
+      candidate = segments[0] ?? "";
+    }
+
+    if (!VIMEO_ID_REGEX.test(candidate)) {
+      return null;
+    }
+
+    return {
+      videoId: candidate,
+      embedUrl: `https://player.vimeo.com/video/${candidate}?autoplay=1&dnt=1`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface TwitchMediaInfo {
+  id: string;
+  kind: "channel" | "video" | "clip";
+}
+
+export function extractTwitchInfo(rawUrl: string): TwitchMediaInfo | null {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase().replace(WWW_PREFIX_REGEX, "");
+    const segments = parsed.pathname.split("/").filter(Boolean);
+
+    if (host === "clips.twitch.tv") {
+      const slug = segments[0] ?? "";
+      return slug ? { kind: "clip", id: slug } : null;
+    }
+
+    if (host !== "twitch.tv" && host !== "m.twitch.tv") {
+      return null;
+    }
+
+    const [first, second, third] = segments;
+    if (!first) {
+      return null;
+    }
+
+    if (
+      first.toLowerCase() === "videos" &&
+      second &&
+      DIGITS_ONLY_REGEX.test(second)
+    ) {
+      return { kind: "video", id: second };
+    }
+
+    if (second?.toLowerCase() === "clip" && third) {
+      return { kind: "clip", id: third };
+    }
+
+    if (TWITCH_RESERVED_PATHS.has(first.toLowerCase())) {
+      return null;
+    }
+
+    return { kind: "channel", id: first };
+  } catch {
+    return null;
+  }
+}
+
+export function buildTwitchEmbedUrl(
+  info: TwitchMediaInfo,
+  parentHost: string
+): string {
+  const parent = encodeURIComponent(parentHost || "localhost");
+  if (info.kind === "video") {
+    return `https://player.twitch.tv/?video=${encodeURIComponent(info.id)}&parent=${parent}&autoplay=true`;
+  }
+  if (info.kind === "clip") {
+    return `https://clips.twitch.tv/embed?clip=${encodeURIComponent(info.id)}&parent=${parent}&autoplay=true`;
+  }
+  return `https://player.twitch.tv/?channel=${encodeURIComponent(info.id)}&parent=${parent}&autoplay=true`;
+}
+
 export function classifyMemoUrl(rawUrl: string): MemoUrlKind {
   if (extractTweetId(rawUrl)) {
     return "tweet";
   }
   if (extractYouTubeInfo(rawUrl)) {
     return "youtube";
+  }
+  if (extractVimeoInfo(rawUrl)) {
+    return "vimeo";
+  }
+  if (extractTwitchInfo(rawUrl)) {
+    return "twitch";
   }
   if (isPinterestUrl(rawUrl)) {
     return "pinterest";

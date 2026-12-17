@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import type {
   LinkPreviewStyle,
   MemoDisplayLength,
@@ -13,16 +12,16 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MemoRichContent } from "@/components/memo/memo-rich-content";
-import { useServer } from "@/stores/server-store";
 import { useResponsive } from "@/lib/use-responsive";
+import { useServer } from "@/stores/server-store";
 
 export function MemoThreadModal({
   parentMemo,
@@ -41,6 +40,7 @@ export function MemoThreadModal({
   const { toast } = useToast();
   const qc = useQueryClient();
   const mutedColor = useThemeColor("muted");
+  const insets = useSafeAreaInsets();
   const { contentMaxWidth } = useResponsive();
   const [replyText, setReplyText] = useState("");
 
@@ -91,38 +91,39 @@ export function MemoThreadModal({
   }
 
   const replies = repliesQuery.data?.items ?? [];
+  const topHeaderPadding =
+    Platform.OS === "android" ? Math.max(insets.top, 12) : 14;
+  const bottomBarPadding = Math.max(insets.bottom, 12);
 
   return (
     <Modal
       animationType="slide"
       onRequestClose={onClose}
       presentationStyle="pageSheet"
+      statusBarTranslucent={false}
       visible={Boolean(parentMemo)}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1 bg-background"
       >
-        <View className="border-border border-b px-4 py-3.5">
+        <View
+          className="border-border border-b bg-background px-4 pb-3"
+          style={{ paddingTop: topHeaderPadding }}
+        >
           <View
             className="w-full flex-row items-center justify-between self-center"
             style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}
           >
             <Text
               accessibilityRole="header"
-              className="font-semibold text-base text-foreground"
+              className="font-semibold text-foreground text-lg tracking-tight"
             >
               Thread
             </Text>
-            <Pressable
-              accessibilityLabel="Close thread"
-              accessibilityRole="button"
-              className="min-h-10 min-w-10 items-center justify-center p-1 active:opacity-70"
-              hitSlop={8}
-              onPress={onClose}
-            >
-              <Ionicons color={mutedColor} name="close" size={22} />
-            </Pressable>
+            <Text className="text-muted text-xs tabular-nums">
+              {replies.length} {replies.length === 1 ? "reply" : "replies"}
+            </Text>
           </View>
         </View>
 
@@ -134,9 +135,11 @@ export function MemoThreadModal({
                   width: "100%",
                   maxWidth: contentMaxWidth,
                   alignSelf: "center",
+                  paddingBottom: 24,
                 }
-              : undefined
+              : { paddingBottom: 24 }
           }
+          keyboardShouldPersistTaps="handled"
         >
           <View className="mb-4 rounded-2xl border border-border bg-surface p-4">
             <Text className="mb-2 text-muted text-xs">
@@ -178,29 +181,46 @@ export function MemoThreadModal({
           ))}
         </ScrollView>
 
-        <View className="border-border border-t bg-surface px-4 py-3">
+        <View
+          className="border-border border-t bg-surface px-4 pt-3"
+          style={{ paddingBottom: bottomBarPadding }}
+        >
           <View
-            className="w-full flex-row items-center gap-2 self-center"
+            className="w-full gap-2.5 self-center"
             style={contentMaxWidth ? { maxWidth: contentMaxWidth } : undefined}
           >
             <TextInput
-              className="flex-1 rounded-xl border border-border bg-background px-3.5 py-2 text-foreground text-sm"
+              className="max-h-28 min-h-11 rounded-xl border border-border bg-background px-3.5 py-2.5 text-foreground text-sm"
+              multiline
               onChangeText={setReplyText}
               placeholder="Write a reply..."
               placeholderTextColor={mutedColor}
+              textAlignVertical="top"
               value={replyText}
             />
-            <Button
-              isDisabled={createReplyMutation.isPending || !replyText.trim()}
-              onPress={handleSendReply}
-              size="sm"
-            >
-              {createReplyMutation.isPending ? (
-                <Spinner color="default" size="sm" />
-              ) : (
-                <Button.Label>Reply</Button.Label>
-              )}
-            </Button>
+            <View className="flex-row items-center gap-2.5">
+              <Button
+                className="flex-1"
+                isDisabled={createReplyMutation.isPending}
+                onPress={onClose}
+                size="md"
+                variant="secondary"
+              >
+                <Button.Label>Close</Button.Label>
+              </Button>
+              <Button
+                className="flex-1"
+                isDisabled={createReplyMutation.isPending || !replyText.trim()}
+                onPress={handleSendReply}
+                size="md"
+              >
+                {createReplyMutation.isPending ? (
+                  <Spinner color="default" size="sm" />
+                ) : (
+                  <Button.Label>Reply</Button.Label>
+                )}
+              </Button>
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>

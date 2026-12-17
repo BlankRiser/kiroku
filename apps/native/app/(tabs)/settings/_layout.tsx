@@ -27,6 +27,7 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="account" options={{ title: "Account" }} />
       <Stack.Screen name="appearance" options={{ title: "Appearance" }} />
       <Stack.Screen name="memo" options={{ title: "Memo Defaults" }} />
+      <Stack.Screen name="integrations" options={{ title: "Integrations" }} />
       <Stack.Screen name="server" options={{ title: "Server" }} />
       <Stack.Screen name="about" options={{ title: "About" }} />
     </Stack>
