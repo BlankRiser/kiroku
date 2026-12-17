@@ -514,7 +514,6 @@ function TodoBackupSection() {
             title: item.title,
             notes: item.notes,
             status: item.status,
-            whenBucket: item.whenBucket,
             scheduledDate: item.scheduledDate,
             deadline: item.deadline,
             checklist: item.checklist,

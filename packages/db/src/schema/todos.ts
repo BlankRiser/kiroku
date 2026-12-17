@@ -53,7 +53,6 @@ export const todo = pgTable(
     title: text("title").notNull(),
     notes: text("notes").default("").notNull(),
     status: text("status").default("open").notNull(),
-    whenBucket: text("when_bucket").default("inbox").notNull(),
     scheduledDate: text("scheduled_date"),
     deadline: text("deadline"),
     checklist: jsonb("checklist")
@@ -72,7 +71,6 @@ export const todo = pgTable(
   },
   (table) => [
     index("todo_user_status_idx").on(table.userId, table.status),
-    index("todo_user_when_idx").on(table.userId, table.whenBucket),
     index("todo_user_list_idx").on(table.userId, table.listId),
   ]
 );

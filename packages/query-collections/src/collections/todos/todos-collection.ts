@@ -36,7 +36,6 @@ export function createTodosCollection({
                 title: mutation.modified.title,
                 notes: mutation.modified.notes,
                 status: mutation.modified.status,
-                whenBucket: mutation.modified.whenBucket,
                 scheduledDate: mutation.modified.scheduledDate,
                 deadline: mutation.modified.deadline,
                 checklist: mutation.modified.checklist,
@@ -79,10 +78,6 @@ export function createTodosCollection({
                   mutation.changes.status === undefined
                     ? undefined
                     : mutation.modified.status,
-                whenBucket:
-                  mutation.changes.whenBucket === undefined
-                    ? undefined
-                    : mutation.modified.whenBucket,
                 scheduledDate:
                   mutation.changes.scheduledDate === undefined
                     ? undefined

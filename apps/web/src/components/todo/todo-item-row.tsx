@@ -61,7 +61,6 @@ export type TodoPatch = Partial<
     | "scheduledDate"
     | "status"
     | "title"
-    | "whenBucket"
   >
 >;
 
@@ -525,10 +524,6 @@ function TodoExpandedEditor({
                     onClick={() => {
                       onUpdate(todo.id, {
                         listId: list.id,
-                        whenBucket:
-                          todo.whenBucket === "inbox"
-                            ? "anytime"
-                            : todo.whenBucket,
                       });
                       setListOpen(false);
                     }}

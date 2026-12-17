@@ -1,7 +1,6 @@
 import type {
   TodoChecklistItem,
   TodoListItem,
-  TodoWhenBucket,
 } from "@kiroku/shared/schemas/todo";
 import { generateUuid } from "@kiroku/shared/utils/id";
 import { Button } from "@kiroku/ui/components/button";
@@ -48,12 +47,10 @@ export interface QuickAddTodoValues {
   notes: string;
   scheduledDate: string | null;
   title: string;
-  whenBucket: TodoWhenBucket;
 }
 
 interface TodoQuickAddProps {
   defaultListId: string | null;
-  defaultWhenBucket: TodoWhenBucket;
   inputRef: React.RefObject<HTMLInputElement | null>;
   lists: TodoListItem[];
   onSubmit: (values: QuickAddTodoValues) => void;
@@ -63,7 +60,6 @@ export function TodoQuickAdd({
   onSubmit,
   lists,
   defaultListId,
-  defaultWhenBucket,
   inputRef,
 }: TodoQuickAddProps) {
   const [showNotes, setShowNotes] = useState(false);
@@ -83,7 +79,6 @@ export function TodoQuickAdd({
       title: "",
       notes: "",
       listId: defaultListId,
-      whenBucket: defaultWhenBucket,
       scheduledDate: getTodayIsoDate() as string | null,
       deadline: getTodayIsoDate() as string | null,
     },
@@ -97,7 +92,6 @@ export function TodoQuickAdd({
         notes: value.notes,
         checklist,
         listId: value.listId,
-        whenBucket: value.whenBucket,
         scheduledDate: value.scheduledDate,
         deadline: value.deadline,
       });
@@ -115,8 +109,7 @@ export function TodoQuickAdd({
 
   useEffect(() => {
     form.setFieldValue("listId", defaultListId);
-    form.setFieldValue("whenBucket", defaultWhenBucket);
-  }, [defaultListId, defaultWhenBucket, form]);
+  }, [defaultListId, form]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {

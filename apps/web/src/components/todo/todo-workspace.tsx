@@ -444,7 +444,6 @@ export function TodoWorkspace() {
       title: values.title,
       notes: values.notes,
       status: "open",
-      whenBucket: values.whenBucket,
       scheduledDate: values.scheduledDate,
       deadline: values.deadline,
       checklist: values.checklist,
@@ -471,9 +470,6 @@ export function TodoWorkspace() {
       }
       if (patch.completedAt !== undefined) {
         draft.completedAt = patch.completedAt;
-      }
-      if (patch.whenBucket !== undefined) {
-        draft.whenBucket = patch.whenBucket;
       }
       if (patch.scheduledDate !== undefined) {
         draft.scheduledDate = patch.scheduledDate;
@@ -834,7 +830,6 @@ export function TodoWorkspace() {
             <FieldGroup className="gap-3">
               <TodoQuickAdd
                 defaultListId={selectedListId}
-                defaultWhenBucket="inbox"
                 inputRef={quickAddInputRef}
                 lists={sortedLists}
                 onSubmit={handleCreateTodo}

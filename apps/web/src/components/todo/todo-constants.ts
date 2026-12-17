@@ -325,9 +325,6 @@ export function isTodoDueToday(item: TodoItem, todayIso: string): boolean {
   if (item.status !== "open") {
     return false;
   }
-  if (item.whenBucket === "today" || item.whenBucket === "evening") {
-    return true;
-  }
   if (item.scheduledDate && item.scheduledDate <= todayIso) {
     return true;
   }

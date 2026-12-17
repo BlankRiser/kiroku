@@ -219,7 +219,6 @@ export function MemoActionsMenu({
       title,
       notes,
       status: "open",
-      whenBucket: "today",
       scheduledDate: todayIso,
       deadline: todayIso,
       checklist,

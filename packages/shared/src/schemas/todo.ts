@@ -14,18 +14,6 @@ export const TODO_LIST_COLORS = [
 export const todoListColorSchema = z.enum(TODO_LIST_COLORS);
 export type TodoListColor = z.infer<typeof todoListColorSchema>;
 
-export const TODO_WHEN_BUCKETS = [
-  "inbox",
-  "today",
-  "evening",
-  "upcoming",
-  "anytime",
-  "someday",
-] as const;
-
-export const todoWhenBucketSchema = z.enum(TODO_WHEN_BUCKETS);
-export type TodoWhenBucket = z.infer<typeof todoWhenBucketSchema>;
-
 export const TODO_STATUSES = ["open", "completed", "canceled"] as const;
 export const todoStatusSchema = z.enum(TODO_STATUSES);
 export type TodoStatus = z.infer<typeof todoStatusSchema>;
@@ -89,7 +77,6 @@ export const todoSchema = z.object({
   title: z.string().trim().min(1).max(300),
   notes: z.string().default(""),
   status: todoStatusSchema.default("open"),
-  whenBucket: todoWhenBucketSchema.default("inbox"),
   scheduledDate: z.string().nullable(),
   deadline: z.string().nullable(),
   checklist: z.array(todoChecklistItemSchema).default([]),
@@ -109,7 +96,6 @@ export const createTodoInputSchema = z.object({
   title: z.string().trim().min(1, "To-do title is required").max(300),
   notes: z.string().max(20_000).optional(),
   status: todoStatusSchema.optional(),
-  whenBucket: todoWhenBucketSchema.optional(),
   scheduledDate: z.string().nullable().optional(),
   deadline: z.string().nullable().optional(),
   checklist: z.array(todoChecklistItemSchema).optional(),
@@ -129,7 +115,6 @@ export const updateTodoInputSchema = z.object({
     .optional(),
   notes: z.string().max(20_000).optional(),
   status: todoStatusSchema.optional(),
-  whenBucket: todoWhenBucketSchema.optional(),
   scheduledDate: z.string().nullable().optional(),
   deadline: z.string().nullable().optional(),
   checklist: z.array(todoChecklistItemSchema).optional(),

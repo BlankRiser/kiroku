@@ -176,7 +176,8 @@
             }
           }
         ]
-      ]
+      ],
+      "./plugins/with-themed-android-icons"
     ],
     "experiments": {
       "typedRoutes": true,

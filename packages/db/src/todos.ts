@@ -1,13 +1,11 @@
 import {
   TODO_LIST_COLORS,
   TODO_STATUSES,
-  TODO_WHEN_BUCKETS,
   type TodoChecklistItem,
   type TodoItem,
   type TodoListColor,
   type TodoListItem,
   type TodoStatus,
-  type TodoWhenBucket,
 } from "@kiroku/shared/schemas/todo";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 
@@ -26,12 +24,6 @@ function normalizeStatus(status: string): TodoStatus {
   return (TODO_STATUSES as readonly string[]).includes(status)
     ? (status as TodoStatus)
     : "open";
-}
-
-function normalizeWhenBucket(bucket: string): TodoWhenBucket {
-  return (TODO_WHEN_BUCKETS as readonly string[]).includes(bucket)
-    ? (bucket as TodoWhenBucket)
-    : "inbox";
 }
 
 function toTodoListItem(row: typeof todoList.$inferSelect): TodoListItem {
@@ -57,7 +49,6 @@ function toTodoItem(row: typeof todo.$inferSelect, tagIds: string[]): TodoItem {
     title: row.title,
     notes: row.notes,
     status: normalizeStatus(row.status),
-    whenBucket: normalizeWhenBucket(row.whenBucket),
     scheduledDate: row.scheduledDate,
     deadline: row.deadline,
     checklist: Array.isArray(row.checklist) ? row.checklist : [],
@@ -253,7 +244,6 @@ export async function createTodo(
     status?: TodoStatus;
     tagIds?: string[];
     title: string;
-    whenBucket?: TodoWhenBucket;
   }
 ): Promise<TodoItem> {
   await ensureWorkspaceUser(db, userId);
@@ -273,7 +263,6 @@ export async function createTodo(
       title: input.title.trim(),
       notes: input.notes ?? "",
       status,
-      whenBucket: input.whenBucket ?? (listId ? "anytime" : "inbox"),
       scheduledDate: input.scheduledDate ?? null,
       deadline: input.deadline ?? null,
       checklist: input.checklist ?? [],
@@ -313,7 +302,6 @@ export async function updateTodo(
     status?: TodoStatus;
     tagIds?: string[];
     title?: string;
-    whenBucket?: TodoWhenBucket;
   }
 ): Promise<TodoItem | null> {
   const [existing] = await db
@@ -355,9 +343,6 @@ export async function updateTodo(
     updates.completedAt = input.completedAt
       ? new Date(input.completedAt)
       : null;
-  }
-  if (input.whenBucket !== undefined) {
-    updates.whenBucket = input.whenBucket;
   }
   if (input.scheduledDate !== undefined) {
     updates.scheduledDate = input.scheduledDate;

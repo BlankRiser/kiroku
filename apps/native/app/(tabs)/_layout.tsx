@@ -15,6 +15,7 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { emitOpenMemoComposer } from "@/lib/memo-compose-events";
+import { emitOpenTodoComposer } from "@/lib/todo-compose-events";
 import { useResponsive } from "@/lib/use-responsive";
 import { useBottomChrome } from "@/stores/bottom-chrome-store";
 
@@ -154,6 +155,10 @@ function FloatingPillTabBar({ state }: RouterTabBarProps) {
       selectionAsync();
     }
     showChrome();
+    if (activeRouteName === "tasks") {
+      emitOpenTodoComposer();
+      return;
+    }
     if (activeRouteName !== "index") {
       router.navigate("/(tabs)");
       requestAnimationFrame(() => {
