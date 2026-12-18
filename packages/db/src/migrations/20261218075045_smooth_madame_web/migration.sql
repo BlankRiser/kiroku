@@ -1,4 +1,4 @@
-CREATE TABLE "account" (
+CREATE TABLE IF NOT EXISTS "account" (
 	"id" text PRIMARY KEY,
 	"account_id" text NOT NULL,
 	"provider_id" text NOT NULL,
@@ -14,7 +14,7 @@ CREATE TABLE "account" (
 	"updated_at" timestamp NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "session" (
+CREATE TABLE IF NOT EXISTS "session" (
 	"id" text PRIMARY KEY,
 	"expires_at" timestamp NOT NULL,
 	"token" text NOT NULL UNIQUE,
@@ -25,7 +25,7 @@ CREATE TABLE "session" (
 	"user_id" text NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "user" (
+CREATE TABLE IF NOT EXISTS "user" (
 	"id" text PRIMARY KEY,
 	"name" text NOT NULL,
 	"email" text NOT NULL UNIQUE,
@@ -35,7 +35,7 @@ CREATE TABLE "user" (
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "verification" (
+CREATE TABLE IF NOT EXISTS "verification" (
 	"id" text PRIMARY KEY,
 	"identifier" text NOT NULL,
 	"value" text NOT NULL,
@@ -44,7 +44,7 @@ CREATE TABLE "verification" (
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "user_integration" (
+CREATE TABLE IF NOT EXISTS "user_integration" (
 	"user_id" text,
 	"provider" text,
 	"api_key" text NOT NULL,
@@ -53,7 +53,7 @@ CREATE TABLE "user_integration" (
 	CONSTRAINT "user_integration_pkey" PRIMARY KEY("user_id","provider")
 );
 --> statement-breakpoint
-CREATE TABLE "link_preview" (
+CREATE TABLE IF NOT EXISTS "link_preview" (
 	"url" text PRIMARY KEY,
 	"title" text,
 	"description" text,
@@ -67,7 +67,7 @@ CREATE TABLE "link_preview" (
 	"fetched_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "memo" (
+CREATE TABLE IF NOT EXISTS "memo" (
 	"id" text PRIMARY KEY,
 	"user_id" text NOT NULL,
 	"parent_id" text,
@@ -81,14 +81,14 @@ CREATE TABLE "memo" (
 	"edited_at" timestamp with time zone
 );
 --> statement-breakpoint
-CREATE TABLE "memo_tag" (
+CREATE TABLE IF NOT EXISTS "memo_tag" (
 	"memo_id" text,
 	"tag_id" text,
 	"assigned_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "memo_tag_pkey" PRIMARY KEY("memo_id","tag_id")
 );
 --> statement-breakpoint
-CREATE TABLE "tag" (
+CREATE TABLE IF NOT EXISTS "tag" (
 	"id" text PRIMARY KEY,
 	"user_id" text NOT NULL,
 	"name" text NOT NULL,
@@ -97,7 +97,7 @@ CREATE TABLE "tag" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "user_preferences" (
+CREATE TABLE IF NOT EXISTS "user_preferences" (
 	"user_id" text PRIMARY KEY,
 	"theme" text DEFAULT 'paper' NOT NULL,
 	"mode" text DEFAULT 'light' NOT NULL,
@@ -114,7 +114,7 @@ CREATE TABLE "user_preferences" (
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "todo" (
+CREATE TABLE IF NOT EXISTS "todo" (
 	"id" text PRIMARY KEY,
 	"user_id" text NOT NULL,
 	"list_id" text,
@@ -131,7 +131,7 @@ CREATE TABLE "todo" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "todo_list" (
+CREATE TABLE IF NOT EXISTS "todo_list" (
 	"id" text PRIMARY KEY,
 	"user_id" text NOT NULL,
 	"title" text NOT NULL,
@@ -143,38 +143,38 @@ CREATE TABLE "todo_list" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "todo_tag" (
+CREATE TABLE IF NOT EXISTS "todo_tag" (
 	"todo_id" text,
 	"tag_id" text,
 	"assigned_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "todo_tag_pkey" PRIMARY KEY("todo_id","tag_id")
 );
 --> statement-breakpoint
-CREATE INDEX "account_userId_idx" ON "account" ("user_id");--> statement-breakpoint
-CREATE INDEX "session_userId_idx" ON "session" ("user_id");--> statement-breakpoint
-CREATE INDEX "verification_identifier_idx" ON "verification" ("identifier");--> statement-breakpoint
-CREATE INDEX "memo_user_created_idx" ON "memo" ("user_id","created_at");--> statement-breakpoint
-CREATE INDEX "memo_user_pinned_created_idx" ON "memo" ("user_id","is_pinned","created_at");--> statement-breakpoint
-CREATE INDEX "memo_user_id_idx" ON "memo" ("user_id");--> statement-breakpoint
-CREATE INDEX "memo_parent_idx" ON "memo" ("parent_id");--> statement-breakpoint
-CREATE INDEX "memo_tag_tag_idx" ON "memo_tag" ("tag_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "tag_user_name_uniq" ON "tag" ("user_id","name");--> statement-breakpoint
-CREATE INDEX "tag_user_id_idx" ON "tag" ("user_id");--> statement-breakpoint
-CREATE INDEX "todo_user_status_idx" ON "todo" ("user_id","status");--> statement-breakpoint
-CREATE INDEX "todo_user_list_idx" ON "todo" ("user_id","list_id");--> statement-breakpoint
-CREATE INDEX "todo_list_user_sort_idx" ON "todo_list" ("user_id","sort_order");--> statement-breakpoint
-CREATE INDEX "todo_tag_tag_idx" ON "todo_tag" ("tag_id");--> statement-breakpoint
-ALTER TABLE "account" ADD CONSTRAINT "account_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "user_integration" ADD CONSTRAINT "user_integration_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "memo" ADD CONSTRAINT "memo_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "memo_tag" ADD CONSTRAINT "memo_tag_memo_id_memo_id_fkey" FOREIGN KEY ("memo_id") REFERENCES "memo"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "memo_tag" ADD CONSTRAINT "memo_tag_tag_id_tag_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tag"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "tag" ADD CONSTRAINT "tag_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_default_tag_id_tag_id_fkey" FOREIGN KEY ("default_tag_id") REFERENCES "tag"("id") ON DELETE SET NULL;--> statement-breakpoint
-ALTER TABLE "todo" ADD CONSTRAINT "todo_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "todo" ADD CONSTRAINT "todo_list_id_todo_list_id_fkey" FOREIGN KEY ("list_id") REFERENCES "todo_list"("id") ON DELETE SET NULL;--> statement-breakpoint
-ALTER TABLE "todo_list" ADD CONSTRAINT "todo_list_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "todo_tag" ADD CONSTRAINT "todo_tag_todo_id_todo_id_fkey" FOREIGN KEY ("todo_id") REFERENCES "todo"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "todo_tag" ADD CONSTRAINT "todo_tag_tag_id_tag_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tag"("id") ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS "account_userId_idx" ON "account" ("user_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "session_userId_idx" ON "session" ("user_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "verification_identifier_idx" ON "verification" ("identifier");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "memo_user_created_idx" ON "memo" ("user_id","created_at");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "memo_user_pinned_created_idx" ON "memo" ("user_id","is_pinned","created_at");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "memo_user_id_idx" ON "memo" ("user_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "memo_parent_idx" ON "memo" ("parent_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "memo_tag_tag_idx" ON "memo_tag" ("tag_id");--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "tag_user_name_uniq" ON "tag" ("user_id","name");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "tag_user_id_idx" ON "tag" ("user_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "todo_user_status_idx" ON "todo" ("user_id","status");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "todo_user_list_idx" ON "todo" ("user_id","list_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "todo_list_user_sort_idx" ON "todo_list" ("user_id","sort_order");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "todo_tag_tag_idx" ON "todo_tag" ("tag_id");--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "account" ADD CONSTRAINT "account_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "user_integration" ADD CONSTRAINT "user_integration_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "memo" ADD CONSTRAINT "memo_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "memo_tag" ADD CONSTRAINT "memo_tag_memo_id_memo_id_fkey" FOREIGN KEY ("memo_id") REFERENCES "memo"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "memo_tag" ADD CONSTRAINT "memo_tag_tag_id_tag_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tag"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "tag" ADD CONSTRAINT "tag_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_default_tag_id_tag_id_fkey" FOREIGN KEY ("default_tag_id") REFERENCES "tag"("id") ON DELETE SET NULL; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "todo" ADD CONSTRAINT "todo_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "todo" ADD CONSTRAINT "todo_list_id_todo_list_id_fkey" FOREIGN KEY ("list_id") REFERENCES "todo_list"("id") ON DELETE SET NULL; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "todo_list" ADD CONSTRAINT "todo_list_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "todo_tag" ADD CONSTRAINT "todo_tag_todo_id_todo_id_fkey" FOREIGN KEY ("todo_id") REFERENCES "todo"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "todo_tag" ADD CONSTRAINT "todo_tag_tag_id_tag_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tag"("id") ON DELETE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;

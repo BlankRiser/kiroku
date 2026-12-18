@@ -247,8 +247,7 @@ services:
     ports:
       - "${API_PORT:-3000}:3000"
     healthcheck:
-      test:
-        ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "/app/server", "--healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 5
