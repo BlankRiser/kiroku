@@ -4,7 +4,7 @@ PostgreSQL database schema, Drizzle ORM client factory, and query/mutation repos
 
 ## What It Provides
 
-- **Database Client ([`src/index.ts`](./src/index.ts))**: Exports `createDb(env)` (`drizzle-orm/node-postgres` with relations) and `Database` type.
+- **Database Client ([`src/index.ts`](./src/index.ts))**: Exports `createDb(env)` (`drizzle-orm/node-postgres` with relations), `runMigrations(db, migrationsFolder)`, and `Database` type.
 - **Schema Tables ([`src/schema/`](./src/schema))**:
   - [`auth.ts`](./src/schema/auth.ts) — Better Auth tables (`user`, `session`, `account`, `verification`)
   - [`memos.ts`](./src/schema/memos.ts) — `memo`, `tag`, `memoTag`, and `linkPreview` (storing `location` JSONB map data and `richMeta` JSONB commerce/event metadata)
@@ -13,7 +13,7 @@ PostgreSQL database schema, Drizzle ORM client factory, and query/mutation repos
   - [`src/memos.ts`](./src/memos.ts) — Memo pagination, search/tag/private queries, batch CSV import/export, tag CRUD, and link preview cache reads/upserts
   - [`src/preferences.ts`](./src/preferences.ts) — Theme and memo defaults persistence
   - [`src/privacy.ts`](./src/privacy.ts) — PIN `scrypt` hashing/verification and signed private-vault unlock tokens
-- **Migrations & Config**: Configured via [`drizzle.config.ts`](./drizzle.config.ts) and [`.env.schema`](./.env.schema).
+- **Migrations & Config**: Configured via [`drizzle.config.ts`](./drizzle.config.ts) and [`.env.schema`](./.env.schema). The Docker server image runs SQL migrations from `src/migrations/` on startup, so run `bun run db:generate` after schema changes.
 
 ## Commands
 

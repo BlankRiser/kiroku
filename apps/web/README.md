@@ -40,4 +40,4 @@ bun run check-types  # Build types, run Vite build, and run tsc --noEmit
 
 ## Docker
 
-Built with [`Dockerfile`](./Dockerfile) and served via [`nginx.conf`](./nginx.conf) on container port `80` (mapped to host `3001` in `docker-compose.yml`).
+Built with [`Dockerfile`](./Dockerfile) on `nginx:alpine-slim` and served via [`nginx.conf`](./nginx.conf) on container port `80` (mapped to host `3001` in `docker-compose.yml`).

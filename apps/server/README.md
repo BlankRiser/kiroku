@@ -11,11 +11,11 @@ Configured in [`src/index.ts`](./src/index.ts):
 - **OpenAPI Reference (`/api-reference*`)**: Serves interactive API documentation generated from Zod schemas via `@orpc/openapi`.
 - **Tweet Proxy (`/api/tweet/:id`)**: Cached server endpoint wrapping `react-tweet/api` (`getTweet`) with in-memory TTL caching.
 - **Media Uploads (`/api/uploads`, `/api/uploads/:userId/:filename`, `/api/storage-info`)**: Stores uploaded images, voice memos, and files in MinIO / S3 via `@aws-sdk/client-s3` (with `forcePathStyle: true` for HTTP/non-HTTPS self-hosted endpoints and automatic bucket creation) or local `.kiroku-uploads` when S3 is unconfigured.
-- **Health Check (`/`)**: Returns `OK` on `http://localhost:3000` for Docker and uptime probes.
+- **Health Check (`/` & `--healthcheck`)**: Returns `OK` on `http://localhost:3000` and supports `--healthcheck` for container probes.
 
 ## Environment Variables
 
-Defined in [`.env.schema`](./.env.schema) via Varlock (example in [`.env.example`](./.env.example)):
+Defined in [`.env.schema`](./.env.schema) (with types in [`src/env.ts`](./src/env.ts), validated at runtime with Zod in [`src/env.server.ts`](./src/env.server.ts), and example in [`.env.example`](./.env.example)):
 
 | Variable | Description | Example |
 | :--- | :--- | :--- |
@@ -45,4 +45,4 @@ bun run auth:generate  # Regenerate Better Auth Drizzle schema in packages/db
 
 ## Docker
 
-Built with [`Dockerfile`](./Dockerfile), which compiles `dist/index.mjs`, runs `drizzle-kit push --force` against PostgreSQL on startup, and serves port `3000`.
+Built with [`Dockerfile`](./Dockerfile), which compiles `src/index.ts` into a standalone Bun binary (`/app/server`) on `gcr.io/distroless/cc-debian12`, runs pending Drizzle SQL migrations from `MIGRATIONS_DIR` (`/app/migrations`) against PostgreSQL on startup, and serves port `3000`.

@@ -1,28 +1,25 @@
-FROM node:26-slim AS builder
-COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
+FROM oven/bun:1 AS builder
 WORKDIR /app
 
 COPY . .
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=false \
     --mount=type=secret,id=server_env,target=/app/apps/server/.env.local,required=false \
     --mount=type=cache,target=/root/.bun/install/cache \
-    bun install
+    bun install --frozen-lockfile
 
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=false \
     --mount=type=secret,id=server_env,target=/app/apps/server/.env.local,required=false \
-    cd apps/server && bun run build
+    cd apps/server && bun build --compile --no-compile-autoload-dotenv --minify --bytecode ./src/index.ts --outfile /app/server
 
-FROM oven/bun:1-slim AS runner
+FROM gcr.io/distroless/cc-debian12 AS runner
 WORKDIR /app
 
-COPY --from=builder /app/package.json /app/bun.lock /app/
-COPY --from=builder /app/node_modules /app/node_modules
-COPY --from=builder /app/packages /app/packages
-COPY --from=builder /app/apps/server /app/apps/server
+COPY --from=builder /app/server /app/server
+COPY --from=builder /app/packages/db/src/migrations /app/migrations
 
-WORKDIR /app/apps/server
 ENV NODE_ENV=production
+ENV MIGRATIONS_DIR=/app/migrations
 EXPOSE 3000
 
-CMD ["sh", "-c", "cd /app/packages/db && bunx drizzle-kit push --force && cd /app/apps/server && exec bun run dist/index.mjs"]
+CMD ["/app/server"]

@@ -12,7 +12,7 @@ ENV VITE_APP_VERSION=${VITE_APP_VERSION}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local,required=false --mount=type=secret,id=server_env,target=/app/apps/server/.env.local,required=false cd apps/web && bun run build
 
-FROM nginx:alpine AS runner
+FROM nginx:alpine-slim AS runner
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY apps/web/docker-entrypoint.d/40-env-config.sh /docker-entrypoint.d/40-env-config.sh
