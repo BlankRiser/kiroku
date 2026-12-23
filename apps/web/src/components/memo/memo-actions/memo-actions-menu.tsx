@@ -8,7 +8,6 @@ import type { MemoItem, TagItem } from "@kiroku/shared/schemas/memo";
 import type { TodoChecklistItem } from "@kiroku/shared/schemas/todo";
 import { generateUuid } from "@kiroku/shared/utils/id";
 import { Button } from "@kiroku/ui/components/button";
-import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@kiroku/ui/components/dropdown-menu";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -249,7 +249,9 @@ export function MemoActionsMenu({
       await refreshMemosForPrivacyChange();
       await queryClient.invalidateQueries({ queryKey: ["memos"] });
       onStatusChanged?.();
-      toast.success(memo.archivedAt ? "Restored from archive" : "Archived memo");
+      toast.success(
+        memo.archivedAt ? "Restored from archive" : "Archived memo"
+      );
     } catch {
       toast.error("Could not update archive status");
     }
@@ -322,7 +324,7 @@ export function MemoActionsMenu({
         <>
           {onReply ? (
             <Button
-              aria-label="Add follow-up note"
+              aria-label="Add comment"
               className="text-muted-foreground hover:text-foreground"
               onClick={handleReplyClick}
               size="icon-xs"
@@ -382,7 +384,7 @@ export function MemoActionsMenu({
               {onReply ? (
                 <DropdownMenuItem onClick={handleReplyClick}>
                   <MessageCircle className="size-3.5" />
-                  <span>Add follow-up</span>
+                  <span>Add comment</span>
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem onClick={handleTogglePin}>

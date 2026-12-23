@@ -1,3 +1,4 @@
+import "varlock/auto-load";
 import { z } from "zod";
 
 import type { CoercedEnvSchema } from "./env";

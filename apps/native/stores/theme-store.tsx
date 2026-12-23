@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { setBackgroundColorAsync } from "expo-system-ui";
+import { useThemeColor } from "heroui-native";
 import { useCallback, useEffect, useRef } from "react";
-import { useColorScheme } from "react-native";
+import { Platform, useColorScheme } from "react-native";
 import { Uniwind } from "uniwind";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -183,6 +185,7 @@ function ThemeServerSync({
 
 export function ThemeSyncManager() {
   const systemScheme = useColorScheme();
+  const backgroundColor = useThemeColor("background");
   const preferences = useThemeStore((state) => state.preferences);
   const { activeServer, authClient, orpc } = useServerStore(
     useShallow((state) => ({
@@ -200,6 +203,12 @@ export function ThemeSyncManager() {
       uniwindThemeName as Parameters<typeof Uniwind.setTheme>[0]
     );
   }, [uniwindThemeName]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" && backgroundColor) {
+      setBackgroundColorAsync(backgroundColor).catch(() => undefined);
+    }
+  }, [backgroundColor]);
 
   if (!(activeServer && authClient && orpc)) {
     return null;

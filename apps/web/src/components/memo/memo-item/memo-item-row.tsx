@@ -61,10 +61,10 @@ interface MemoItemRowProps {
   memo: MemoItem;
   onCancelEdit: () => void;
   onStartEdit: (memoId: string) => void;
+  onStatusChanged?: () => void;
   onTagClick: (tagId: string) => void;
   onToggleBatchSelect?: (memoId: string) => void;
   onViewInTimeline?: (memoId: string) => void;
-  onStatusChanged?: () => void;
   previewLayout?: MemoPreviewLayout;
   selectedTagIds: readonly string[];
   tagsById: ReadonlyMap<string, TagItem>;
@@ -885,8 +885,8 @@ export const MemoItemRow = memo(function MemoItemRowInner({
                 <MessageCircle className="size-3 text-primary/80" />
                 <span>
                   {item.replyCount > 0
-                    ? `${item.replyCount} ${item.replyCount === 1 ? "follow-up" : "follow-ups"}`
-                    : "Follow-up thread"}
+                    ? `${item.replyCount} ${item.replyCount === 1 ? "comment" : "comments"}`
+                    : "Comments"}
                 </span>
               </button>
             </div>

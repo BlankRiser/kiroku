@@ -8,6 +8,7 @@ export default function SettingsStackLayout() {
   return (
     <Stack
       screenOptions={{
+        contentStyle: { backgroundColor },
         headerTintColor: foregroundColor,
         headerStyle: { backgroundColor },
         headerTitleStyle: {

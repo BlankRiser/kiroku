@@ -3,7 +3,7 @@ import { selectionAsync } from "expo-haptics";
 import { Tabs, useRouter } from "expo-router";
 import { useThemeColor } from "heroui-native";
 import type { ComponentProps } from "react";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import {
   type LayoutChangeEvent,
   Platform,
@@ -11,8 +11,13 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { CSS_EASE_OUT } from "@/lib/animation-worklets";
 
 import { emitOpenMemoComposer } from "@/lib/memo-compose-events";
 import { emitOpenTodoComposer } from "@/lib/todo-compose-events";
@@ -124,6 +129,16 @@ function FloatingPillTabBar({ state }: RouterTabBarProps) {
   const { chromeProgress, isChromeVisible, setTabBarRowHeight, showChrome } =
     useBottomChrome();
   const { isTablet } = useResponsive();
+  const reducedMotion = useReducedMotion();
+  const [isComposePressed, setIsComposePressed] = useState(false);
+
+  const handleComposePressIn = useCallback(() => {
+    setIsComposePressed(true);
+  }, []);
+
+  const handleComposePressOut = useCallback(() => {
+    setIsComposePressed(false);
+  }, []);
 
   const handleRowLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -137,10 +152,13 @@ function FloatingPillTabBar({ state }: RouterTabBarProps) {
 
   const activeRouteName = state.routes[state.index]?.name;
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: chromeProgress.value,
-    transform: [{ translateY: (1 - chromeProgress.value) * 110 }],
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    const progress = chromeProgress.get();
+    return {
+      opacity: progress,
+      transform: [{ translateY: reducedMotion ? 0 : (1 - progress) * 110 }],
+    };
+  });
 
   const handleNavigate = useCallback(
     (href: "/(tabs)" | "/(tabs)/tasks" | "/(tabs)/settings") => {
@@ -183,11 +201,7 @@ function FloatingPillTabBar({ state }: RouterTabBarProps) {
         <View
           className="flex-1 flex-row items-center gap-1 rounded-full border border-border bg-surface p-1"
           style={{
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.14,
-            shadowRadius: 20,
-            elevation: 8,
+            boxShadow: "0 8px 20px rgba(0, 0, 0, 0.14)",
           }}
         >
           {state.routes.map((route, index) => (
@@ -205,17 +219,25 @@ function FloatingPillTabBar({ state }: RouterTabBarProps) {
           accessibilityHint="Opens the new memo composer"
           accessibilityLabel="New memo"
           accessibilityRole="button"
-          className="h-12 w-12 items-center justify-center rounded-full bg-accent active:opacity-85"
           onPress={handleComposePress}
-          style={{
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.2,
-            shadowRadius: 16,
-            elevation: 8,
-          }}
+          onPressIn={handleComposePressIn}
+          onPressOut={handleComposePressOut}
+          pressRetentionOffset={16}
         >
-          <Ionicons color={accentForegroundColor} name="add" size={24} />
+          <Animated.View
+            className="h-12 w-12 items-center justify-center rounded-full bg-accent"
+            style={{
+              boxShadow: "0 8px 16px rgba(0, 0, 0, 0.2)",
+              transform: [
+                { scale: isComposePressed && !reducedMotion ? 0.97 : 1 },
+              ],
+              transitionDuration: "120ms",
+              transitionProperty: "transform",
+              transitionTimingFunction: CSS_EASE_OUT,
+            }}
+          >
+            <Ionicons color={accentForegroundColor} name="add" size={24} />
+          </Animated.View>
         </Pressable>
       </View>
     </Animated.View>
@@ -231,6 +253,7 @@ function TabsNavigator() {
   return (
     <Tabs
       screenOptions={{
+        animation: "none",
         headerShown: false,
       }}
       tabBar={renderTabBar}

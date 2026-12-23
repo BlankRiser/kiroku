@@ -6,14 +6,11 @@ import {
   View,
   type ViewProps,
 } from "react-native";
-import Animated, { type AnimatedProps } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useResponsive } from "@/lib/use-responsive";
 
-const AnimatedView = Animated.createAnimatedComponent(View);
-
-type Props = AnimatedProps<ViewProps> & {
+type Props = ViewProps & {
   className?: string;
   contentContainerStyle?: ScrollViewProps["contentContainerStyle"];
   isScrollable?: boolean;
@@ -36,7 +33,7 @@ export function Container({
     maxWidth === false ? undefined : (maxWidth ?? contentMaxWidth);
 
   return (
-    <AnimatedView
+    <View
       className={cn("flex-1 bg-background", className)}
       style={{
         paddingBottom: insets.bottom,
@@ -80,6 +77,6 @@ export function Container({
           {children}
         </View>
       )}
-    </AnimatedView>
+    </View>
   );
 }

@@ -23,7 +23,10 @@ import { Spinner, useThemeColor, useToast } from "heroui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, Text, TextInput, View } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MemoActionsSheet } from "@/components/memo/memo-actions-sheet";
@@ -43,10 +46,17 @@ import {
 } from "@/lib/memo-compose-events";
 import type { ServerInstance } from "@/lib/server-store";
 import { useResponsive } from "@/lib/use-responsive";
-import { useBottomChrome } from "@/stores/bottom-chrome-store";
+import {
+  useBottomChrome,
+  useBottomChromeScrollHandler,
+} from "@/stores/bottom-chrome-store";
 import { usePrivacy } from "@/stores/privacy-store";
 import { useServer } from "@/stores/server-store";
 import type { ServerOrpc } from "@/utils/orpc";
+
+const AnimatedFlashList = Animated.createAnimatedComponent(
+  FlashList
+) as typeof FlashList;
 
 type TimelineRow =
   | { count: number; key: string; type: "pinned-header" }
@@ -133,7 +143,7 @@ function MemosHeader({
       : (STATUS_OPTIONS.find((s) => s.id === statusFilter)?.label ?? "Memos");
 
   return (
-    <View className="mb-3">
+    <View className="mb-2">
       <View className="flex-row items-center justify-between gap-2">
         <Text
           accessibilityRole="header"
@@ -211,11 +221,15 @@ function BottomSearchFilterDock({
   const accentForegroundColor = useThemeColor("accent-foreground");
   const { chromeProgress, isChromeVisible } = useBottomChrome();
   const { isTablet } = useResponsive();
+  const reducedMotion = useReducedMotion();
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: chromeProgress.value,
-    transform: [{ translateY: (1 - chromeProgress.value) * 140 }],
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    const progress = chromeProgress.get();
+    return {
+      opacity: progress,
+      transform: [{ translateY: reducedMotion ? 0 : (1 - progress) * 140 }],
+    };
+  });
 
   const showBadge = activeFilterCount > 0 || hasNonActiveFolder;
 
@@ -231,11 +245,7 @@ function BottomSearchFilterDock({
         style={[
           {
             maxWidth: isTablet ? 640 : undefined,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.12,
-            shadowRadius: 16,
-            elevation: 6,
+            boxShadow: "0 6px 16px rgba(0, 0, 0, 0.12)",
           },
           animatedStyle,
         ]}
@@ -321,7 +331,8 @@ function MemosTabContent({
   const { toast } = useToast();
   const { hasPin, isUnlocked, privateMemoCount, lock, requestUnlock } =
     usePrivacy();
-  const { handleScroll, tabBarRowHeight } = useBottomChrome();
+  const { tabBarRowHeight } = useBottomChrome();
+  const scrollHandler = useBottomChromeScrollHandler();
   const { contentMaxWidth, horizontalPadding } = useResponsive();
 
   const accentColor = useThemeColor("accent");
@@ -640,7 +651,7 @@ function MemosTabContent({
       if (item.type === "pinned-header") {
         return (
           <View
-            className="mt-2 mb-2 flex-row items-center gap-1.5 px-1"
+            className="mt-1 mb-1 flex-row items-center gap-1.5"
             style={containerStyle}
           >
             <Ionicons color={accentColor} name="pin" size={13} />
@@ -657,7 +668,7 @@ function MemosTabContent({
       if (item.type === "date") {
         return (
           <View
-            className="mt-3 mb-2 flex-row items-center justify-between px-1"
+            className="mt-4 mb-1 flex-row items-center justify-between"
             style={containerStyle}
           >
             <Text
@@ -677,6 +688,7 @@ function MemosTabContent({
             displayLength={memoDisplayLength}
             linkPreviewStyle={linkPreviewStyle}
             memoItem={item.memo}
+            onArchive={handleArchiveToggle}
             onOpenActions={setActionsMemo}
             onOpenThread={setThreadMemo}
             onTagPress={handleToggleTagFilter}
@@ -692,6 +704,7 @@ function MemosTabContent({
     [
       accentColor,
       contentMaxWidth,
+      handleArchiveToggle,
       handleToggleCheckbox,
       handleToggleTagFilter,
       linkPreviewStyle,
@@ -745,7 +758,7 @@ function MemosTabContent({
       className="flex-1 bg-background"
       style={{ paddingTop: insets.top + 8 }}
     >
-      <FlashList
+      <AnimatedFlashList
         contentContainerStyle={{
           paddingHorizontal: horizontalPadding,
           paddingBottom: bottomPaddingInset + 140,
@@ -807,7 +820,7 @@ function MemosTabContent({
         }
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.4}
-        onScroll={handleScroll}
+        onScroll={scrollHandler}
         refreshControl={
           <RefreshControl
             onRefresh={handleRefresh}

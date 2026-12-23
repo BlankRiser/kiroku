@@ -126,7 +126,7 @@ export function MemoThreadSection({
                   {formatMemoTime(reply.createdAt)}
                 </time>
                 <Button
-                  aria-label="Delete follow-up note"
+                  aria-label="Delete comment"
                   className="size-5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/reply:opacity-100"
                   disabled={deleteReplyMutation.isPending}
                   onClick={() => deleteReplyMutation.mutate(reply.id)}
@@ -153,11 +153,11 @@ export function MemoThreadSection({
       >
         <CornerDownRight className="mb-1.5 size-3.5 shrink-0 text-muted-foreground" />
         <textarea
-          aria-label="Add a follow-up note"
+          aria-label="Add a comment"
           className="max-h-32 flex-1 resize-none bg-transparent text-[13.5px] text-foreground leading-relaxed outline-none placeholder:text-muted-foreground/75"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Add a follow-up note... (Cmd/Ctrl+Enter)"
+          placeholder="Add a comment... (Cmd/Ctrl+Enter)"
           rows={1}
           value={draft}
         />
@@ -171,7 +171,7 @@ export function MemoThreadSection({
           ) : (
             <Send className="size-3" />
           )}
-          <span>Reply</span>
+          <span>Comment</span>
         </Button>
       </form>
     </div>

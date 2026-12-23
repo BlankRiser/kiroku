@@ -85,6 +85,7 @@ function StackLayout() {
       ) : null}
       <Stack
         screenOptions={{
+          contentStyle: { backgroundColor },
           headerTintColor: foregroundColor,
           headerStyle: { backgroundColor },
           headerTitleStyle: {

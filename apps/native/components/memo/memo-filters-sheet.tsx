@@ -8,9 +8,15 @@ import type {
 import { Button, useThemeColor } from "heroui-native";
 import { useCallback } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  GestureDetector,
+  GestureHandlerRootView,
+} from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 
 import { TagBadge } from "@/components/memo/tag-badge";
 import { useResponsive } from "@/lib/use-responsive";
+import { useSheetDragDismiss } from "@/lib/use-sheet-drag-dismiss";
 
 export const STATUS_OPTIONS: readonly { id: MemoStatus; label: string }[] = [
   { id: "active", label: "Active" },
@@ -149,155 +155,182 @@ export function MemoFiltersSheet({
 }) {
   const mutedColor = useThemeColor("muted");
   const { isTablet, modalMaxWidth } = useResponsive();
+  const {
+    backdropAnimatedStyle,
+    dismiss,
+    handleSheetLayout,
+    panGesture,
+    sheetAnimatedStyle,
+  } = useSheetDragDismiss({
+    isOpen: visible,
+    onClose,
+    disabled: isTablet,
+  });
 
   const handleEmptyTrash = useCallback(() => {
     onEmptyTrash();
-    onClose();
-  }, [onClose, onEmptyTrash]);
+    dismiss();
+  }, [dismiss, onEmptyTrash]);
 
   return (
     <Modal
-      animationType="slide"
-      onRequestClose={onClose}
+      animationType="none"
+      onRequestClose={dismiss}
       transparent
       visible={visible}
     >
-      <Pressable
-        className={`flex-1 bg-black/45 ${
-          isTablet ? "items-center justify-center px-6" : "justify-end"
-        }`}
-        onPress={onClose}
-      >
-        <Pressable
-          className={`max-h-[82%] w-full border-border bg-surface px-5 pt-3 pb-6 ${
-            isTablet ? "rounded-3xl border" : "rounded-t-3xl border-t pb-8"
-          }`}
-          onPress={undefined}
-          style={modalMaxWidth ? { maxWidth: modalMaxWidth } : undefined}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Animated.View
+          className="flex-1 bg-black/45"
+          style={backdropAnimatedStyle}
         >
-          {isTablet ? null : (
-            <View className="mb-3 items-center">
-              <View className="h-1 w-10 rounded-full bg-border" />
-            </View>
-          )}
-
-          <View className="mb-4 flex-row items-center justify-between">
-            <Text
-              accessibilityRole="header"
-              className="font-semibold text-foreground text-lg"
+          <Pressable
+            className={`flex-1 ${
+              isTablet ? "items-center justify-center px-6" : "justify-end"
+            }`}
+            onPress={dismiss}
+          >
+            <Animated.View
+              className={`max-h-[82%] w-full border-border bg-surface px-5 pt-3 pb-6 ${
+                isTablet ? "rounded-3xl border" : "rounded-t-3xl border-t pb-8"
+              }`}
+              onLayout={handleSheetLayout}
+              style={[
+                modalMaxWidth ? { maxWidth: modalMaxWidth } : undefined,
+                sheetAnimatedStyle,
+              ]}
             >
-              View & Filters
-            </Text>
-            <Pressable
-              accessibilityLabel="Close filters"
-              accessibilityRole="button"
-              className="min-h-10 min-w-10 items-center justify-center p-1 active:opacity-70"
-              hitSlop={8}
-              onPress={onClose}
-            >
-              <Ionicons color={mutedColor} name="close" size={20} />
-            </Pressable>
-          </View>
+              <Pressable onPress={undefined}>
+                <GestureDetector gesture={panGesture}>
+                  <View>
+                    {isTablet ? null : (
+                      <View className="mb-3 items-center py-1">
+                        <View className="h-1 w-10 rounded-full bg-border" />
+                      </View>
+                    )}
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <View className="mb-5">
-              <View className="mb-2 flex-row items-center justify-between">
-                <Text className="font-medium text-muted text-xs uppercase tracking-wider">
-                  Folder
-                </Text>
-                {statusFilter === "trashed" && hasTrashedMemos ? (
-                  <Pressable
-                    className="active:opacity-70"
-                    onPress={handleEmptyTrash}
-                  >
-                    <Text className="font-medium text-danger text-xs">
-                      Empty Trash
+                    <View className="mb-4 flex-row items-center justify-between">
+                      <Text
+                        accessibilityRole="header"
+                        className="font-semibold text-foreground text-lg"
+                      >
+                        View & Filters
+                      </Text>
+                      <Pressable
+                        accessibilityLabel="Close filters"
+                        accessibilityRole="button"
+                        className="min-h-10 min-w-10 items-center justify-center p-1 active:opacity-70"
+                        hitSlop={8}
+                        onPress={dismiss}
+                      >
+                        <Ionicons color={mutedColor} name="close" size={20} />
+                      </Pressable>
+                    </View>
+                  </View>
+                </GestureDetector>
+
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <View className="mb-5">
+                    <View className="mb-2 flex-row items-center justify-between">
+                      <Text className="font-medium text-muted text-xs uppercase tracking-wider">
+                        Folder
+                      </Text>
+                      {statusFilter === "trashed" && hasTrashedMemos ? (
+                        <Pressable
+                          className="active:opacity-70"
+                          onPress={handleEmptyTrash}
+                        >
+                          <Text className="font-medium text-danger text-xs">
+                            Empty Trash
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    <View className="flex-row rounded-xl border border-border bg-background p-1">
+                      {STATUS_OPTIONS.map((option) => (
+                        <StatusSegmentButton
+                          id={option.id}
+                          isActive={statusFilter === option.id}
+                          key={option.id}
+                          label={option.label}
+                          onSelect={onStatusChange}
+                        />
+                      ))}
+                    </View>
+                  </View>
+
+                  <View className="mb-5">
+                    <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
+                      Content
                     </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-              <View className="flex-row rounded-xl border border-border bg-background p-1">
-                {STATUS_OPTIONS.map((option) => (
-                  <StatusSegmentButton
-                    id={option.id}
-                    isActive={statusFilter === option.id}
-                    key={option.id}
-                    label={option.label}
-                    onSelect={onStatusChange}
-                  />
-                ))}
-              </View>
-            </View>
+                    <View className="flex-row flex-wrap gap-2">
+                      {CONTENT_FILTER_OPTIONS.map((option) => (
+                        <SheetFilterPill
+                          id={option.id}
+                          isActive={contentFilter === option.id}
+                          key={option.id}
+                          label={option.label}
+                          onSelect={onContentFilterChange}
+                        />
+                      ))}
+                    </View>
+                  </View>
 
-            <View className="mb-5">
-              <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
-                Content
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {CONTENT_FILTER_OPTIONS.map((option) => (
-                  <SheetFilterPill
-                    id={option.id}
-                    isActive={contentFilter === option.id}
-                    key={option.id}
-                    label={option.label}
-                    onSelect={onContentFilterChange}
-                  />
-                ))}
-              </View>
-            </View>
+                  <View className="mb-5">
+                    <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
+                      Time Range
+                    </Text>
+                    <View className="flex-row flex-wrap gap-2">
+                      {DATE_PRESETS.map((preset) => (
+                        <SheetFilterPill
+                          id={preset.id}
+                          isActive={datePreset === preset.id}
+                          key={preset.id}
+                          label={preset.label}
+                          onSelect={onDatePresetChange}
+                        />
+                      ))}
+                    </View>
+                  </View>
 
-            <View className="mb-5">
-              <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
-                Time Range
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {DATE_PRESETS.map((preset) => (
-                  <SheetFilterPill
-                    id={preset.id}
-                    isActive={datePreset === preset.id}
-                    key={preset.id}
-                    label={preset.label}
-                    onSelect={onDatePresetChange}
-                  />
-                ))}
-              </View>
-            </View>
+                  {tags.length > 0 ? (
+                    <View className="mb-5">
+                      <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
+                        Tags
+                      </Text>
+                      <View className="flex-row flex-wrap gap-2">
+                        {tags.map((tag) => (
+                          <TagBadge
+                            color={tag.color}
+                            isSelected={selectedTagIds.includes(tag.id)}
+                            key={tag.id}
+                            name={tag.name}
+                            onPressId={onTagToggle}
+                            tagId={tag.id}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                </ScrollView>
 
-            {tags.length > 0 ? (
-              <View className="mb-5">
-                <Text className="mb-2 font-medium text-muted text-xs uppercase tracking-wider">
-                  Tags
-                </Text>
-                <View className="flex-row flex-wrap gap-2">
-                  {tags.map((tag) => (
-                    <TagBadge
-                      color={tag.color}
-                      isSelected={selectedTagIds.includes(tag.id)}
-                      key={tag.id}
-                      name={tag.name}
-                      onPressId={onTagToggle}
-                      tagId={tag.id}
-                    />
-                  ))}
+                <View className="mt-2 flex-row items-center justify-between gap-3 border-border border-t pt-3">
+                  {hasActiveFilters ? (
+                    <Button onPress={onResetAll} size="sm" variant="secondary">
+                      <Button.Label>Reset All</Button.Label>
+                    </Button>
+                  ) : (
+                    <View />
+                  )}
+                  <Button onPress={dismiss} size="sm">
+                    <Button.Label>Done</Button.Label>
+                  </Button>
                 </View>
-              </View>
-            ) : null}
-          </ScrollView>
-
-          <View className="mt-2 flex-row items-center justify-between gap-3 border-border border-t pt-3">
-            {hasActiveFilters ? (
-              <Button onPress={onResetAll} size="sm" variant="secondary">
-                <Button.Label>Reset All</Button.Label>
-              </Button>
-            ) : (
-              <View />
-            )}
-            <Button onPress={onClose} size="sm">
-              <Button.Label>Done</Button.Label>
-            </Button>
-          </View>
-        </Pressable>
-      </Pressable>
+              </Pressable>
+            </Animated.View>
+          </Pressable>
+        </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

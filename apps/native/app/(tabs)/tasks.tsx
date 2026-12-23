@@ -19,6 +19,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Container } from "@/components/container";
@@ -27,6 +28,7 @@ import {
   type TodoComposerSubmitPayload,
 } from "@/components/todo/todo-composer-modal";
 import { TodoListModal } from "@/components/todo/todo-list-modal";
+import { CSS_EASE_OUT } from "@/lib/animation-worklets";
 import { subscribeOpenTodoComposer } from "@/lib/todo-compose-events";
 import {
   formatShortDate,
@@ -177,6 +179,16 @@ function TodoRow({
 }) {
   const accentColor = useThemeColor("accent");
   const mutedColor = useThemeColor("muted");
+  const reducedMotion = useReducedMotion();
+  const [isCheckboxPressed, setIsCheckboxPressed] = useState(false);
+
+  const handleCheckboxPressIn = useCallback(() => {
+    setIsCheckboxPressed(true);
+  }, []);
+
+  const handleCheckboxPressOut = useCallback(() => {
+    setIsCheckboxPressed(false);
+  }, []);
 
   const isDone = todo.status === "completed" || todo.status === "canceled";
 
@@ -201,15 +213,29 @@ function TodoRow({
         accessibilityLabel={`Mark ${todo.title} as ${isDone ? "open" : "completed"}`}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: isDone }}
-        className="mt-0.5 min-h-8 min-w-8 items-center justify-center active:opacity-70"
+        className="mt-0.5 min-h-8 min-w-8 items-center justify-center"
         hitSlop={8}
         onPress={handleToggle}
+        onPressIn={handleCheckboxPressIn}
+        onPressOut={handleCheckboxPressOut}
+        pressRetentionOffset={16}
       >
-        <Ionicons
-          color={isDone ? accentColor : mutedColor}
-          name={getStatusIconName(todo.status)}
-          size={22}
-        />
+        <Animated.View
+          style={{
+            transform: [
+              { scale: isCheckboxPressed && !reducedMotion ? 0.92 : 1 },
+            ],
+            transitionDuration: "140ms",
+            transitionProperty: "transform",
+            transitionTimingFunction: CSS_EASE_OUT,
+          }}
+        >
+          <Ionicons
+            color={isDone ? accentColor : mutedColor}
+            name={getStatusIconName(todo.status)}
+            size={22}
+          />
+        </Animated.View>
       </Pressable>
 
       <Pressable

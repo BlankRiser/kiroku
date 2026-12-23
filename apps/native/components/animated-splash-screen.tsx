@@ -14,16 +14,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, useColorScheme, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
-  runOnJS,
+  ReduceMotion,
   useAnimatedStyle,
   useDerivedValue,
+  useReducedMotion,
   useSharedValue,
   withDelay,
-  withRepeat,
-  withSequence,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { KIROKU_THEMES, resolveColorMode } from "@/lib/themes";
 import { useThemeStore } from "@/stores/theme-store";
@@ -33,6 +33,9 @@ const FEATHER_BODY_PATH =
   "M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z";
 const FEATHER_SPINE_PATH = "M16 8L2 22";
 const FEATHER_BARB_PATH = "M17.5 15H9";
+
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
 
 const HSL_REGEX =
   /^hsla?\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%(?:\s*\/\s*([\d.]+))?\s*\)$/i;
@@ -135,69 +138,83 @@ export function AnimatedSplashScreen({ isReady }: { isReady: boolean }) {
     return { body, spine, barb };
   }, []);
 
-  const spineProgress = useSharedValue(0);
-  const bodyProgress = useSharedValue(0);
-  const barbProgress = useSharedValue(0);
-  const fillOpacity = useSharedValue(0);
-  const badgeScale = useSharedValue(0.84);
-  const bgPulse = useSharedValue(0);
+  const reducedMotion = useReducedMotion();
+  const spineProgress = useSharedValue(reducedMotion ? 1 : 0);
+  const bodyProgress = useSharedValue(reducedMotion ? 1 : 0);
+  const barbProgress = useSharedValue(reducedMotion ? 1 : 0);
+  const fillOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const badgeScale = useSharedValue(reducedMotion ? 1 : 0.9);
   const containerOpacity = useSharedValue(1);
   const containerScale = useSharedValue(1);
 
   useEffect(() => {
     hideAsync().catch(() => undefined);
 
-    badgeScale.value = withSpring(1, { damping: 16, stiffness: 240 });
+    if (reducedMotion) {
+      setMinDurationElapsed(true);
+      return;
+    }
 
-    bgPulse.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 1000, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      false
-    );
-
-    spineProgress.value = withTiming(1, {
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-    });
-
-    bodyProgress.value = withDelay(
-      90,
-      withTiming(1, {
-        duration: 340,
-        easing: Easing.inOut(Easing.cubic),
+    badgeScale.set(
+      withSpring(1, {
+        duration: 350,
+        dampingRatio: 0.9,
+        reduceMotion: ReduceMotion.System,
       })
     );
 
-    barbProgress.value = withDelay(
-      270,
+    spineProgress.set(
       withTiming(1, {
-        duration: 180,
-        easing: Easing.out(Easing.cubic),
+        duration: 220,
+        easing: EASE_OUT,
+        reduceMotion: ReduceMotion.System,
       })
     );
 
-    fillOpacity.value = withDelay(
-      320,
-      withTiming(1, {
-        duration: 180,
-        easing: Easing.out(Easing.quad),
-      })
+    bodyProgress.set(
+      withDelay(
+        90,
+        withTiming(1, {
+          duration: 300,
+          easing: EASE_IN_OUT,
+          reduceMotion: ReduceMotion.System,
+        })
+      )
+    );
+
+    barbProgress.set(
+      withDelay(
+        240,
+        withTiming(1, {
+          duration: 180,
+          easing: EASE_OUT,
+          reduceMotion: ReduceMotion.System,
+        })
+      )
+    );
+
+    fillOpacity.set(
+      withDelay(
+        280,
+        withTiming(1, {
+          duration: 180,
+          easing: EASE_OUT,
+          reduceMotion: ReduceMotion.System,
+        })
+      )
     );
 
     const timer = setTimeout(() => {
       setMinDurationElapsed(true);
-    }, 540);
+    }, 460);
 
     return () => clearTimeout(timer);
   }, [
     badgeScale,
     barbProgress,
-    bgPulse,
     bodyProgress,
     fillOpacity,
+    reducedMotion,
     spineProgress,
   ]);
 
@@ -211,45 +228,49 @@ export function AnimatedSplashScreen({ isReady }: { isReady: boolean }) {
       setIsVisible(false);
     }, 240);
 
-    containerScale.value = withTiming(1.04, {
-      duration: 200,
-      easing: Easing.out(Easing.cubic),
-    });
-    containerOpacity.value = withTiming(
-      0,
-      {
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-      },
-      (finished) => {
-        if (finished) {
-          runOnJS(setIsVisible)(false);
+    if (!reducedMotion) {
+      containerScale.set(
+        withTiming(1.04, {
+          duration: 200,
+          easing: EASE_OUT,
+          reduceMotion: ReduceMotion.System,
+        })
+      );
+    }
+    containerOpacity.set(
+      withTiming(
+        0,
+        {
+          duration: 200,
+          easing: EASE_OUT,
+          reduceMotion: ReduceMotion.System,
+        },
+        (finished) => {
+          if (finished) {
+            scheduleOnRN(setIsVisible, false);
+          }
         }
-      }
+      )
     );
 
     return () => clearTimeout(fallbackTimer);
-  }, [containerOpacity, containerScale, isReady, minDurationElapsed]);
+  }, [
+    containerOpacity,
+    containerScale,
+    isReady,
+    minDurationElapsed,
+    reducedMotion,
+  ]);
 
   const centerX = width / 2;
   const centerY = height / 2;
   const baseRadius = Math.min(width, height) * 0.42;
 
-  const glowRadius = useDerivedValue(
-    () => baseRadius * (0.9 + bgPulse.value * 0.22)
-  );
-  const secondaryOrbX = useDerivedValue(
-    () => centerX + (bgPulse.value - 0.5) * 44
-  );
-  const secondaryOrbY = useDerivedValue(
-    () => centerY - 60 + bgPulse.value * 30
-  );
-
-  const badgeTransform = useDerivedValue(() => [{ scale: badgeScale.value }]);
+  const badgeTransform = useDerivedValue(() => [{ scale: badgeScale.get() }]);
 
   const containerAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: containerOpacity.value,
-    transform: [{ scale: containerScale.value }],
+    opacity: containerOpacity.get(),
+    transform: [{ scale: containerScale.get() }],
   }));
 
   if (!isVisible) {
@@ -279,8 +300,8 @@ export function AnimatedSplashScreen({ isReady }: { isReady: boolean }) {
           y={0}
         />
 
-        {/* Ambient animated background glow matching active theme */}
-        <Circle cx={centerX} cy={centerY} r={glowRadius}>
+        {/* Static ambient background glow matching active theme */}
+        <Circle cx={centerX} cy={centerY} r={baseRadius * 0.96}>
           <RadialGradient
             c={vec(centerX, centerY)}
             colors={[
@@ -295,8 +316,8 @@ export function AnimatedSplashScreen({ isReady }: { isReady: boolean }) {
 
         <Circle
           color={colors.accentSoft}
-          cx={secondaryOrbX}
-          cy={secondaryOrbY}
+          cx={centerX}
+          cy={centerY - 45}
           r={baseRadius * 0.45}
         >
           <BlurMask blur={56} style="normal" />

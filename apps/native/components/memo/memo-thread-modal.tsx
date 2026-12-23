@@ -69,7 +69,7 @@ export function MemoThreadModal({
     onError: (err) => {
       toast.show({
         variant: "danger",
-        label: err instanceof Error ? err.message : "Could not send reply",
+        label: err instanceof Error ? err.message : "Could not send comment",
       });
     },
   });
@@ -122,7 +122,7 @@ export function MemoThreadModal({
               Thread
             </Text>
             <Text className="text-muted text-xs tabular-nums">
-              {replies.length} {replies.length === 1 ? "reply" : "replies"}
+              {replies.length} {replies.length === 1 ? "comment" : "comments"}
             </Text>
           </View>
         </View>
@@ -154,7 +154,7 @@ export function MemoThreadModal({
           </View>
 
           <Text className="mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider">
-            Replies ({replies.length})
+            Comments ({replies.length})
           </Text>
 
           {repliesQuery.status === "pending" ? (
@@ -193,7 +193,7 @@ export function MemoThreadModal({
               className="max-h-28 min-h-11 rounded-xl border border-border bg-background px-3.5 py-2.5 text-foreground text-sm"
               multiline
               onChangeText={setReplyText}
-              placeholder="Write a reply..."
+              placeholder="Write a comment..."
               placeholderTextColor={mutedColor}
               textAlignVertical="top"
               value={replyText}
@@ -217,7 +217,7 @@ export function MemoThreadModal({
                 {createReplyMutation.isPending ? (
                   <Spinner color="default" size="sm" />
                 ) : (
-                  <Button.Label>Reply</Button.Label>
+                  <Button.Label>Comment</Button.Label>
                 )}
               </Button>
             </View>
