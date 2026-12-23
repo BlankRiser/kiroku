@@ -3,6 +3,7 @@ import type { Context as ElysiaContext } from "elysia";
 
 import { ENV } from "./env.server";
 import { auth, db } from "./services";
+import { deleteMediaFile } from "./storage";
 
 export interface CreateContextOptions {
   context: ElysiaContext;
@@ -19,6 +20,7 @@ export async function createContext({
 
   return {
     db,
+    deleteMediaFile,
     session,
     privateUnlockToken,
     privateSecret: ENV.BETTER_AUTH_SECRET,

@@ -650,13 +650,86 @@ export async function updateMemo(
   return getMemoById(db, userId, input.id, options);
 }
 
+export interface UploadMediaRef {
+  filename: string;
+  userId: string;
+}
+
+const UPLOAD_PATH_REGEX = /\/api\/uploads\/([^/\s)>\]"']+)\/([^\s?#)>\]"']+)/g;
+
+async function findUnreferencedUploadMedia(
+  db: Database,
+  workspaceUserId: string,
+  deletedContents: readonly string[]
+): Promise<UploadMediaRef[]> {
+  const candidates = new Map<string, UploadMediaRef>();
+  for (const content of deletedContents) {
+    UPLOAD_PATH_REGEX.lastIndex = 0;
+    let match = UPLOAD_PATH_REGEX.exec(content);
+    while (match !== null) {
+      const [, rawUser, rawFile] = match;
+      if (rawUser && rawFile) {
+        const userId = decodeURIComponent(rawUser);
+        const filename = decodeURIComponent(rawFile);
+        candidates.set(`${userId}/${filename}`, { userId, filename });
+      }
+      match = UPLOAD_PATH_REGEX.exec(content);
+    }
+  }
+
+  if (candidates.size === 0) {
+    return [];
+  }
+
+  const remainingMatches = await Promise.all(
+    Array.from(candidates.values()).map(async (ref) => {
+      const encodedUser = encodeURIComponent(ref.userId);
+      const encodedFile = encodeURIComponent(ref.filename);
+      const [stillUsed] = await db
+        .select({ id: memo.id })
+        .from(memo)
+        .where(
+          and(
+            eq(memo.userId, workspaceUserId),
+            or(
+              ilike(
+                memo.content,
+                `%/api/uploads/${ref.userId}/${ref.filename}%`
+              ),
+              ilike(
+                memo.content,
+                `%/api/uploads/${encodedUser}/${encodedFile}%`
+              )
+            )
+          )
+        )
+        .limit(1);
+      return stillUsed ? null : ref;
+    })
+  );
+
+  return remainingMatches.filter((item): item is UploadMediaRef =>
+    Boolean(item)
+  );
+}
+
 export async function deleteMemo(
   db: Database,
   userId: string,
   memoId: string,
   options: { permanent?: boolean } = {}
-): Promise<boolean> {
+): Promise<{ deleted: boolean; unreferencedMedia: UploadMediaRef[] }> {
   if (options.permanent) {
+    const rowsToDelete = await db
+      .select({ content: memo.content })
+      .from(memo)
+      .where(
+        and(
+          eq(memo.userId, userId),
+          or(eq(memo.id, memoId), eq(memo.parentId, memoId))
+        )
+      );
+
     await db
       .delete(memo)
       .where(and(eq(memo.parentId, memoId), eq(memo.userId, userId)));
@@ -666,7 +739,16 @@ export async function deleteMemo(
       .where(and(eq(memo.id, memoId), eq(memo.userId, userId)))
       .returning({ id: memo.id });
 
-    return deleted.length > 0;
+    if (deleted.length === 0) {
+      return { deleted: false, unreferencedMedia: [] };
+    }
+
+    const unreferencedMedia = await findUnreferencedUploadMedia(
+      db,
+      userId,
+      rowsToDelete.map((r) => r.content)
+    );
+    return { deleted: true, unreferencedMedia };
   }
 
   const now = new Date();
@@ -676,23 +758,28 @@ export async function deleteMemo(
     .where(and(eq(memo.id, memoId), eq(memo.userId, userId)))
     .returning({ id: memo.id });
 
-  return updated.length > 0;
+  return { deleted: updated.length > 0, unreferencedMedia: [] };
 }
 
 export async function emptyTrashMemos(
   db: Database,
   userId: string
-): Promise<number> {
+): Promise<{ deletedCount: number; unreferencedMedia: UploadMediaRef[] }> {
   const trashedRows = await db
-    .select({ id: memo.id })
+    .select({ id: memo.id, content: memo.content })
     .from(memo)
     .where(and(eq(memo.userId, userId), isNotNull(memo.deletedAt)));
 
   if (trashedRows.length === 0) {
-    return 0;
+    return { deletedCount: 0, unreferencedMedia: [] };
   }
 
   const trashedIds = trashedRows.map((row) => row.id);
+  const childRows = await db
+    .select({ content: memo.content })
+    .from(memo)
+    .where(and(eq(memo.userId, userId), inArray(memo.parentId, trashedIds)));
+
   await db
     .delete(memo)
     .where(and(eq(memo.userId, userId), inArray(memo.parentId, trashedIds)));
@@ -702,7 +789,12 @@ export async function emptyTrashMemos(
     .where(and(eq(memo.userId, userId), isNotNull(memo.deletedAt)))
     .returning({ id: memo.id });
 
-  return deleted.length;
+  const unreferencedMedia = await findUnreferencedUploadMedia(db, userId, [
+    ...trashedRows.map((r) => r.content),
+    ...childRows.map((r) => r.content),
+  ]);
+
+  return { deletedCount: deleted.length, unreferencedMedia };
 }
 
 export async function listThreadMemos(

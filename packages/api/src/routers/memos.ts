@@ -155,18 +155,34 @@ export const memosRouter = {
         });
       }
 
-      const removed = await deleteMemo(
+      const result = await deleteMemo(
         context.db,
         context.workspaceUserId,
         input.id,
         { permanent: input.permanent }
       );
-      return { deleted: removed, id: input.id };
+      if (context.deleteMediaFile && result.unreferencedMedia.length > 0) {
+        const cleanup = context.deleteMediaFile;
+        await Promise.all(
+          result.unreferencedMedia.map((ref) =>
+            cleanup(ref).catch(() => undefined)
+          )
+        );
+      }
+      return { deleted: result.deleted, id: input.id };
     }),
 
   emptyTrash: workspaceProcedure.handler(async ({ context }) => {
-    const count = await emptyTrashMemos(context.db, context.workspaceUserId);
-    return { deletedCount: count };
+    const result = await emptyTrashMemos(context.db, context.workspaceUserId);
+    if (context.deleteMediaFile && result.unreferencedMedia.length > 0) {
+      const cleanup = context.deleteMediaFile;
+      await Promise.all(
+        result.unreferencedMedia.map((ref) =>
+          cleanup(ref).catch(() => undefined)
+        )
+      );
+    }
+    return { deletedCount: result.deletedCount };
   }),
 
   listThread: workspaceProcedure

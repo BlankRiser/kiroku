@@ -11,20 +11,14 @@ import type {
   MemoPreviewLayout,
   TagItem,
 } from "@kiroku/shared/schemas/memo";
-import { extractUrlsFromMarkdown } from "@kiroku/shared/utils/urls";
 import {
   formatDateGroupLabel,
   getDateRangeForPreset,
   getLocalDayKey,
 } from "@kiroku/shared/utils/dates";
+import { extractUrlsFromMarkdown } from "@kiroku/shared/utils/urls";
 import { Button } from "@kiroku/ui/components/button";
-import { Calendar } from "@kiroku/ui/components/calendar";
 import { FieldGroup } from "@kiroku/ui/components/field";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@kiroku/ui/components/popover";
 import { ScrollArea } from "@kiroku/ui/components/scroll-area";
 import { Skeleton } from "@kiroku/ui/components/skeleton";
 import { and, eq, gte, type IR, ilike, lte } from "@tanstack/db";
@@ -33,20 +27,7 @@ import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  ArrowUp,
-  Calendar as CalendarIcon,
-  CheckSquare,
-  Hash,
-  History,
-  Loader2,
-  Lock,
-  LockOpen,
-  Pin,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
+import { History, Loader2, Pin, Sparkles, Trash2, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -56,7 +37,6 @@ import { handleDeleteMemoWithUndo } from "@/components/memo/memo-actions/memo-ac
 import { MemoItemRow } from "@/components/memo/memo-item/memo-item-row";
 import { MemoFloatingDock } from "@/components/memo/timeline/memo-floating-dock";
 import { SearchFilterBar } from "@/components/search/search-filter-bar";
-import { TagPickerPopover } from "@/components/tags/tag-picker-popover";
 import { useMemoWorkspace } from "@/hooks/use-memo-workspace";
 import { usePrivateMemos } from "@/hooks/use-private-memos";
 import { memosCollection, tagsCollection } from "@/lib/collections";
@@ -441,6 +421,7 @@ export function MemoTimeline() {
   const [batchSelectedIds, setBatchSelectedIds] = useState<Set<string>>(
     () => new Set()
   );
+  const [isScrolledDown, setIsScrolledDown] = useState(false);
 
   const memoDefaultsQuery = useQuery({
     ...orpc.preferences.getMemoDefaults.queryOptions(),
@@ -557,7 +538,9 @@ export function MemoTimeline() {
   });
 
   const handleStatusChanged = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ["memos"] }).catch(() => undefined);
+    queryClient
+      .invalidateQueries({ queryKey: ["memos"] })
+      .catch(() => undefined);
     statusListQuery.refetch().catch(() => undefined);
   }, [queryClient, statusListQuery]);
 
@@ -710,6 +693,32 @@ export function MemoTimeline() {
     container.addEventListener("click", handleClick);
     return () => container.removeEventListener("click", handleClick);
   }, [setSelectedMemoId]);
+
+  useEffect(() => {
+    const container = scrollParentRef.current;
+    if (!container) {
+      return;
+    }
+    const handleScroll = () => {
+      const next = container.scrollTop > 320;
+      setIsScrolledDown((prev) => (prev === next ? prev : next));
+    };
+    handleScroll();
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => container.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const handleScrollToTopMemo = useCallback(() => {
+    const firstMemoIndex = rows.findIndex((row) => row.type === "memo");
+    if (firstMemoIndex >= 0) {
+      virtualizer.scrollToIndex(firstMemoIndex, {
+        align: "start",
+        behavior: "smooth",
+      });
+      return;
+    }
+    scrollParentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [rows, virtualizer]);
 
   useEffect(() => {
     if (focusedMemoId) {
@@ -1247,12 +1256,14 @@ export function MemoTimeline() {
         batchCommonTagIds={batchCommonTagIds}
         batchPartialTagIds={batchPartialTagIds}
         isBatchMode={isBatchMode}
+        isScrolledDown={isScrolledDown}
         isSignedIn={isSignedIn}
         onBatchClear={handleBatchClear}
         onBatchDelete={handleBatchDelete}
         onBatchSelectAll={handleBatchSelectAll}
         onBatchSetPrivacy={handleBatchSetPrivacy}
         onBatchTagsChange={handleBatchTagsChange}
+        onScrollToTop={handleScrollToTopMemo}
         onToggleBatchMode={handleToggleBatchMode}
         selectedCount={batchSelectedIds.size}
         totalSelectableCount={displayMemos.length}

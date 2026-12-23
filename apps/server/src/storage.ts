@@ -1,7 +1,8 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
@@ -12,6 +13,7 @@ import { ENV } from "./env.server";
 
 const UPLOADS_ROOT = path.resolve(process.cwd(), ".kiroku-uploads");
 const TRAILING_SLASH_REGEX = /\/$/;
+const UNSAFE_FILENAME_REGEX = /[^a-zA-Z0-9._-]/g;
 
 const MIME_BY_EXT: Record<string, string> = {
   ".png": "image/png",
@@ -136,6 +138,38 @@ export async function readMediaFile(params: {
     return { bytes, contentType: fallbackContentType };
   } catch {
     return null;
+  }
+}
+
+export async function deleteMediaFile(params: {
+  filename: string;
+  userId: string;
+}): Promise<void> {
+  const safeUser = path
+    .basename(params.userId)
+    .replace(UNSAFE_FILENAME_REGEX, "_");
+  const safeFile = path
+    .basename(params.filename)
+    .replace(UNSAFE_FILENAME_REGEX, "_");
+
+  if (isS3Configured()) {
+    try {
+      const client = getS3Client();
+      await client.send(
+        new DeleteObjectCommand({
+          Bucket: getBucketName(),
+          Key: `${safeUser}/${safeFile}`,
+        })
+      );
+    } catch {
+      // Ignore S3 deletion errors so DB deletion is not blocked
+    }
+  }
+
+  try {
+    await unlink(path.join(UPLOADS_ROOT, safeUser, safeFile));
+  } catch {
+    // Ignore missing local files
   }
 }
 

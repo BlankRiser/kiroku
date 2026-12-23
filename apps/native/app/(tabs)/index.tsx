@@ -652,7 +652,7 @@ function MemosTabContent({
         return (
           <View
             className="mt-1 mb-1 flex-row items-center gap-1.5"
-            style={containerStyle}
+            style={[containerStyle, { paddingHorizontal: horizontalPadding }]}
           >
             <Ionicons color={accentColor} name="pin" size={13} />
             <Text
@@ -669,7 +669,7 @@ function MemosTabContent({
         return (
           <View
             className="mt-4 mb-1 flex-row items-center justify-between"
-            style={containerStyle}
+            style={[containerStyle, { paddingHorizontal: horizontalPadding }]}
           >
             <Text
               accessibilityRole="header"
@@ -686,6 +686,7 @@ function MemosTabContent({
         <View style={containerStyle}>
           <MemoItemCard
             displayLength={memoDisplayLength}
+            horizontalPadding={horizontalPadding}
             linkPreviewStyle={linkPreviewStyle}
             memoItem={item.memo}
             onArchive={handleArchiveToggle}
@@ -693,6 +694,7 @@ function MemosTabContent({
             onOpenThread={setThreadMemo}
             onTagPress={handleToggleTagFilter}
             onToggleCheckbox={handleToggleCheckbox}
+            onTogglePrivacy={handleTogglePrivacy}
             onUnlockRequest={requestUnlock}
             previewLayout={memoPreviewLayout}
             selectedTagIds={selectedTagIds}
@@ -706,7 +708,9 @@ function MemosTabContent({
       contentMaxWidth,
       handleArchiveToggle,
       handleToggleCheckbox,
+      handleTogglePrivacy,
       handleToggleTagFilter,
+      horizontalPadding,
       linkPreviewStyle,
       memoDisplayLength,
       memoPreviewLayout,
@@ -760,7 +764,6 @@ function MemosTabContent({
     >
       <AnimatedFlashList
         contentContainerStyle={{
-          paddingHorizontal: horizontalPadding,
           paddingBottom: bottomPaddingInset + 140,
         }}
         data={timelineRows}
@@ -798,15 +801,16 @@ function MemosTabContent({
         }
         ListHeaderComponent={
           <View
-            style={
+            style={[
               contentMaxWidth
                 ? {
                     width: "100%",
                     maxWidth: contentMaxWidth,
                     alignSelf: "center",
                   }
-                : undefined
-            }
+                : undefined,
+              { paddingHorizontal: horizontalPadding },
+            ]}
           >
             <MemosHeader
               activeFilterSummary={activeFilterSummary}

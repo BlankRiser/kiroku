@@ -8,6 +8,7 @@ import {
 import { cn } from "@kiroku/ui/lib/utils";
 import {
   Archive,
+  ArrowUp,
   Check,
   CheckSquare,
   Hash,
@@ -53,12 +54,14 @@ interface MemoFloatingDockProps {
   batchCommonTagIds: readonly string[];
   batchPartialTagIds: readonly string[];
   isBatchMode: boolean;
+  isScrolledDown: boolean;
   isSignedIn: boolean;
   onBatchClear: () => void;
   onBatchDelete: () => void;
   onBatchSelectAll: () => void;
   onBatchSetPrivacy: (isPrivate: boolean) => Promise<void>;
   onBatchTagsChange: (nextTagIds: string[]) => void;
+  onScrollToTop: () => void;
   onToggleBatchMode: () => void;
   selectedCount: number;
   totalSelectableCount: number;
@@ -336,12 +339,14 @@ export function MemoFloatingDock({
   batchCommonTagIds,
   batchPartialTagIds,
   isBatchMode,
+  isScrolledDown,
   isSignedIn,
   onBatchClear,
   onBatchDelete,
   onBatchSelectAll,
   onBatchSetPrivacy,
   onBatchTagsChange,
+  onScrollToTop,
   onToggleBatchMode,
   selectedCount,
   totalSelectableCount,
@@ -391,7 +396,26 @@ export function MemoFloatingDock({
           />
         </div>
       ) : (
-        <div className="pointer-events-auto">
+        <div className="pointer-events-auto flex items-center gap-2">
+          <Button
+            aria-hidden={!isScrolledDown}
+            aria-label="Scroll to top memo"
+            className={cn(
+              "h-10 gap-1.5 rounded-full border border-border/80 bg-card/95 px-3 text-muted-foreground shadow-lg backdrop-blur-xs transition-[opacity,transform,color] duration-180 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-foreground active:scale-[0.97] motion-reduce:transition-none",
+              isScrolledDown
+                ? "translate-y-0 scale-100 opacity-100"
+                : "pointer-events-none translate-y-1.5 scale-95 opacity-0"
+            )}
+            onClick={onScrollToTop}
+            size="sm"
+            tabIndex={isScrolledDown ? 0 : -1}
+            title="Scroll to top memo"
+            type="button"
+            variant="outline"
+          >
+            <ArrowUp className="size-3.5" />
+            <span className="hidden font-medium text-xs sm:inline">Top</span>
+          </Button>
           <DockMenuFab
             onSelectStatus={setViewStatus}
             onToggleBatchMode={onToggleBatchMode}
