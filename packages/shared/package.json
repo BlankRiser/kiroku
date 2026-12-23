@@ -13,6 +13,7 @@
     "check-types": "tsc -b"
   },
   "dependencies": {
+    "beautiful-mermaid": "^1.1.3",
     "shiki": "^4.8.2",
     "zod": "catalog:"
   },

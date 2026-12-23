@@ -5,10 +5,12 @@ import { runMigrations } from "@kiroku/db";
 import { type VerifiedApiToken, verifyApiToken } from "@kiroku/db/api-tokens";
 import {
   createMemo,
+  exportMemosForCsv,
   LOCAL_WORKSPACE_USER_ID,
   listMemos,
 } from "@kiroku/db/memos";
 import { getUserMemoDefaults } from "@kiroku/db/preferences";
+import { isUserPrivateUnlocked } from "@kiroku/db/privacy";
 import { createTodo } from "@kiroku/db/todos";
 import type { ApiTokenScope } from "@kiroku/shared/schemas/api-token";
 import {
@@ -25,6 +27,7 @@ import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { Elysia } from "elysia";
+import { strToU8, zipSync } from "fflate";
 import { getTweet, type Tweet } from "react-tweet/api";
 
 import { createContext } from "./context";
@@ -41,6 +44,8 @@ const TWEET_ID_REGEX = /^\d{1,30}$/;
 const UNSAFE_FILENAME_REGEX = /[^a-zA-Z0-9._-]/g;
 const BEARER_HEADER_REGEX = /^Bearer\s+(.+)$/i;
 const LEADING_HASH_REGEX = /^#+/;
+const UPLOAD_URL_REGEX =
+  /https?:\/\/[^\s)>\]"']+\/api\/uploads\/([^/\s)>\]"']+)\/([^\s?#)>\]"']+)/g;
 
 function extractRawApiToken(request: Request): string | null {
   const authHeader = request.headers.get("authorization");
@@ -186,6 +191,111 @@ async function parseMemoWebhookBody(request: Request): Promise<
         ? body.parentId.trim()
         : null,
   };
+}
+
+async function resolveVaultAuth(
+  request: Request
+): Promise<{ privateUnlocked: boolean; userId: string } | Response> {
+  const rawToken = extractRawApiToken(request);
+  if (rawToken) {
+    const verified = await verifyApiToken(db, rawToken, "memos:read");
+    if (!verified) {
+      return Response.json(
+        { error: "Invalid API token or missing memos:read scope." },
+        { status: 403 }
+      );
+    }
+    return { userId: verified.userId, privateUnlocked: false };
+  }
+
+  const session = await auth.api.getSession({ headers: request.headers });
+  const userId = session?.user?.id ?? LOCAL_WORKSPACE_USER_ID;
+  const privateToken =
+    request.headers.get("x-kiroku-private-token") ?? undefined;
+  let privateUnlocked = false;
+  if (session?.user?.id && privateToken) {
+    privateUnlocked = await isUserPrivateUnlocked(
+      db,
+      session.user.id,
+      privateToken,
+      ENV.BETTER_AUTH_SECRET
+    );
+  }
+  return { userId, privateUnlocked };
+}
+
+async function buildMarkdownVaultZip(
+  userId: string,
+  privateUnlocked: boolean
+): Promise<Uint8Array> {
+  const exported = await exportMemosForCsv(db, userId, { privateUnlocked });
+  const archiveFiles: Record<string, Uint8Array> = {};
+  const mediaToLoad = new Map<
+    string,
+    { archivePath: string; safeFile: string; safeUser: string }
+  >();
+
+  for (const item of exported.memos) {
+    const datePrefix = item.createdAt.slice(0, 10);
+    const shortId = item.id.slice(0, 8);
+    const mdPath = `memos/${datePrefix}_${shortId}.md`;
+
+    let body = item.content;
+    UPLOAD_URL_REGEX.lastIndex = 0;
+    let urlMatch = UPLOAD_URL_REGEX.exec(item.content);
+    while (urlMatch !== null) {
+      const [fullUrl, rawUserId, rawFilename] = urlMatch;
+      if (rawUserId && rawFilename) {
+        const safeUser = path
+          .basename(decodeURIComponent(rawUserId))
+          .replace(UNSAFE_FILENAME_REGEX, "_");
+        const safeFile = path
+          .basename(decodeURIComponent(rawFilename))
+          .replace(UNSAFE_FILENAME_REGEX, "_");
+        const archivePath = `media/${safeFile}`;
+        body = body.replaceAll(fullUrl, `../${archivePath}`);
+        if (!mediaToLoad.has(archivePath)) {
+          mediaToLoad.set(archivePath, { archivePath, safeFile, safeUser });
+        }
+      }
+      urlMatch = UPLOAD_URL_REGEX.exec(item.content);
+    }
+
+    const tagNames = item.tags.map((t) => `"${t.name.replaceAll('"', '\\"')}"`);
+    const frontmatter = [
+      "---",
+      `id: "${item.id}"`,
+      `createdAt: "${item.createdAt}"`,
+      `updatedAt: "${item.updatedAt}"`,
+      `pinned: ${item.isPinned}`,
+      `private: ${item.isPrivate}`,
+      `tags: [${tagNames.join(", ")}]`,
+      "---",
+      "",
+      body,
+      "",
+    ].join("\n");
+
+    archiveFiles[mdPath] = strToU8(frontmatter);
+  }
+
+  const loadedMedia = await Promise.all(
+    Array.from(mediaToLoad.values()).map(async (entry) => ({
+      archivePath: entry.archivePath,
+      media: await readMediaFile({
+        userId: entry.safeUser,
+        filename: entry.safeFile,
+      }),
+    }))
+  );
+
+  for (const item of loadedMedia) {
+    if (item.media) {
+      archiveFiles[item.archivePath] = item.media.bytes;
+    }
+  }
+
+  return zipSync(archiveFiles, { level: 6 });
 }
 
 const TWEET_CACHE_TTL_MS = 1000 * 60 * 10;
@@ -549,6 +659,25 @@ async function main(): Promise<void> {
       },
       { parse: "none" }
     )
+    .get("/api/export/vault", async ({ request }) => {
+      const authResult = await resolveVaultAuth(request);
+      if (authResult instanceof Response) {
+        return authResult;
+      }
+
+      const zipBytes = await buildMarkdownVaultZip(
+        authResult.userId,
+        authResult.privateUnlocked
+      );
+      const dateStr = new Date().toISOString().slice(0, 10);
+      return new Response(Buffer.from(zipBytes), {
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="kiroku-vault-${dateStr}.zip"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    })
     .get("/", () => "OK")
     .listen(3000, () => {
       console.log("Server is running on http://localhost:3000");

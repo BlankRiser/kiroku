@@ -23,6 +23,7 @@ import {
   parseMemosFromCsv,
   serializeMemosToCsv,
 } from "@/lib/memo-csv";
+import { getServerUrl } from "@/lib/runtime-env";
 import { client } from "@/utils/orpc";
 
 export const Route = createFileRoute("/settings/import-export")({
@@ -87,6 +88,7 @@ function ExportCsvSection() {
     usePrivateMemos();
 
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingVault, setIsExportingVault] = useState(false);
   const [lastExportStats, setLastExportStats] = useState<{
     exportedCount: number;
     skippedLockedCount: number;
@@ -125,6 +127,35 @@ function ExportCsvSection() {
     }
   }, []);
 
+  const handleExportVault = useCallback(async () => {
+    setIsExportingVault(true);
+    try {
+      const response = await fetch(`${getServerUrl()}/api/export/vault`, {
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error("Could not export Markdown vault");
+      }
+      const blob = await response.blob();
+      const dateSlug = new Date().toISOString().slice(0, 10);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `kiroku-vault-${dateSlug}.zip`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Downloaded Markdown + media vault (.zip)");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not export Markdown vault"
+      );
+    } finally {
+      setIsExportingVault(false);
+    }
+  }, []);
+
   const showLockedWarning = hasPin && !isUnlocked && privateMemoCount > 0;
 
   return (
@@ -145,15 +176,27 @@ function ExportCsvSection() {
           </div>
         </div>
 
-        <Button
-          disabled={isExporting}
-          onClick={handleExportCsv}
-          size="sm"
-          type="button"
-        >
-          <Download className="size-3.5" />
-          {isExporting ? "Exporting..." : "Export CSV"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            disabled={isExporting || isExportingVault}
+            onClick={handleExportVault}
+            size="sm"
+            type="button"
+            variant="secondary"
+          >
+            <Download className="size-3.5" />
+            {isExportingVault ? "Packing Vault..." : "Export Vault (.zip)"}
+          </Button>
+          <Button
+            disabled={isExporting || isExportingVault}
+            onClick={handleExportCsv}
+            size="sm"
+            type="button"
+          >
+            <Download className="size-3.5" />
+            {isExporting ? "Exporting..." : "Export CSV"}
+          </Button>
+        </div>
       </div>
 
       {showLockedWarning ? (

@@ -1,12 +1,20 @@
+import "katex/dist/katex.min.css";
+
+import { renderMermaidWebSvg } from "@kiroku/shared/utils/mermaid";
 import {
   getCachedHighlightedCode,
   type HighlightedCodeResult,
   highlightCodeToTokens,
 } from "@kiroku/shared/utils/shiki";
 import { decodeMarkdownTextEntities } from "@kiroku/shared/utils/urls";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@kiroku/ui/components/dialog";
 import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import { cn } from "@kiroku/ui/lib/utils";
-import { Check, Copy } from "lucide-react";
+import { Check, Code2, Copy, Maximize2 } from "lucide-react";
 import {
   Fragment,
   memo,
@@ -17,7 +25,9 @@ import {
   useState,
 } from "react";
 import Markdown, { type Components } from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 
 import { useTheme } from "@/components/theme-provider";
 
@@ -89,6 +99,175 @@ interface MemoMarkdownProps {
   onToggleCheckbox?: (checkboxIndex: number) => void;
 }
 
+function MermaidBlock({ code }: { code: string }) {
+  const { resolvedMode } = useTheme();
+  const [showSource, setShowSource] = useState(false);
+  const [isEnlarged, setIsEnlarged] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const svg = useMemo(
+    () => renderMermaidWebSvg(code, resolvedMode),
+    [code, resolvedMode]
+  );
+
+  const handleToggleSource = useCallback(() => {
+    setShowSource((prev) => !prev);
+  }, []);
+
+  const handleOpenEnlarged = useCallback((event: React.MouseEvent) => {
+    event.stopPropagation();
+    setIsEnlarged(true);
+  }, []);
+
+  const handleCopy = useCallback(async () => {
+    try {
+      await copyTextToClipboard(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }, [code]);
+
+  const svgDataUri = svg
+    ? `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+    : null;
+
+  return (
+    <div className="group/code my-2.5 overflow-hidden rounded-xl border border-border bg-muted/40">
+      <div className="flex items-center justify-between border-border/70 border-b bg-muted/80 px-3 py-1.5 text-muted-foreground text-xs">
+        <span className="font-mono text-[11px] uppercase tracking-wider">
+          mermaid
+        </span>
+        <div className="flex items-center gap-1">
+          {svgDataUri ? (
+            <>
+              <button
+                aria-label="Enlarge Mermaid diagram"
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-colors hover:bg-background/80 hover:text-foreground"
+                onClick={handleOpenEnlarged}
+                type="button"
+              >
+                <Maximize2 className="size-3" />
+                <span>Enlarge</span>
+              </button>
+              <button
+                aria-label={showSource ? "Show diagram" : "Show Mermaid source"}
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-colors hover:bg-background/80 hover:text-foreground"
+                onClick={handleToggleSource}
+                type="button"
+              >
+                <Code2 className="size-3" />
+                <span>{showSource ? "Diagram" : "Code"}</span>
+              </button>
+            </>
+          ) : null}
+          <button
+            aria-label="Copy Mermaid source"
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-colors hover:bg-background/80 hover:text-foreground"
+            onClick={handleCopy}
+            type="button"
+          >
+            {copied ? (
+              <>
+                <Check className="size-3 text-primary" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="size-3" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {svgDataUri && !showSource ? (
+        <button
+          aria-label="Enlarge Mermaid diagram"
+          className="block w-full cursor-zoom-in overflow-x-auto p-4 text-left"
+          onClick={handleOpenEnlarged}
+          type="button"
+        >
+          <img
+            alt="Mermaid diagram"
+            className="mx-auto h-auto max-w-full"
+            height={400}
+            src={svgDataUri}
+            width={600}
+          />
+        </button>
+      ) : (
+        <pre className="overflow-x-auto p-3 font-mono text-[13px] leading-relaxed">
+          <code>{code}</code>
+        </pre>
+      )}
+
+      {svgDataUri ? (
+        <Dialog onOpenChange={setIsEnlarged} open={isEnlarged}>
+          <DialogContent className="max-h-[90vh] max-w-5xl overflow-auto p-6">
+            <DialogTitle className="font-mono text-muted-foreground text-xs uppercase tracking-wider">
+              Mermaid Diagram
+            </DialogTitle>
+            <div className="mt-2 flex items-center justify-center overflow-auto rounded-lg border border-border/60 bg-background/60 p-6">
+              <img
+                alt="Enlarged Mermaid diagram"
+                className="h-auto max-h-[75vh] w-auto max-w-full"
+                height={800}
+                src={svgDataUri}
+                width={1200}
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </div>
+  );
+}
+
+function MathDisplayBlock({ children }: { children?: React.ReactNode }) {
+  const [isEnlarged, setIsEnlarged] = useState(false);
+
+  const handleOpen = useCallback((event: React.MouseEvent) => {
+    event.stopPropagation();
+    setIsEnlarged(true);
+  }, []);
+
+  return (
+    <div className="group/math relative my-2.5 overflow-x-auto rounded-xl border border-border/70 bg-muted/35 px-4 py-3">
+      <button
+        aria-label="Enlarge math formula"
+        className="absolute top-2 right-2 z-10 inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/90 px-1.5 py-0.5 text-[11px] text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/math:opacity-100"
+        onClick={handleOpen}
+        type="button"
+      >
+        <Maximize2 className="size-3" />
+        <span>Enlarge</span>
+      </button>
+      <button
+        aria-label="Enlarge math formula"
+        className="block w-full cursor-zoom-in text-center"
+        onClick={handleOpen}
+        type="button"
+      >
+        <div className="math math-display text-foreground">{children}</div>
+      </button>
+
+      <Dialog onOpenChange={setIsEnlarged} open={isEnlarged}>
+        <DialogContent className="max-h-[85vh] max-w-4xl overflow-auto p-6">
+          <DialogTitle className="font-mono text-muted-foreground text-xs uppercase tracking-wider">
+            Math Formula
+          </DialogTitle>
+          <div className="mt-3 flex min-h-32 items-center justify-center overflow-x-auto rounded-lg border border-border/60 bg-background/60 p-8 text-2xl sm:text-3xl">
+            <div className="math math-display text-foreground">{children}</div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 function CodeBlock({
   className,
   children,
@@ -102,11 +281,19 @@ function CodeBlock({
   const langMatch = LANGUAGE_CLASS_REGEX.exec(className ?? "");
   const language = langMatch?.[1];
 
+  const isMermaid = language?.toLowerCase() === "mermaid";
+
   const [highlighted, setHighlighted] = useState<HighlightedCodeResult | null>(
-    () => getCachedHighlightedCode(rawCode, language, resolvedMode)
+    () =>
+      isMermaid
+        ? null
+        : getCachedHighlightedCode(rawCode, language, resolvedMode)
   );
 
   useEffect(() => {
+    if (isMermaid) {
+      return;
+    }
     const cached = getCachedHighlightedCode(rawCode, language, resolvedMode);
     if (cached) {
       setHighlighted(cached);
@@ -125,7 +312,7 @@ function CodeBlock({
     return () => {
       cancelled = true;
     };
-  }, [language, rawCode, resolvedMode]);
+  }, [isMermaid, language, rawCode, resolvedMode]);
 
   const handleCopy = useCallback(async () => {
     try {
@@ -136,6 +323,10 @@ function CodeBlock({
       // Ignore clipboard permission errors
     }
   }, [rawCode]);
+
+  if (isMermaid) {
+    return <MermaidBlock code={rawCode} />;
+  }
 
   return (
     <div className="group/code my-2.5 overflow-hidden rounded-xl border border-border bg-muted/60">
@@ -371,6 +562,12 @@ export const MemoMarkdown = memo(function MemoMarkdownInner({
         );
       },
       pre: ({ children }) => <>{children}</>,
+      div: ({ className: divClassName, children }) => {
+        if (divClassName?.includes("math-display")) {
+          return <MathDisplayBlock>{children}</MathDisplayBlock>;
+        }
+        return <div className={divClassName}>{children}</div>;
+      },
       table: ({ children }) => (
         <div className="my-2.5 overflow-x-auto rounded-xl border border-border">
           <table className="w-full border-collapse text-left text-sm">
@@ -398,7 +595,11 @@ export const MemoMarkdown = memo(function MemoMarkdownInner({
 
   return (
     <div className={cn("min-w-0 max-w-[68ch]", className)}>
-      <Markdown components={components} remarkPlugins={[remarkGfm]}>
+      <Markdown
+        components={components}
+        rehypePlugins={[rehypeKatex]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+      >
         {displayContent}
       </Markdown>
     </div>

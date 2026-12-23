@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { renderMermaidNativeAscii } from "@kiroku/shared/utils/mermaid";
 import {
   getCachedHighlightedCode,
   type HighlightedCodeResult,
@@ -6,7 +7,7 @@ import {
 } from "@kiroku/shared/utils/shiki";
 import { openBrowserAsync } from "expo-web-browser";
 import { useThemeColor } from "heroui-native";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Linking,
   Pressable,
@@ -26,7 +27,7 @@ const ORDERED_REGEX = /^(\s*)(\d+)\.\s+(.*)$/;
 const BLOCKQUOTE_REGEX = /^>\s?(.*)$/;
 const URL_SCHEME_REGEX = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
 const INLINE_TOKEN_REGEX =
-  /(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\(([^)\s]+)\)|https?:\/\/[^\s<>()]+)/g;
+  /(\*\*[^*]+\*\*|`[^`]+`|\$[^$\n]+\$|\[([^\]]+)\]\(([^)\s]+)\)|https?:\/\/[^\s<>()]+)/g;
 
 function normalizeLinkUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
@@ -100,6 +101,15 @@ function InlineText({ text }: { text: string }) {
       nodes.push(
         <Text
           className="rounded bg-default px-1 font-mono text-foreground text-xs"
+          key={keyCounter}
+        >
+          {full.slice(1, -1)}
+        </Text>
+      );
+    } else if (full.startsWith("$") && full.endsWith("$")) {
+      nodes.push(
+        <Text
+          className="rounded bg-default/60 px-1 font-mono text-foreground text-xs italic"
           key={keyCounter}
         >
           {full.slice(1, -1)}
@@ -262,6 +272,113 @@ function renderMarkdownLine(
   return <InlineText key={rowKey} text={line} />;
 }
 
+function NativeMermaidBlock({ code }: { code: string }) {
+  const mutedColor = useThemeColor("muted");
+  const accentColor = useThemeColor("accent");
+  const [showSource, setShowSource] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const ascii = useMemo(() => renderMermaidNativeAscii(code), [code]);
+
+  const handleToggleSource = useCallback(() => {
+    setShowSource((prev) => !prev);
+  }, []);
+
+  const handleCopy = useCallback(async () => {
+    try {
+      const clipboard = await import("expo-clipboard");
+      await clipboard.setStringAsync(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      try {
+        await Share.share({ message: code });
+      } catch {
+        // Ignore share/clipboard failures
+      }
+    }
+  }, [code]);
+
+  return (
+    <View className="my-1.5 overflow-hidden rounded-xl border border-border bg-surface">
+      <View className="flex-row items-center justify-between border-border/70 border-b bg-default/70 px-3 py-1.5">
+        <Text className="font-mono text-[11px] text-muted uppercase tracking-wider">
+          mermaid
+        </Text>
+        <View className="flex-row items-center gap-2">
+          {ascii ? (
+            <Pressable
+              accessibilityLabel={
+                showSource ? "Show diagram" : "Show Mermaid source"
+              }
+              accessibilityRole="button"
+              className="flex-row items-center gap-1 rounded-md px-1.5 py-0.5 active:opacity-70"
+              hitSlop={8}
+              onPress={handleToggleSource}
+            >
+              <Ionicons
+                color={mutedColor}
+                name="code-slash-outline"
+                size={13}
+              />
+              <Text className="text-[11px] text-muted">
+                {showSource ? "Diagram" : "Code"}
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityLabel="Copy Mermaid source"
+            accessibilityRole="button"
+            className="flex-row items-center gap-1 rounded-md px-1.5 py-0.5 active:opacity-70"
+            hitSlop={8}
+            onPress={handleCopy}
+          >
+            <Ionicons
+              color={copied ? accentColor : mutedColor}
+              name={copied ? "checkmark" : "copy-outline"}
+              size={13}
+            />
+            <Text
+              className="text-[11px]"
+              style={{ color: copied ? accentColor : mutedColor }}
+            >
+              {copied ? "Copied" : "Copy"}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ padding: 12 }}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+      >
+        <Text
+          className="font-mono text-foreground text-xs leading-4"
+          selectable
+        >
+          {ascii && !showSource ? <Text>{ascii}</Text> : <Text>{code}</Text>}
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+function NativeMathBlock({ expression }: { expression: string }) {
+  return (
+    <View className="my-1.5 rounded-xl border border-border bg-surface px-3 py-2.5">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <Text
+          className="font-mono text-foreground text-xs italic leading-5"
+          selectable
+        >
+          {expression}
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
 function NativeCodeBlock({
   code,
   language,
@@ -388,6 +505,115 @@ function NativeCodeBlock({
   );
 }
 
+function buildCodeBlockNode(
+  code: string,
+  language: string,
+  startIndex: number
+): React.ReactNode {
+  if (language.toLowerCase() === "mermaid") {
+    return <NativeMermaidBlock code={code} key={`mermaid-${startIndex}`} />;
+  }
+  return (
+    <NativeCodeBlock
+      code={code}
+      key={`code-${startIndex}-${language}`}
+      language={language}
+    />
+  );
+}
+
+interface BlockParserState {
+  codeLanguage: string;
+  codeLines: string[];
+  codeStartIndex: number;
+  currentCheckboxIndex: number;
+  inCodeBlock: boolean;
+  inMathBlock: boolean;
+  mathLines: string[];
+  mathStartIndex: number;
+  nodes: React.ReactNode[];
+}
+
+function processMarkdownLine(
+  line: string,
+  index: number,
+  state: BlockParserState,
+  onToggleCheckbox?: (checkboxIndex: number) => void
+) {
+  const trimmed = line.trim();
+
+  if (!state.inCodeBlock && trimmed.startsWith("$$")) {
+    if (state.inMathBlock) {
+      state.nodes.push(
+        <NativeMathBlock
+          expression={state.mathLines.join("\n")}
+          key={`math-${state.mathStartIndex}`}
+        />
+      );
+      state.inMathBlock = false;
+      state.mathLines = [];
+      return;
+    }
+    if (trimmed.length > 4 && trimmed.endsWith("$$")) {
+      state.nodes.push(
+        <NativeMathBlock
+          expression={trimmed.slice(2, -2).trim()}
+          key={`math-${index}`}
+        />
+      );
+      return;
+    }
+    state.inMathBlock = true;
+    state.mathLines = [];
+    state.mathStartIndex = index;
+    return;
+  }
+
+  if (state.inMathBlock) {
+    state.mathLines.push(line);
+    return;
+  }
+
+  if (trimmed.startsWith("```")) {
+    if (state.inCodeBlock) {
+      state.nodes.push(
+        buildCodeBlockNode(
+          state.codeLines.join("\n"),
+          state.codeLanguage,
+          state.codeStartIndex
+        )
+      );
+      state.inCodeBlock = false;
+      state.codeLanguage = "";
+      state.codeLines = [];
+    } else {
+      state.inCodeBlock = true;
+      state.codeLanguage = trimmed.slice(3).trim();
+      state.codeLines = [];
+      state.codeStartIndex = index;
+    }
+    return;
+  }
+
+  if (state.inCodeBlock) {
+    state.codeLines.push(line);
+    return;
+  }
+
+  const isCheckbox = CHECKBOX_REGEX.test(line);
+  state.nodes.push(
+    renderMarkdownLine(
+      line,
+      index,
+      state.currentCheckboxIndex,
+      onToggleCheckbox
+    )
+  );
+  if (isCheckbox) {
+    state.currentCheckboxIndex += 1;
+  }
+}
+
 export function MemoMarkdown({
   content,
   checkboxOffset = 0,
@@ -398,62 +624,40 @@ export function MemoMarkdown({
   onToggleCheckbox?: (checkboxIndex: number) => void;
 }) {
   const lines = content.split("\n");
-
-  let inCodeBlock = false;
-  let codeLanguage = "";
-  let codeLines: string[] = [];
-  let codeStartIndex = 0;
-  let currentCheckboxIndex = checkboxOffset;
-  const renderedBlocks: React.ReactNode[] = [];
+  const state: BlockParserState = {
+    inCodeBlock: false,
+    inMathBlock: false,
+    codeLanguage: "",
+    codeLines: [],
+    mathLines: [],
+    codeStartIndex: 0,
+    mathStartIndex: 0,
+    currentCheckboxIndex: checkboxOffset,
+    nodes: [],
+  };
 
   for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i] ?? "";
-    const trimmed = line.trim();
-
-    if (trimmed.startsWith("```")) {
-      if (inCodeBlock) {
-        renderedBlocks.push(
-          <NativeCodeBlock
-            code={codeLines.join("\n")}
-            key={`code-${codeStartIndex}-${codeLanguage}`}
-            language={codeLanguage}
-          />
-        );
-        inCodeBlock = false;
-        codeLanguage = "";
-        codeLines = [];
-      } else {
-        inCodeBlock = true;
-        codeLanguage = trimmed.slice(3).trim();
-        codeLines = [];
-        codeStartIndex = i;
-      }
-      continue;
-    }
-
-    if (inCodeBlock) {
-      codeLines.push(line);
-      continue;
-    }
-
-    const isCheckbox = CHECKBOX_REGEX.test(line);
-    renderedBlocks.push(
-      renderMarkdownLine(line, i, currentCheckboxIndex, onToggleCheckbox)
-    );
-    if (isCheckbox) {
-      currentCheckboxIndex += 1;
-    }
+    processMarkdownLine(lines[i] ?? "", i, state, onToggleCheckbox);
   }
 
-  if (inCodeBlock && codeLines.length > 0) {
-    renderedBlocks.push(
-      <NativeCodeBlock
-        code={codeLines.join("\n")}
-        key={`code-${codeStartIndex}-${codeLanguage}`}
-        language={codeLanguage}
+  if (state.inMathBlock && state.mathLines.length > 0) {
+    state.nodes.push(
+      <NativeMathBlock
+        expression={state.mathLines.join("\n")}
+        key={`math-${state.mathStartIndex}`}
       />
     );
   }
 
-  return <View className="gap-1">{renderedBlocks}</View>;
+  if (state.inCodeBlock && state.codeLines.length > 0) {
+    state.nodes.push(
+      buildCodeBlockNode(
+        state.codeLines.join("\n"),
+        state.codeLanguage,
+        state.codeStartIndex
+      )
+    );
+  }
+
+  return <View className="gap-1">{state.nodes}</View>;
 }
