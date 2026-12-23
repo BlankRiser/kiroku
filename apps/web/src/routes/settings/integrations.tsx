@@ -13,7 +13,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight, CheckCircle2, KeyRound, Trash2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-
+import { ApiTokensSection } from "@/components/settings/api-tokens-section";
 import { orpc } from "@/utils/orpc";
 
 export const Route = createFileRoute("/settings/integrations")({
@@ -251,6 +251,8 @@ function IntegrationsSettingsPage() {
           })}
         </div>
       )}
+
+      <ApiTokensSection />
     </section>
   );
 }

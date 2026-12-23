@@ -10,6 +10,7 @@ import { useCallback, useState } from "react";
 import { Alert, Linking, Pressable, Text, TextInput, View } from "react-native";
 
 import { Container } from "@/components/container";
+import { NativeApiTokensSection } from "@/components/settings/api-tokens-section";
 import { useServer } from "@/stores/server-store";
 import type { ServerOrpc } from "@/utils/orpc";
 
@@ -140,7 +141,13 @@ function IntegrationCard({
   );
 }
 
-function IntegrationsSettingsContent({ orpc }: { orpc: ServerOrpc }) {
+function IntegrationsSettingsContent({
+  orpc,
+  serverUrl,
+}: {
+  orpc: ServerOrpc;
+  serverUrl: string;
+}) {
   const queryClient = useQueryClient();
   const { data: integrationsList } = useQuery(
     orpc.integrations.list.queryOptions()
@@ -238,16 +245,20 @@ function IntegrationsSettingsContent({ orpc }: { orpc: ServerOrpc }) {
           );
         })
       )}
+
+      <NativeApiTokensSection orpc={orpc} serverUrl={serverUrl} />
     </Container>
   );
 }
 
 export default function IntegrationsSettingsScreen() {
-  const { orpc } = useServer();
+  const { activeServer, orpc } = useServer();
 
-  if (!orpc) {
+  if (!(activeServer && orpc)) {
     return null;
   }
 
-  return <IntegrationsSettingsContent orpc={orpc} />;
+  return (
+    <IntegrationsSettingsContent orpc={orpc} serverUrl={activeServer.url} />
+  );
 }
