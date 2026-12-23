@@ -1,8 +1,23 @@
 import { Ionicons } from "@expo/vector-icons";
+import {
+  getCachedHighlightedCode,
+  type HighlightedCodeResult,
+  highlightCodeToTokens,
+} from "@kiroku/shared/utils/shiki";
 import { openBrowserAsync } from "expo-web-browser";
 import { useThemeColor } from "heroui-native";
-import { useCallback } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  Share,
+  Text,
+  type TextStyle,
+  View,
+} from "react-native";
+
+import { useAppTheme } from "@/stores/theme-store";
 
 const HEADING_REGEX = /^(#{1,3})\s+(.*)$/;
 const CHECKBOX_REGEX = /^(\s*[-*+]\s+)\[([ xX])\]\s+(.*)$/;
@@ -247,6 +262,132 @@ function renderMarkdownLine(
   return <InlineText key={rowKey} text={line} />;
 }
 
+function NativeCodeBlock({
+  code,
+  language,
+}: {
+  code: string;
+  language: string;
+}) {
+  const { resolvedMode } = useAppTheme();
+  const mutedColor = useThemeColor("muted");
+  const accentColor = useThemeColor("accent");
+  const [copied, setCopied] = useState(false);
+  const [highlighted, setHighlighted] = useState<HighlightedCodeResult | null>(
+    () => getCachedHighlightedCode(code, language, resolvedMode)
+  );
+
+  useEffect(() => {
+    const cached = getCachedHighlightedCode(code, language, resolvedMode);
+    if (cached) {
+      setHighlighted(cached);
+      return;
+    }
+
+    let cancelled = false;
+    highlightCodeToTokens(code, language, resolvedMode)
+      .then((result) => {
+        if (!cancelled) {
+          setHighlighted(result);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [code, language, resolvedMode]);
+
+  const handleCopy = useCallback(async () => {
+    try {
+      const clipboard = await import("expo-clipboard");
+      await clipboard.setStringAsync(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      try {
+        await Share.share({ message: code });
+      } catch {
+        // Ignore share/clipboard failures
+      }
+    }
+  }, [code]);
+
+  return (
+    <View className="my-1.5 overflow-hidden rounded-xl border border-border bg-surface">
+      <View className="flex-row items-center justify-between border-border/70 border-b bg-default/70 px-3 py-1.5">
+        <Text className="font-mono text-[11px] text-muted uppercase tracking-wider">
+          {language || "code"}
+        </Text>
+        <Pressable
+          accessibilityLabel="Copy code block"
+          accessibilityRole="button"
+          className="flex-row items-center gap-1 rounded-md px-1.5 py-0.5 active:opacity-70"
+          hitSlop={8}
+          onPress={handleCopy}
+        >
+          <Ionicons
+            color={copied ? accentColor : mutedColor}
+            name={copied ? "checkmark" : "copy-outline"}
+            size={13}
+          />
+          <Text
+            className="text-[11px]"
+            style={{ color: copied ? accentColor : mutedColor }}
+          >
+            {copied ? "Copied" : "Copy"}
+          </Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ padding: 12 }}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+      >
+        <Text
+          className="font-mono text-foreground text-xs leading-5"
+          selectable
+        >
+          {highlighted ? (
+            highlighted.lines.map((line, lineIndex) => {
+              const lineKey = `l-${lineIndex}`;
+              return (
+                <Fragment key={lineKey}>
+                  {lineIndex > 0 ? "\n" : null}
+                  {line.map((token, tokenIndex) => {
+                    const tokenKey = `t-${lineIndex}-${tokenIndex}`;
+                    const style: TextStyle = {};
+                    if (token.color) {
+                      style.color = token.color;
+                    }
+                    if (token.italic) {
+                      style.fontStyle = "italic";
+                    }
+                    if (token.bold) {
+                      style.fontWeight = "600";
+                    }
+                    if (token.underline) {
+                      style.textDecorationLine = "underline";
+                    }
+                    return (
+                      <Text key={tokenKey} style={style}>
+                        {token.content}
+                      </Text>
+                    );
+                  })}
+                </Fragment>
+              );
+            })
+          ) : (
+            <Text>{code}</Text>
+          )}
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
 export function MemoMarkdown({
   content,
   checkboxOffset = 0,
@@ -259,6 +400,9 @@ export function MemoMarkdown({
   const lines = content.split("\n");
 
   let inCodeBlock = false;
+  let codeLanguage = "";
+  let codeLines: string[] = [];
+  let codeStartIndex = 0;
   let currentCheckboxIndex = checkboxOffset;
   const renderedBlocks: React.ReactNode[] = [];
 
@@ -267,19 +411,28 @@ export function MemoMarkdown({
     const trimmed = line.trim();
 
     if (trimmed.startsWith("```")) {
-      inCodeBlock = !inCodeBlock;
+      if (inCodeBlock) {
+        renderedBlocks.push(
+          <NativeCodeBlock
+            code={codeLines.join("\n")}
+            key={`code-${codeStartIndex}-${codeLanguage}`}
+            language={codeLanguage}
+          />
+        );
+        inCodeBlock = false;
+        codeLanguage = "";
+        codeLines = [];
+      } else {
+        inCodeBlock = true;
+        codeLanguage = trimmed.slice(3).trim();
+        codeLines = [];
+        codeStartIndex = i;
+      }
       continue;
     }
 
     if (inCodeBlock) {
-      renderedBlocks.push(
-        <View
-          className="rounded bg-default px-2.5 py-1"
-          key={`code-${i}-${trimmed.slice(0, 12)}`}
-        >
-          <Text className="font-mono text-foreground text-xs">{line}</Text>
-        </View>
-      );
+      codeLines.push(line);
       continue;
     }
 
@@ -290,6 +443,16 @@ export function MemoMarkdown({
     if (isCheckbox) {
       currentCheckboxIndex += 1;
     }
+  }
+
+  if (inCodeBlock && codeLines.length > 0) {
+    renderedBlocks.push(
+      <NativeCodeBlock
+        code={codeLines.join("\n")}
+        key={`code-${codeStartIndex}-${codeLanguage}`}
+        language={codeLanguage}
+      />
+    );
   }
 
   return <View className="gap-1">{renderedBlocks}</View>;

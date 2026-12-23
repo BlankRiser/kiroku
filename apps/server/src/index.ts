@@ -28,6 +28,33 @@ import {
 
 const TWEET_ID_REGEX = /^\d{1,30}$/;
 const UNSAFE_FILENAME_REGEX = /[^a-zA-Z0-9._-]/g;
+
+function resolveUploadOrigin(request: Request): string {
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+
+  if (forwardedHost) {
+    const proto =
+      forwardedProto ||
+      (ENV.BETTER_AUTH_URL.startsWith("https://") ? "https" : "http");
+    return `${proto}://${forwardedHost}`;
+  }
+
+  if (
+    ENV.NODE_ENV === "production" ||
+    ENV.BETTER_AUTH_URL.startsWith("https://")
+  ) {
+    return new URL(ENV.BETTER_AUTH_URL).origin;
+  }
+
+  return new URL(request.url).origin;
+}
 const TWEET_CACHE_TTL_MS = 1000 * 60 * 10;
 const TWEET_CACHE_MAX_ENTRIES = 200;
 const tweetCache = new Map<
@@ -226,7 +253,7 @@ async function main(): Promise<void> {
           );
         }
 
-        const { origin } = new URL(request.url);
+        const origin = resolveUploadOrigin(request);
         const fileUrl = `${origin}/api/uploads/${encodeURIComponent(safeUserId)}/${encodeURIComponent(storedName)}`;
 
         return Response.json({
@@ -240,7 +267,7 @@ async function main(): Promise<void> {
         parse: "none",
       }
     )
-    .get("/api/uploads/:userId/:filename", async ({ params }) => {
+    .get("/api/uploads/:userId/:filename", async ({ params, query }) => {
       const safeUserId = path
         .basename(params.userId)
         .replace(UNSAFE_FILENAME_REGEX, "_");
@@ -254,12 +281,15 @@ async function main(): Promise<void> {
       if (!result) {
         return new Response("Not Found", { status: 404 });
       }
-      return new Response(new Uint8Array(result.bytes), {
-        headers: {
-          "Content-Type": result.contentType,
-          "Cache-Control": "public, max-age=31536000, immutable",
-        },
-      });
+      const headers: Record<string, string> = {
+        "Content-Type": result.contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      };
+      if (query.download === "1" || query.download === "true") {
+        headers["Content-Disposition"] =
+          `attachment; filename="${safeFilename}"`;
+      }
+      return new Response(new Uint8Array(result.bytes), { headers });
     })
     .get("/api/storage-info", () => Response.json(getStorageInfo()))
     .get("/", () => "OK")

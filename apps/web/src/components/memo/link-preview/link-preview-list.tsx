@@ -15,6 +15,7 @@ import {
   parseMapLocationFromUrl,
 } from "@kiroku/shared/utils/maps";
 import {
+  appendDownloadParam,
   buildTwitchEmbedUrl,
   classifyMemoUrl,
   decodeHtmlEntities,
@@ -26,6 +27,7 @@ import {
   getDomainFromUrl,
   getMediaFilenameFromUrl,
   type MemoUrlKind,
+  resolveUploadUrlForServer,
 } from "@kiroku/shared/utils/urls";
 import { Button } from "@kiroku/ui/components/button";
 import { Skeleton } from "@kiroku/ui/components/skeleton";
@@ -51,7 +53,6 @@ import {
 } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-
 import { GamePreviewCard } from "@/components/memo/link-preview/game-preview-card";
 import { HardcoverPreviewCard } from "@/components/memo/link-preview/hardcover-preview-card";
 import { ImdbPreviewCard } from "@/components/memo/link-preview/imdb-preview-card";
@@ -75,6 +76,7 @@ import { YouTubePreviewCard } from "@/components/memo/link-preview/youtube-previ
 import { MemoMarkdown } from "@/components/memo/markdown/memo-markdown";
 import { buildInlineMemoSegments } from "@/lib/memo-inline-segments";
 import { normalizePreviewUrlKey } from "@/lib/preview-url-key";
+import { getServerUrl } from "@/lib/runtime-env";
 import { orpc } from "@/utils/orpc";
 
 const IMAGE_MIME_REGEX = /^image\/[a-z0-9.+-]+$/i;
@@ -1519,7 +1521,7 @@ function AudioAttachmentCard({ url }: { url: string }) {
           controls
           onClick={stopPropagation}
           preload="metadata"
-          src={url}
+          src={resolveUploadUrlForServer(url, getServerUrl())}
         />
       </div>
     </div>
@@ -1527,13 +1529,41 @@ function AudioAttachmentCard({ url }: { url: string }) {
 }
 
 function FileAttachmentCard({ url }: { url: string }) {
-  const filename = getMediaFilenameFromUrl(url, "Attachment");
+  const resolvedUrl = resolveUploadUrlForServer(url, getServerUrl());
+  const downloadUrl = appendDownloadParam(resolvedUrl);
+  const filename = getMediaFilenameFromUrl(resolvedUrl, "Attachment");
+
+  const handleClick = useCallback(
+    async (event: React.MouseEvent<HTMLAnchorElement>) => {
+      event.stopPropagation();
+      event.preventDefault();
+      try {
+        const response = await fetch(resolvedUrl);
+        if (!response.ok) {
+          throw new Error("Download failed");
+        }
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = objectUrl;
+        anchor.download = filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      } catch {
+        window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      }
+    },
+    [downloadUrl, filename, resolvedUrl]
+  );
+
   return (
     <a
       className="group/preview flex items-center justify-between gap-3 rounded-xl border border-border/75 bg-card/80 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-card"
       download={filename}
-      href={url}
-      onClick={stopPropagation}
+      href={downloadUrl}
+      onClick={handleClick}
       rel="noopener noreferrer"
       target="_blank"
     >

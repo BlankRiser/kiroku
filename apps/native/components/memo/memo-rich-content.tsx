@@ -11,12 +11,14 @@ import {
 } from "@kiroku/shared/utils/commerce";
 import { parseMapLocationFromUrl } from "@kiroku/shared/utils/maps";
 import {
+  appendDownloadParam,
   classifyMemoUrl,
   extractTweetId,
   extractUrlsFromMarkdown,
   extractYouTubeInfo,
   getDomainFromUrl,
   getMediaFilenameFromUrl,
+  resolveUploadUrlForServer,
 } from "@kiroku/shared/utils/urls";
 import { useQuery } from "@tanstack/react-query";
 import { openBrowserAsync } from "expo-web-browser";
@@ -39,12 +41,12 @@ import {
   NativeMusicCard,
   NativeVideoEmbedCard,
 } from "@/components/memo/rich-link-cards";
-import { useServer } from "@/stores/server-store";
 import {
   buildInlineMemoSegments,
   normalizePreviewUrlKey,
   stripBarePreviewUrls,
 } from "@/lib/memo-inline-segments";
+import { useServer } from "@/stores/server-store";
 
 const MAX_CROPPED_HEIGHT = 280;
 
@@ -61,16 +63,22 @@ async function openExternalUrl(url: string) {
 }
 
 function MediaItem({ url }: { url: string }) {
+  const { activeServer } = useServer();
+  const resolvedUrl = resolveUploadUrlForServer(url, activeServer?.url);
   const handlePress = useCallback(() => {
-    openExternalUrl(url);
-  }, [url]);
+    openExternalUrl(resolvedUrl);
+  }, [resolvedUrl]);
 
   return (
     <Pressable
       className="overflow-hidden rounded-xl border border-border bg-default active:opacity-85"
       onPress={handlePress}
     >
-      <Image className="h-48 w-full" resizeMode="cover" source={{ uri: url }} />
+      <Image
+        className="h-48 w-full"
+        resizeMode="cover"
+        source={{ uri: resolvedUrl }}
+      />
     </Pressable>
   );
 }
@@ -90,13 +98,15 @@ function MediaGallery({ urls }: { urls: readonly string[] }) {
 }
 
 function VideoAttachmentCard({ url }: { url: string }) {
+  const { activeServer } = useServer();
+  const resolvedUrl = resolveUploadUrlForServer(url, activeServer?.url);
   const foregroundColor = useThemeColor("foreground");
   const mutedColor = useThemeColor("muted");
-  const filename = getMediaFilenameFromUrl(url) || "Video attachment";
+  const filename = getMediaFilenameFromUrl(resolvedUrl) || "Video attachment";
 
   const handlePress = useCallback(() => {
-    openExternalUrl(url);
-  }, [url]);
+    openExternalUrl(resolvedUrl);
+  }, [resolvedUrl]);
 
   return (
     <Pressable
@@ -530,13 +540,20 @@ function WebLinkPreviewCard({
 }
 
 function FileAttachmentCard({ url }: { url: string }) {
+  const { activeServer } = useServer();
+  const resolvedUrl = resolveUploadUrlForServer(url, activeServer?.url);
+  const downloadUrl = appendDownloadParam(resolvedUrl);
   const foregroundColor = useThemeColor("foreground");
   const mutedColor = useThemeColor("muted");
-  const filename = getMediaFilenameFromUrl(url) || "File attachment";
+  const filename = getMediaFilenameFromUrl(resolvedUrl) || "File attachment";
 
-  const handlePress = useCallback(() => {
-    openExternalUrl(url);
-  }, [url]);
+  const handlePress = useCallback(async () => {
+    try {
+      await Linking.openURL(downloadUrl);
+    } catch {
+      await openExternalUrl(downloadUrl);
+    }
+  }, [downloadUrl]);
 
   return (
     <Pressable

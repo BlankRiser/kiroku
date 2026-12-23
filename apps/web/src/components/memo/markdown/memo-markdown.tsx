@@ -1,10 +1,25 @@
+import {
+  getCachedHighlightedCode,
+  type HighlightedCodeResult,
+  highlightCodeToTokens,
+} from "@kiroku/shared/utils/shiki";
 import { decodeMarkdownTextEntities } from "@kiroku/shared/utils/urls";
 import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import { cn } from "@kiroku/ui/lib/utils";
 import { Check, Copy } from "lucide-react";
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+
+import { useTheme } from "@/components/theme-provider";
 
 const LANGUAGE_CLASS_REGEX = /language-([a-zA-Z0-9_-]+)/;
 const TRAILING_NEWLINE_REGEX = /\n$/;
@@ -81,10 +96,36 @@ function CodeBlock({
   className?: string;
   children?: React.ReactNode;
 }) {
+  const { resolvedMode } = useTheme();
   const [copied, setCopied] = useState(false);
   const rawCode = String(children ?? "").replace(TRAILING_NEWLINE_REGEX, "");
   const langMatch = LANGUAGE_CLASS_REGEX.exec(className ?? "");
   const language = langMatch?.[1];
+
+  const [highlighted, setHighlighted] = useState<HighlightedCodeResult | null>(
+    () => getCachedHighlightedCode(rawCode, language, resolvedMode)
+  );
+
+  useEffect(() => {
+    const cached = getCachedHighlightedCode(rawCode, language, resolvedMode);
+    if (cached) {
+      setHighlighted(cached);
+      return;
+    }
+
+    let cancelled = false;
+    highlightCodeToTokens(rawCode, language, resolvedMode)
+      .then((result) => {
+        if (!cancelled) {
+          setHighlighted(result);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language, rawCode, resolvedMode]);
 
   const handleCopy = useCallback(async () => {
     try {
@@ -122,7 +163,41 @@ function CodeBlock({
         </button>
       </div>
       <pre className="overflow-x-auto p-3 font-mono text-[13px] leading-relaxed">
-        <code className={className}>{rawCode}</code>
+        <code className={className}>
+          {highlighted ? (
+            highlighted.lines.map((line, lineIndex) => {
+              const lineKey = `l-${lineIndex}`;
+              return (
+                <Fragment key={lineKey}>
+                  {lineIndex > 0 ? "\n" : null}
+                  {line.map((token, tokenIndex) => {
+                    const tokenKey = `t-${lineIndex}-${tokenIndex}`;
+                    const style: React.CSSProperties = {};
+                    if (token.color) {
+                      style.color = token.color;
+                    }
+                    if (token.italic) {
+                      style.fontStyle = "italic";
+                    }
+                    if (token.bold) {
+                      style.fontWeight = 600;
+                    }
+                    if (token.underline) {
+                      style.textDecoration = "underline";
+                    }
+                    return (
+                      <span key={tokenKey} style={style}>
+                        {token.content}
+                      </span>
+                    );
+                  })}
+                </Fragment>
+              );
+            })
+          ) : (
+            <span>{rawCode}</span>
+          )}
+        </code>
       </pre>
     </div>
   );

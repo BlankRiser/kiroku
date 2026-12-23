@@ -1,9 +1,10 @@
 import {
+  appendDownloadParam,
   getDomainFromUrl,
   getMediaFilenameFromUrl,
+  resolveUploadUrlForServer,
 } from "@kiroku/shared/utils/urls";
 import { Button } from "@kiroku/ui/components/button";
-import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@kiroku/ui/components/tooltip";
+import { copyTextToClipboard } from "@kiroku/ui/lib/clipboard";
 import { cn } from "@kiroku/ui/lib/utils";
 import {
   ArrowUpRight,
@@ -31,6 +33,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { getServerUrl } from "@/lib/runtime-env";
 
 export interface MediaGalleryItem {
   kind: "image" | "video";
@@ -51,8 +54,10 @@ interface MediaDimensions {
 const SLIDE_TRANSITION_EASE = [0.22, 1, 0.36, 1] as const;
 
 async function downloadMediaFromUrl(url: string, filename: string) {
+  const resolvedUrl = resolveUploadUrlForServer(url, getServerUrl());
+  const downloadUrl = appendDownloadParam(resolvedUrl);
   try {
-    const response = await fetch(url);
+    const response = await fetch(resolvedUrl);
     if (!response.ok) {
       throw new Error("Download failed");
     }
@@ -68,7 +73,7 @@ async function downloadMediaFromUrl(url: string, filename: string) {
     toast.success("Download started");
   } catch {
     const anchor = document.createElement("a");
-    anchor.href = url;
+    anchor.href = downloadUrl;
     anchor.download = filename;
     anchor.rel = "noopener noreferrer";
     anchor.target = "_blank";

@@ -534,3 +534,37 @@ export function getMediaFilenameFromUrl(
     return fallback;
   }
 }
+
+/**
+ * Rewrites `/api/uploads/...` URLs to use the client's active server origin so
+ * attachments uploaded from another origin (e.g. Docker internal host or LAN IP)
+ * remain reachable on both web and mobile.
+ */
+export function resolveUploadUrlForServer(
+  rawUrl: string,
+  serverUrl?: string | null
+): string {
+  if (!serverUrl) {
+    return rawUrl;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (!parsed.pathname.startsWith("/api/uploads/")) {
+      return rawUrl;
+    }
+    const base = new URL(serverUrl);
+    return `${base.origin}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function appendDownloadParam(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.searchParams.set("download", "1");
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}

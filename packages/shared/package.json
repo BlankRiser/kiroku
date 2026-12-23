@@ -13,6 +13,7 @@
     "check-types": "tsc -b"
   },
   "dependencies": {
+    "shiki": "^4.8.2",
     "zod": "catalog:"
   },
   "devDependencies": {
