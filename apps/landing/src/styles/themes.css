@@ -1,0 +1,1555 @@
+/* Generated from packages/ui/src/styles/globals.css — all 16 Kiroku themes (light & dark) */
+
+:root {
+  --radius: 0.625rem;
+
+  /* Default: Paper Light */
+  --background: 48 29% 93%;
+  --foreground: 120 4% 16%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 120 4% 16%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 120 4% 16%;
+
+  --primary: 142 15% 25%;
+  --primary-foreground: 48 29% 93%;
+
+  --secondary: 50 21% 89%;
+  --secondary-foreground: 120 4% 16%;
+
+  --muted: 49 21% 90%;
+  --muted-foreground: 120 4% 42%;
+
+  --accent: 102 18% 86%;
+  --accent-foreground: 120 4% 16%;
+
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 46 16% 84%;
+  --input: 46 13% 81%;
+  --ring: 130 10% 52%;
+
+  --chart-1: 136 14% 37%;
+  --chart-2: 91 15% 61%;
+  --chart-3: 36 39% 63%;
+  --chart-4: 212 14% 55%;
+  --chart-5: 11 33% 58%;
+
+  /* Sidebar */
+  --sidebar-background: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+:root.dark {
+  --background: 120 7% 14%;
+  --foreground: 53 24% 93%;
+  --card: 120 7% 17%;
+  --card-foreground: 53 24% 93%;
+  --popover: 120 7% 17%;
+  --popover-foreground: 53 24% 93%;
+
+  --primary: 115 19% 76%;
+  --primary-foreground: 120 7% 14%;
+
+  --secondary: 120 6% 22%;
+  --secondary-foreground: 53 24% 93%;
+  --muted: 120 6% 22%;
+  --muted-foreground: 120 8% 68%;
+
+  --accent: 124 12% 25%;
+  --accent-foreground: 53 24% 93%;
+
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 120 7% 14%;
+
+  --border: 113 7% 27%;
+  --input: 113 7% 27%;
+  --ring: 116 20% 70%;
+
+  --chart-1: 115 19% 76%;
+  --chart-2: 36 44% 68%;
+  --chart-3: 205 22% 64%;
+  --chart-4: 10 35% 64%;
+  --chart-5: 130 10% 52%;
+}
+
+/* ==========================================
+   01. PAPER
+
+   Warm ivory, charcoal and muted sage
+   ========================================== */
+
+:root[data-theme="paper"],
+[data-theme-preview="paper"] {
+  --background: 48 29% 93%;
+  --foreground: 120 4% 16%;
+  --card: 0 0% 100%;
+  --card-foreground: 120 4% 16%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 120 4% 16%;
+
+  --primary: 142 15% 25%;
+  --primary-foreground: 48 29% 93%;
+
+  --secondary: 50 21% 89%;
+  --secondary-foreground: 120 4% 16%;
+  --muted: 49 21% 90%;
+  --muted-foreground: 120 4% 42%;
+
+  --accent: 102 18% 86%;
+  --accent-foreground: 120 4% 16%;
+
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 46 16% 84%;
+  --input: 46 13% 81%;
+  --ring: 130 10% 52%;
+
+  --chart-1: 136 14% 37%;
+  --chart-2: 91 15% 61%;
+  --chart-3: 36 39% 63%;
+  --chart-4: 212 14% 55%;
+  --chart-5: 11 33% 58%;
+}
+
+:root[data-theme="paper"].dark,
+.dark [data-theme-preview="paper"] {
+  --background: 120 7% 14%;
+  --foreground: 53 24% 93%;
+  --card: 120 7% 17%;
+  --card-foreground: 53 24% 93%;
+  --popover: 120 7% 17%;
+  --popover-foreground: 53 24% 93%;
+
+  --primary: 115 19% 76%;
+  --primary-foreground: 120 7% 14%;
+
+  --secondary: 120 6% 22%;
+  --secondary-foreground: 53 24% 93%;
+  --muted: 120 6% 22%;
+  --muted-foreground: 120 8% 68%;
+
+  --accent: 124 12% 25%;
+  --accent-foreground: 53 24% 93%;
+
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 120 7% 14%;
+
+  --border: 113 7% 27%;
+  --input: 113 7% 27%;
+  --ring: 116 20% 70%;
+
+  --chart-1: 115 19% 76%;
+  --chart-2: 36 44% 68%;
+  --chart-3: 205 22% 64%;
+  --chart-4: 10 35% 64%;
+  --chart-5: 130 10% 52%;
+}
+
+[data-theme-preview="paper"][data-preview-mode="light"] {
+  --background: 48 29% 93%;
+  --foreground: 120 4% 16%;
+  --card: 0 0% 100%;
+  --primary: 142 15% 25%;
+  --accent: 102 18% 86%;
+  --border: 46 16% 84%;
+}
+
+[data-theme-preview="paper"][data-preview-mode="dark"] {
+  --background: 120 7% 14%;
+  --foreground: 53 24% 93%;
+  --card: 120 7% 17%;
+  --primary: 115 19% 76%;
+  --accent: 124 12% 25%;
+  --border: 113 7% 27%;
+}
+
+/* ==========================================
+   02. MIDNIGHT
+
+   Deep forest and soft mint
+   ========================================== */
+
+:root[data-theme="midnight"],
+[data-theme-preview="midnight"] {
+  --background: 108 19% 95%;
+  --foreground: 137 16% 17%;
+  --card: 0 0% 100%;
+  --card-foreground: 137 16% 17%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 137 16% 17%;
+
+  --primary: 137 18% 31%;
+  --primary-foreground: 105 29% 97%;
+
+  --secondary: 113 18% 90%;
+  --secondary-foreground: 137 16% 17%;
+  --muted: 113 19% 92%;
+  --muted-foreground: 137 10% 43%;
+
+  --accent: 120 22% 87%;
+  --accent-foreground: 137 16% 17%;
+
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 114 13% 85%;
+  --input: 120 12% 84%;
+  --ring: 129 15% 54%;
+
+  --chart-1: 131 17% 40%;
+  --chart-2: 111 15% 67%;
+  --chart-3: 44 30% 65%;
+  --chart-4: 202 21% 56%;
+  --chart-5: 11 33% 58%;
+}
+
+:root[data-theme="midnight"].dark,
+.dark [data-theme-preview="midnight"] {
+  --background: 138 18% 11%;
+  --foreground: 113 23% 92%;
+  --card: 135 16% 15%;
+  --card-foreground: 113 23% 92%;
+  --popover: 135 16% 15%;
+  --popover-foreground: 113 23% 92%;
+
+  --primary: 124 24% 72%;
+  --primary-foreground: 138 18% 11%;
+
+  --secondary: 136 15% 19%;
+  --secondary-foreground: 113 23% 92%;
+  --muted: 136 15% 19%;
+  --muted-foreground: 113 12% 68%;
+
+  --accent: 131 18% 23%;
+  --accent-foreground: 113 23% 92%;
+
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 138 18% 11%;
+
+  --border: 134 11% 23%;
+  --input: 134 11% 23%;
+  --ring: 123 23% 69%;
+
+  --chart-1: 116 29% 77%;
+  --chart-2: 42 40% 69%;
+  --chart-3: 194 23% 64%;
+  --chart-4: 13 36% 62%;
+  --chart-5: 129 15% 54%;
+}
+
+[data-theme-preview="midnight"][data-preview-mode="light"] {
+  --background: 108 19% 95%;
+  --foreground: 137 16% 17%;
+  --card: 0 0% 100%;
+  --primary: 137 18% 31%;
+  --accent: 120 22% 87%;
+  --border: 114 13% 85%;
+}
+
+[data-theme-preview="midnight"][data-preview-mode="dark"] {
+  --background: 138 18% 11%;
+  --foreground: 113 23% 92%;
+  --card: 135 16% 15%;
+  --primary: 124 24% 72%;
+  --accent: 131 18% 23%;
+  --border: 134 11% 23%;
+}
+
+/* ==========================================
+   03. LATTE
+
+   Cream, coffee and terracotta
+   ========================================== */
+
+:root[data-theme="latte"],
+[data-theme-preview="latte"] {
+  --background: 33 46% 91%;
+  --foreground: 25 22% 26%;
+  --card: 34 100% 97%;
+  --card-foreground: 25 22% 26%;
+  --popover: 34 100% 97%;
+  --popover-foreground: 25 22% 26%;
+
+  --primary: 22 32% 44%;
+  --primary-foreground: 34 100% 97%;
+
+  --secondary: 34 41% 85%;
+  --secondary-foreground: 25 22% 26%;
+  --muted: 33 36% 87%;
+  --muted-foreground: 25 12% 45%;
+
+  --accent: 32 40% 82%;
+  --accent-foreground: 25 22% 26%;
+
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 27 32% 80%;
+  --input: 29 31% 78%;
+  --ring: 26 35% 57%;
+
+  --chart-1: 22 32% 44%;
+  --chart-2: 27 35% 64%;
+  --chart-3: 38 42% 69%;
+  --chart-4: 180 7% 57%;
+  --chart-5: 12 37% 57%;
+}
+
+:root[data-theme="latte"].dark,
+.dark [data-theme-preview="latte"] {
+  --background: 25 18% 13%;
+  --foreground: 34 49% 91%;
+  --card: 25 20% 17%;
+  --card-foreground: 34 49% 91%;
+  --popover: 25 20% 17%;
+  --popover-foreground: 34 49% 91%;
+
+  --primary: 26 48% 65%;
+  --primary-foreground: 25 18% 13%;
+
+  --secondary: 26 21% 21%;
+  --secondary-foreground: 34 49% 91%;
+  --muted: 26 21% 21%;
+  --muted-foreground: 34 18% 68%;
+
+  --accent: 25 27% 27%;
+  --accent-foreground: 34 49% 91%;
+
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 25 18% 13%;
+
+  --border: 27 22% 24%;
+  --input: 27 22% 24%;
+  --ring: 26 48% 65%;
+
+  --chart-1: 27 58% 71%;
+  --chart-2: 33 40% 64%;
+  --chart-3: 48 20% 58%;
+  --chart-4: 183 11% 65%;
+  --chart-5: 14 44% 62%;
+}
+
+[data-theme-preview="latte"][data-preview-mode="light"] {
+  --background: 33 46% 91%;
+  --foreground: 25 22% 26%;
+  --card: 34 100% 97%;
+  --primary: 22 32% 44%;
+  --accent: 32 40% 82%;
+  --border: 27 32% 80%;
+}
+
+[data-theme-preview="latte"][data-preview-mode="dark"] {
+  --background: 25 18% 13%;
+  --foreground: 34 49% 91%;
+  --card: 25 20% 17%;
+  --primary: 26 48% 65%;
+  --accent: 25 27% 27%;
+  --border: 27 22% 24%;
+}
+
+/* ==========================================
+   04. MIST
+
+   Cool grey-blue and slate
+   ========================================== */
+
+:root[data-theme="mist"],
+[data-theme-preview="mist"] {
+  --background: 216 29% 93%;
+  --foreground: 216 26% 25%;
+  --card: 0 0% 100%;
+  --card-foreground: 216 26% 25%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 216 26% 25%;
+
+  --primary: 212 28% 45%;
+  --primary-foreground: 216 45% 98%;
+
+  --secondary: 214 30% 89%;
+  --secondary-foreground: 216 26% 25%;
+  --muted: 214 28% 90%;
+  --muted-foreground: 216 12% 46%;
+
+  --accent: 214 31% 87%;
+  --accent-foreground: 216 26% 25%;
+
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 215 27% 86%;
+  --input: 213 27% 84%;
+  --ring: 213 29% 65%;
+
+  --chart-1: 212 28% 45%;
+  --chart-2: 214 24% 68%;
+  --chart-3: 272 25% 70%;
+  --chart-4: 184 14% 55%;
+  --chart-5: 13 37% 62%;
+}
+
+:root[data-theme="mist"].dark,
+.dark [data-theme-preview="mist"] {
+  --background: 215 28% 16%;
+  --foreground: 217 39% 94%;
+  --card: 214 26% 21%;
+  --card-foreground: 217 39% 94%;
+  --popover: 214 26% 21%;
+  --popover-foreground: 217 39% 94%;
+
+  --primary: 213 41% 75%;
+  --primary-foreground: 215 28% 16%;
+
+  --secondary: 214 25% 25%;
+  --secondary-foreground: 217 39% 94%;
+  --muted: 214 25% 25%;
+  --muted-foreground: 216 15% 70%;
+
+  --accent: 213 26% 31%;
+  --accent-foreground: 217 39% 94%;
+
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 215 28% 16%;
+
+  --border: 214 22% 29%;
+  --input: 214 22% 29%;
+  --ring: 213 40% 72%;
+
+  --chart-1: 212 43% 79%;
+  --chart-2: 270 23% 76%;
+  --chart-3: 185 21% 64%;
+  --chart-4: 19 42% 68%;
+  --chart-5: 213 29% 65%;
+}
+
+[data-theme-preview="mist"][data-preview-mode="light"] {
+  --background: 216 29% 93%;
+  --foreground: 216 26% 25%;
+  --card: 0 0% 100%;
+  --primary: 212 28% 45%;
+  --accent: 214 31% 87%;
+  --border: 215 27% 86%;
+}
+
+[data-theme-preview="mist"][data-preview-mode="dark"] {
+  --background: 215 28% 16%;
+  --foreground: 217 39% 94%;
+  --card: 214 26% 21%;
+  --primary: 213 41% 75%;
+  --accent: 213 26% 31%;
+  --border: 214 22% 29%;
+}
+
+/* ==========================================
+   05. DUSK
+
+   Muted plum and lavender
+   ========================================== */
+
+:root[data-theme="dusk"],
+[data-theme-preview="dusk"] {
+  --background: 291 20% 93%;
+  --foreground: 276 12% 25%;
+  --card: 300 100% 99%;
+  --card-foreground: 276 12% 25%;
+  --popover: 300 100% 99%;
+  --popover-foreground: 276 12% 25%;
+
+  --primary: 288 11% 43%;
+  --primary-foreground: 300 100% 99%;
+
+  --secondary: 290 21% 89%;
+  --secondary-foreground: 276 12% 25%;
+  --muted: 293 18% 90%;
+  --muted-foreground: 276 10% 46%;
+
+  --accent: 285 22% 85%;
+  --accent-foreground: 276 12% 25%;
+
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 284 18% 84%;
+  --input: 282 18% 81%;
+  --ring: 285 18% 61%;
+
+  --chart-1: 288 11% 43%;
+  --chart-2: 284 22% 68%;
+  --chart-3: 353 28% 69%;
+  --chart-4: 217 21% 63%;
+  --chart-5: 26 34% 56%;
+}
+
+:root[data-theme="dusk"].dark,
+.dark [data-theme-preview="dusk"] {
+  --background: 270 10% 16%;
+  --foreground: 292 24% 93%;
+  --card: 273 11% 20%;
+  --card-foreground: 292 24% 93%;
+  --popover: 273 11% 20%;
+  --popover-foreground: 292 24% 93%;
+
+  --primary: 284 24% 73%;
+  --primary-foreground: 270 10% 16%;
+
+  --secondary: 282 11% 24%;
+  --secondary-foreground: 292 24% 93%;
+  --muted: 282 11% 24%;
+  --muted-foreground: 280 12% 70%;
+
+  --accent: 276 13% 31%;
+  --accent-foreground: 292 24% 93%;
+
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 270 10% 16%;
+
+  --border: 278 11% 28%;
+  --input: 278 11% 28%;
+  --ring: 281 21% 71%;
+
+  --chart-1: 285 28% 79%;
+  --chart-2: 346 32% 74%;
+  --chart-3: 220 28% 69%;
+  --chart-4: 117 11% 68%;
+  --chart-5: 26 43% 63%;
+}
+
+[data-theme-preview="dusk"][data-preview-mode="light"] {
+  --background: 291 20% 93%;
+  --foreground: 276 12% 25%;
+  --card: 300 100% 99%;
+  --primary: 288 11% 43%;
+  --accent: 285 22% 85%;
+  --border: 284 18% 84%;
+}
+
+[data-theme-preview="dusk"][data-preview-mode="dark"] {
+  --background: 270 10% 16%;
+  --foreground: 292 24% 93%;
+  --card: 273 11% 20%;
+  --primary: 284 24% 73%;
+  --accent: 276 13% 31%;
+  --border: 278 11% 28%;
+}
+
+/* ==========================================
+   06. CATPPUCCIN
+
+   Latte cloud & Mocha mauve
+   ========================================== */
+
+:root[data-theme="catppuccin"],
+[data-theme-preview="catppuccin"] {
+  --background: 220 23% 95%;
+  --foreground: 234 16% 35%;
+  --card: 220 22% 98%;
+  --card-foreground: 234 16% 35%;
+  --popover: 220 22% 98%;
+  --popover-foreground: 234 16% 35%;
+
+  --primary: 266 78% 54%;
+  --primary-foreground: 220 23% 98%;
+
+  --secondary: 223 16% 89%;
+  --secondary-foreground: 234 16% 35%;
+  --muted: 220 18% 91%;
+  --muted-foreground: 233 10% 47%;
+
+  --accent: 264 38% 90%;
+  --accent-foreground: 234 16% 35%;
+
+  --destructive: 347 87% 44%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 225 14% 83%;
+  --input: 225 14% 80%;
+  --ring: 266 78% 58%;
+
+  --chart-1: 266 78% 54%;
+  --chart-2: 220 91% 54%;
+  --chart-3: 109 58% 40%;
+  --chart-4: 22 99% 52%;
+  --chart-5: 347 87% 44%;
+}
+
+:root[data-theme="catppuccin"].dark,
+.dark [data-theme-preview="catppuccin"] {
+  --background: 240 21% 15%;
+  --foreground: 226 64% 88%;
+  --card: 240 20% 18%;
+  --card-foreground: 226 64% 88%;
+  --popover: 240 20% 18%;
+  --popover-foreground: 226 64% 88%;
+
+  --primary: 267 84% 81%;
+  --primary-foreground: 240 21% 15%;
+
+  --secondary: 237 16% 23%;
+  --secondary-foreground: 226 64% 88%;
+  --muted: 237 16% 23%;
+  --muted-foreground: 228 24% 72%;
+
+  --accent: 247 22% 27%;
+  --accent-foreground: 226 64% 88%;
+
+  --destructive: 343 81% 75%;
+  --destructive-foreground: 240 21% 15%;
+
+  --border: 234 13% 31%;
+  --input: 234 13% 31%;
+  --ring: 267 84% 81%;
+
+  --chart-1: 267 84% 81%;
+  --chart-2: 217 92% 76%;
+  --chart-3: 115 54% 76%;
+  --chart-4: 23 92% 75%;
+  --chart-5: 343 81% 75%;
+}
+
+[data-theme-preview="catppuccin"][data-preview-mode="light"] {
+  --background: 220 23% 95%;
+  --foreground: 234 16% 35%;
+  --card: 220 22% 98%;
+  --primary: 266 78% 54%;
+  --accent: 264 38% 90%;
+  --border: 225 14% 83%;
+}
+
+[data-theme-preview="catppuccin"][data-preview-mode="dark"] {
+  --background: 240 21% 15%;
+  --foreground: 226 64% 88%;
+  --card: 240 20% 18%;
+  --primary: 267 84% 81%;
+  --accent: 247 22% 27%;
+  --border: 234 13% 31%;
+}
+
+/* ==========================================
+   07. DRACULA
+
+   Alucard porcelain & Dracula night
+   ========================================== */
+
+:root[data-theme="dracula"],
+[data-theme-preview="dracula"] {
+  --background: 60 15% 96%;
+  --foreground: 231 15% 18%;
+  --card: 0 0% 100%;
+  --card-foreground: 231 15% 18%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 231 15% 18%;
+
+  --primary: 262 72% 54%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 255 20% 91%;
+  --secondary-foreground: 231 15% 18%;
+  --muted: 255 18% 92%;
+  --muted-foreground: 231 12% 44%;
+
+  --accent: 260 55% 91%;
+  --accent-foreground: 231 15% 18%;
+
+  --destructive: 0 72% 48%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 255 18% 86%;
+  --input: 255 18% 83%;
+  --ring: 262 72% 58%;
+
+  --chart-1: 262 72% 54%;
+  --chart-2: 326 78% 52%;
+  --chart-3: 189 68% 41%;
+  --chart-4: 135 64% 40%;
+  --chart-5: 31 86% 52%;
+}
+
+:root[data-theme="dracula"].dark,
+.dark [data-theme-preview="dracula"] {
+  --background: 231 15% 18%;
+  --foreground: 60 30% 96%;
+  --card: 232 15% 21%;
+  --card-foreground: 60 30% 96%;
+  --popover: 232 15% 21%;
+  --popover-foreground: 60 30% 96%;
+
+  --primary: 265 89% 78%;
+  --primary-foreground: 231 15% 18%;
+
+  --secondary: 232 14% 26%;
+  --secondary-foreground: 60 30% 96%;
+  --muted: 232 14% 26%;
+  --muted-foreground: 225 27% 65%;
+
+  --accent: 232 14% 31%;
+  --accent-foreground: 60 30% 96%;
+
+  --destructive: 0 100% 67%;
+  --destructive-foreground: 231 15% 18%;
+
+  --border: 232 14% 31%;
+  --input: 232 14% 31%;
+  --ring: 265 89% 78%;
+
+  --chart-1: 265 89% 78%;
+  --chart-2: 326 100% 74%;
+  --chart-3: 191 97% 77%;
+  --chart-4: 135 94% 65%;
+  --chart-5: 31 100% 71%;
+}
+
+[data-theme-preview="dracula"][data-preview-mode="light"] {
+  --background: 60 15% 96%;
+  --foreground: 231 15% 18%;
+  --card: 0 0% 100%;
+  --primary: 262 72% 54%;
+  --accent: 260 55% 91%;
+  --border: 255 18% 86%;
+}
+
+[data-theme-preview="dracula"][data-preview-mode="dark"] {
+  --background: 231 15% 18%;
+  --foreground: 60 30% 96%;
+  --card: 232 15% 21%;
+  --primary: 265 89% 78%;
+  --accent: 232 14% 31%;
+  --border: 232 14% 31%;
+}
+
+/* ==========================================
+   08. VESPER
+
+   Minimal obsidian & warm peach
+   ========================================== */
+
+:root[data-theme="vesper"],
+[data-theme-preview="vesper"] {
+  --background: 48 24% 96%;
+  --foreground: 0 0% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 11%;
+
+  --primary: 26 67% 45%;
+  --primary-foreground: 48 24% 98%;
+
+  --secondary: 42 18% 90%;
+  --secondary-foreground: 0 0% 11%;
+  --muted: 42 16% 92%;
+  --muted-foreground: 0 0% 42%;
+
+  --accent: 30 56% 91%;
+  --accent-foreground: 0 0% 11%;
+
+  --destructive: 0 72% 45%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 40 16% 86%;
+  --input: 40 16% 83%;
+  --ring: 26 67% 50%;
+
+  --chart-1: 26 67% 45%;
+  --chart-2: 165 44% 40%;
+  --chart-3: 40 70% 52%;
+  --chart-4: 0 0% 35%;
+  --chart-5: 12 62% 52%;
+}
+
+:root[data-theme="vesper"].dark,
+.dark [data-theme-preview="vesper"] {
+  --background: 0 0% 6%;
+  --foreground: 0 0% 95%;
+  --card: 0 0% 9%;
+  --card-foreground: 0 0% 95%;
+  --popover: 0 0% 9%;
+  --popover-foreground: 0 0% 95%;
+
+  --primary: 27 100% 80%;
+  --primary-foreground: 0 0% 6%;
+
+  --secondary: 0 0% 13%;
+  --secondary-foreground: 0 0% 95%;
+  --muted: 0 0% 13%;
+  --muted-foreground: 0 0% 63%;
+
+  --accent: 27 20% 16%;
+  --accent-foreground: 0 0% 95%;
+
+  --destructive: 0 85% 70%;
+  --destructive-foreground: 0 0% 6%;
+
+  --border: 0 0% 16%;
+  --input: 0 0% 16%;
+  --ring: 27 100% 80%;
+
+  --chart-1: 27 100% 80%;
+  --chart-2: 165 65% 74%;
+  --chart-3: 0 0% 63%;
+  --chart-4: 35 90% 68%;
+  --chart-5: 10 80% 68%;
+}
+
+[data-theme-preview="vesper"][data-preview-mode="light"] {
+  --background: 48 24% 96%;
+  --foreground: 0 0% 11%;
+  --card: 0 0% 100%;
+  --primary: 26 67% 45%;
+  --accent: 30 56% 91%;
+  --border: 40 16% 86%;
+}
+
+[data-theme-preview="vesper"][data-preview-mode="dark"] {
+  --background: 0 0% 6%;
+  --foreground: 0 0% 95%;
+  --card: 0 0% 9%;
+  --primary: 27 100% 80%;
+  --accent: 27 20% 16%;
+  --border: 0 0% 16%;
+}
+
+/* ==========================================
+   09. T3 CHAT
+
+   Rose parchment & berry wine
+   ========================================== */
+
+:root[data-theme="t3-chat"],
+[data-theme-preview="t3-chat"] {
+  --background: 330 33% 97%;
+  --foreground: 326 34% 18%;
+  --card: 0 0% 100%;
+  --card-foreground: 326 34% 18%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 326 34% 18%;
+
+  --primary: 330 47% 43%;
+  --primary-foreground: 330 33% 98%;
+
+  --secondary: 325 32% 93%;
+  --secondary-foreground: 326 34% 18%;
+  --muted: 325 28% 94%;
+  --muted-foreground: 326 16% 45%;
+
+  --accent: 325 38% 90%;
+  --accent-foreground: 326 34% 18%;
+
+  --destructive: 350 75% 44%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 325 26% 86%;
+  --input: 325 26% 83%;
+  --ring: 330 47% 48%;
+
+  --chart-1: 330 47% 43%;
+  --chart-2: 295 36% 52%;
+  --chart-3: 345 55% 60%;
+  --chart-4: 260 32% 58%;
+  --chart-5: 15 50% 56%;
+}
+
+:root[data-theme="t3-chat"].dark,
+.dark [data-theme-preview="t3-chat"] {
+  --background: 323 17% 9%;
+  --foreground: 325 36% 94%;
+  --card: 322 16% 12%;
+  --card-foreground: 325 36% 94%;
+  --popover: 322 16% 12%;
+  --popover-foreground: 325 36% 94%;
+
+  --primary: 329 65% 65%;
+  --primary-foreground: 323 17% 9%;
+
+  --secondary: 321 17% 16%;
+  --secondary-foreground: 325 36% 94%;
+  --muted: 321 17% 16%;
+  --muted-foreground: 324 18% 68%;
+
+  --accent: 321 24% 21%;
+  --accent-foreground: 325 36% 94%;
+
+  --destructive: 0 85% 70%;
+  --destructive-foreground: 323 17% 9%;
+
+  --border: 321 16% 21%;
+  --input: 321 16% 21%;
+  --ring: 329 65% 65%;
+
+  --chart-1: 329 65% 65%;
+  --chart-2: 292 52% 68%;
+  --chart-3: 346 65% 70%;
+  --chart-4: 265 48% 72%;
+  --chart-5: 18 65% 68%;
+}
+
+[data-theme-preview="t3-chat"][data-preview-mode="light"] {
+  --background: 330 33% 97%;
+  --foreground: 326 34% 18%;
+  --card: 0 0% 100%;
+  --primary: 330 47% 43%;
+  --accent: 325 38% 90%;
+  --border: 325 26% 86%;
+}
+
+[data-theme-preview="t3-chat"][data-preview-mode="dark"] {
+  --background: 323 17% 9%;
+  --foreground: 325 36% 94%;
+  --card: 322 16% 12%;
+  --primary: 329 65% 65%;
+  --accent: 321 24% 21%;
+  --border: 321 16% 21%;
+}
+
+/* ==========================================
+   10. TOKYO NIGHT
+
+   Daylight mist & night indigo
+   ========================================== */
+
+:root[data-theme="tokyo-night"],
+[data-theme-preview="tokyo-night"] {
+  --background: 227 25% 93%;
+  --foreground: 224 27% 24%;
+  --card: 225 29% 97%;
+  --card-foreground: 224 27% 24%;
+  --popover: 225 29% 97%;
+  --popover-foreground: 224 27% 24%;
+
+  --primary: 215 81% 52%;
+  --primary-foreground: 225 45% 98%;
+
+  --secondary: 225 25% 88%;
+  --secondary-foreground: 224 27% 24%;
+  --muted: 225 24% 89%;
+  --muted-foreground: 224 16% 45%;
+
+  --accent: 225 44% 87%;
+  --accent-foreground: 224 27% 24%;
+
+  --destructive: 350 75% 48%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 224 24% 82%;
+  --input: 224 24% 79%;
+  --ring: 215 81% 55%;
+
+  --chart-1: 215 81% 52%;
+  --chart-2: 263 58% 58%;
+  --chart-3: 192 65% 42%;
+  --chart-4: 158 55% 38%;
+  --chart-5: 32 76% 48%;
+}
+
+:root[data-theme="tokyo-night"].dark,
+.dark [data-theme-preview="tokyo-night"] {
+  --background: 235 19% 13%;
+  --foreground: 229 73% 86%;
+  --card: 230 24% 18%;
+  --card-foreground: 229 73% 86%;
+  --popover: 230 24% 18%;
+  --popover-foreground: 229 73% 86%;
+
+  --primary: 221 89% 72%;
+  --primary-foreground: 235 19% 13%;
+
+  --secondary: 228 24% 22%;
+  --secondary-foreground: 229 73% 86%;
+  --muted: 228 24% 22%;
+  --muted-foreground: 228 28% 66%;
+
+  --accent: 228 23% 27%;
+  --accent-foreground: 229 73% 86%;
+
+  --destructive: 350 89% 72%;
+  --destructive-foreground: 235 19% 13%;
+
+  --border: 229 24% 29%;
+  --input: 229 24% 29%;
+  --ring: 221 89% 72%;
+
+  --chart-1: 221 89% 72%;
+  --chart-2: 263 82% 76%;
+  --chart-3: 195 96% 73%;
+  --chart-4: 89 51% 61%;
+  --chart-5: 33 96% 68%;
+}
+
+[data-theme-preview="tokyo-night"][data-preview-mode="light"] {
+  --background: 227 25% 93%;
+  --foreground: 224 27% 24%;
+  --card: 225 29% 97%;
+  --primary: 215 81% 52%;
+  --accent: 225 44% 87%;
+  --border: 224 24% 82%;
+}
+
+[data-theme-preview="tokyo-night"][data-preview-mode="dark"] {
+  --background: 235 19% 13%;
+  --foreground: 229 73% 86%;
+  --card: 230 24% 18%;
+  --primary: 221 89% 72%;
+  --accent: 228 23% 27%;
+  --border: 229 24% 29%;
+}
+
+/* ==========================================
+   11. NORD
+
+   Snow Storm & Polar Night frost
+   ========================================== */
+
+:root[data-theme="nord"],
+[data-theme-preview="nord"] {
+  --background: 218 27% 94%;
+  --foreground: 220 16% 22%;
+  --card: 216 45% 98%;
+  --card-foreground: 220 16% 22%;
+  --popover: 216 45% 98%;
+  --popover-foreground: 220 16% 22%;
+
+  --primary: 213 32% 50%;
+  --primary-foreground: 216 45% 98%;
+
+  --secondary: 219 28% 90%;
+  --secondary-foreground: 220 16% 22%;
+  --muted: 219 28% 91%;
+  --muted-foreground: 220 13% 43%;
+
+  --accent: 219 28% 87%;
+  --accent-foreground: 220 16% 22%;
+
+  --destructive: 354 42% 48%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 219 24% 84%;
+  --input: 219 24% 81%;
+  --ring: 213 32% 54%;
+
+  --chart-1: 213 32% 50%;
+  --chart-2: 193 43% 48%;
+  --chart-3: 179 25% 48%;
+  --chart-4: 92 28% 52%;
+  --chart-5: 311 20% 56%;
+}
+
+:root[data-theme="nord"].dark,
+.dark [data-theme-preview="nord"] {
+  --background: 220 16% 22%;
+  --foreground: 218 27% 94%;
+  --card: 222 16% 26%;
+  --card-foreground: 218 27% 94%;
+  --popover: 222 16% 26%;
+  --popover-foreground: 218 27% 94%;
+
+  --primary: 193 43% 67%;
+  --primary-foreground: 220 16% 18%;
+
+  --secondary: 220 17% 31%;
+  --secondary-foreground: 218 27% 94%;
+  --muted: 220 17% 31%;
+  --muted-foreground: 219 20% 74%;
+
+  --accent: 220 16% 35%;
+  --accent-foreground: 218 27% 94%;
+
+  --destructive: 354 62% 66%;
+  --destructive-foreground: 220 16% 18%;
+
+  --border: 220 16% 34%;
+  --input: 220 16% 34%;
+  --ring: 193 43% 67%;
+
+  --chart-1: 193 43% 67%;
+  --chart-2: 210 34% 63%;
+  --chart-3: 179 25% 65%;
+  --chart-4: 92 28% 65%;
+  --chart-5: 311 24% 66%;
+}
+
+[data-theme-preview="nord"][data-preview-mode="light"] {
+  --background: 218 27% 94%;
+  --foreground: 220 16% 22%;
+  --card: 216 45% 98%;
+  --primary: 213 32% 50%;
+  --accent: 219 28% 87%;
+  --border: 219 24% 84%;
+}
+
+[data-theme-preview="nord"][data-preview-mode="dark"] {
+  --background: 220 16% 22%;
+  --foreground: 218 27% 94%;
+  --card: 222 16% 26%;
+  --primary: 193 43% 67%;
+  --accent: 220 16% 35%;
+  --border: 220 16% 34%;
+}
+
+/* ==========================================
+   12. POIMANDRES
+
+   Cool slate, crisp mist and seafoam mint
+   ========================================== */
+
+:root[data-theme="poimandres"],
+[data-theme-preview="poimandres"] {
+  --background: 214 33% 96%;
+  --foreground: 226 19% 16%;
+  --card: 0 0% 100%;
+  --card-foreground: 226 19% 16%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 226 19% 16%;
+
+  --primary: 168 62% 33%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 216 25% 91%;
+  --secondary-foreground: 226 19% 16%;
+  --muted: 216 25% 92%;
+  --muted-foreground: 226 14% 44%;
+
+  --accent: 199 45% 89%;
+  --accent-foreground: 226 19% 16%;
+
+  --destructive: 332 54% 48%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 218 22% 85%;
+  --input: 218 22% 82%;
+  --ring: 168 62% 36%;
+
+  --chart-1: 168 62% 33%;
+  --chart-2: 204 75% 48%;
+  --chart-3: 224 45% 56%;
+  --chart-4: 332 54% 52%;
+  --chart-5: 42 75% 52%;
+}
+
+:root[data-theme="poimandres"].dark,
+.dark [data-theme-preview="poimandres"] {
+  --background: 226 19% 13%;
+  --foreground: 209 74% 94%;
+  --card: 226 19% 17%;
+  --card-foreground: 209 74% 94%;
+  --popover: 226 19% 17%;
+  --popover-foreground: 209 74% 94%;
+
+  --primary: 167 71% 63%;
+  --primary-foreground: 226 19% 13%;
+
+  --secondary: 228 16% 22%;
+  --secondary-foreground: 209 74% 94%;
+  --muted: 228 16% 22%;
+  --muted-foreground: 230 16% 62%;
+
+  --accent: 226 20% 25%;
+  --accent-foreground: 209 74% 94%;
+
+  --destructive: 330 53% 61%;
+  --destructive-foreground: 226 19% 13%;
+
+  --border: 228 15% 26%;
+  --input: 228 15% 26%;
+  --ring: 167 71% 63%;
+
+  --chart-1: 167 71% 63%;
+  --chart-2: 199 95% 74%;
+  --chart-3: 217 48% 69%;
+  --chart-4: 330 53% 65%;
+  --chart-5: 48 92% 76%;
+}
+
+[data-theme-preview="poimandres"][data-preview-mode="light"] {
+  --background: 214 33% 96%;
+  --foreground: 226 19% 16%;
+  --card: 0 0% 100%;
+  --primary: 168 62% 33%;
+  --accent: 199 45% 89%;
+  --border: 218 22% 85%;
+}
+
+[data-theme-preview="poimandres"][data-preview-mode="dark"] {
+  --background: 226 19% 13%;
+  --foreground: 209 74% 94%;
+  --card: 226 19% 17%;
+  --primary: 167 71% 63%;
+  --accent: 226 20% 25%;
+  --border: 228 15% 26%;
+}
+
+/* ==========================================
+   13. VITESSE
+
+   Minimal paper & obsidian with forest sage
+   ========================================== */
+
+:root[data-theme="vitesse"],
+[data-theme-preview="vitesse"] {
+  --background: 0 0% 98%;
+  --foreground: 70 6% 22%;
+  --card: 0 0% 100%;
+  --card-foreground: 70 6% 22%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 70 6% 22%;
+
+  --primary: 154 58% 26%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 0 0% 94%;
+  --secondary-foreground: 70 6% 22%;
+  --muted: 0 0% 94%;
+  --muted-foreground: 60 3% 44%;
+
+  --accent: 154 24% 89%;
+  --accent-foreground: 70 6% 22%;
+
+  --destructive: 356 48% 45%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 0 0% 88%;
+  --input: 0 0% 85%;
+  --ring: 154 58% 30%;
+
+  --chart-1: 154 58% 26%;
+  --chart-2: 196 42% 42%;
+  --chart-3: 32 55% 48%;
+  --chart-4: 356 48% 45%;
+  --chart-5: 175 40% 38%;
+}
+
+:root[data-theme="vitesse"].dark,
+.dark [data-theme-preview="vitesse"] {
+  --background: 0 0% 7%;
+  --foreground: 46 18% 83%;
+  --card: 0 0% 10%;
+  --card-foreground: 46 18% 83%;
+  --popover: 0 0% 10%;
+  --popover-foreground: 46 18% 83%;
+
+  --primary: 154 32% 44%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 0 0% 14%;
+  --secondary-foreground: 46 18% 83%;
+  --muted: 0 0% 14%;
+  --muted-foreground: 45 8% 58%;
+
+  --accent: 154 20% 18%;
+  --accent-foreground: 46 18% 83%;
+
+  --destructive: 356 54% 58%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 0 0% 18%;
+  --input: 0 0% 18%;
+  --ring: 154 32% 48%;
+
+  --chart-1: 154 32% 48%;
+  --chart-2: 177 28% 48%;
+  --chart-3: 34 45% 58%;
+  --chart-4: 356 54% 58%;
+  --chart-5: 205 32% 58%;
+}
+
+[data-theme-preview="vitesse"][data-preview-mode="light"] {
+  --background: 0 0% 98%;
+  --foreground: 70 6% 22%;
+  --card: 0 0% 100%;
+  --primary: 154 58% 26%;
+  --accent: 154 24% 89%;
+  --border: 0 0% 88%;
+}
+
+[data-theme-preview="vitesse"][data-preview-mode="dark"] {
+  --background: 0 0% 7%;
+  --foreground: 46 18% 83%;
+  --card: 0 0% 10%;
+  --primary: 154 32% 44%;
+  --accent: 154 20% 18%;
+  --border: 0 0% 18%;
+}
+
+/* ==========================================
+   14. NIGHT OWL
+
+   Daylight porcelain & midnight navy
+   ========================================== */
+
+:root[data-theme="night-owl"],
+[data-theme-preview="night-owl"] {
+  --background: 0 0% 98%;
+  --foreground: 243 14% 29%;
+  --card: 0 0% 100%;
+  --card-foreground: 243 14% 29%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 243 14% 29%;
+
+  --primary: 182 86% 33%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 0 0% 94%;
+  --secondary-foreground: 243 14% 29%;
+  --muted: 0 0% 94%;
+  --muted-foreground: 240 6% 48%;
+
+  --accent: 184 36% 89%;
+  --accent-foreground: 243 14% 29%;
+
+  --destructive: 2 63% 54%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 0 0% 85%;
+  --input: 0 0% 82%;
+  --ring: 182 86% 36%;
+
+  --chart-1: 182 86% 33%;
+  --chart-2: 215 72% 52%;
+  --chart-3: 274 42% 52%;
+  --chart-4: 33 76% 48%;
+  --chart-5: 2 63% 54%;
+}
+
+:root[data-theme="night-owl"].dark,
+.dark [data-theme-preview="night-owl"] {
+  --background: 207 95% 8%;
+  --foreground: 217 34% 88%;
+  --card: 207 69% 14%;
+  --card-foreground: 217 34% 88%;
+  --popover: 207 69% 14%;
+  --popover-foreground: 217 34% 88%;
+
+  --primary: 221 100% 75%;
+  --primary-foreground: 207 95% 8%;
+
+  --secondary: 207 52% 18%;
+  --secondary-foreground: 217 34% 88%;
+  --muted: 207 52% 18%;
+  --muted-foreground: 204 28% 62%;
+
+  --accent: 207 48% 22%;
+  --accent-foreground: 217 34% 88%;
+
+  --destructive: 356 84% 67%;
+  --destructive-foreground: 207 95% 8%;
+
+  --border: 207 48% 22%;
+  --input: 207 48% 22%;
+  --ring: 221 100% 75%;
+
+  --chart-1: 221 100% 75%;
+  --chart-2: 170 57% 68%;
+  --chart-3: 276 68% 75%;
+  --chart-4: 38 78% 72%;
+  --chart-5: 356 84% 67%;
+}
+
+[data-theme-preview="night-owl"][data-preview-mode="light"] {
+  --background: 0 0% 98%;
+  --foreground: 243 14% 29%;
+  --card: 0 0% 100%;
+  --primary: 182 86% 33%;
+  --accent: 184 36% 89%;
+  --border: 0 0% 85%;
+}
+
+[data-theme-preview="night-owl"][data-preview-mode="dark"] {
+  --background: 207 95% 8%;
+  --foreground: 217 34% 88%;
+  --card: 207 69% 14%;
+  --primary: 221 100% 75%;
+  --accent: 207 48% 22%;
+  --border: 207 48% 22%;
+}
+
+/* ==========================================
+   15. ROSÉ PINE
+
+   Rosé Pine Dawn (light) & Rosé Pine (dark)
+   ========================================== */
+
+:root[data-theme="rose-pine"],
+[data-theme-preview="rose-pine"] {
+  --background: 32 57% 95%;
+  --foreground: 248 19% 40%;
+  --card: 35 100% 98%;
+  --card-foreground: 248 19% 40%;
+  --popover: 35 100% 98%;
+  --popover-foreground: 248 19% 40%;
+
+  --primary: 197 53% 34%;
+  --primary-foreground: 35 100% 98%;
+
+  --secondary: 28 38% 92%;
+  --secondary-foreground: 248 19% 40%;
+  --muted: 28 38% 92%;
+  --muted-foreground: 249 12% 47%;
+
+  --accent: 3 53% 89%;
+  --accent-foreground: 248 19% 40%;
+
+  --destructive: 343 35% 55%;
+  --destructive-foreground: 35 100% 98%;
+
+  --border: 20 12% 86%;
+  --input: 20 12% 83%;
+  --ring: 197 53% 38%;
+
+  --chart-1: 197 53% 34%;
+  --chart-2: 3 53% 67%;
+  --chart-3: 268 21% 57%;
+  --chart-4: 35 81% 56%;
+  --chart-5: 343 35% 55%;
+}
+
+:root[data-theme="rose-pine"].dark,
+.dark [data-theme-preview="rose-pine"] {
+  --background: 249 22% 12%;
+  --foreground: 245 50% 91%;
+  --card: 247 23% 15%;
+  --card-foreground: 245 50% 91%;
+  --popover: 247 23% 15%;
+  --popover-foreground: 245 50% 91%;
+
+  --primary: 2 55% 83%;
+  --primary-foreground: 249 22% 12%;
+
+  --secondary: 248 25% 18%;
+  --secondary-foreground: 245 50% 91%;
+  --muted: 248 25% 18%;
+  --muted-foreground: 248 15% 61%;
+
+  --accent: 249 15% 24%;
+  --accent-foreground: 245 50% 91%;
+
+  --destructive: 343 76% 68%;
+  --destructive-foreground: 249 22% 12%;
+
+  --border: 249 15% 28%;
+  --input: 249 15% 28%;
+  --ring: 2 55% 83%;
+
+  --chart-1: 2 55% 83%;
+  --chart-2: 267 57% 78%;
+  --chart-3: 189 43% 73%;
+  --chart-4: 35 88% 72%;
+  --chart-5: 343 76% 68%;
+}
+
+[data-theme-preview="rose-pine"][data-preview-mode="light"] {
+  --background: 32 57% 95%;
+  --foreground: 248 19% 40%;
+  --card: 35 100% 98%;
+  --primary: 197 53% 34%;
+  --accent: 3 53% 89%;
+  --border: 20 12% 86%;
+}
+
+[data-theme-preview="rose-pine"][data-preview-mode="dark"] {
+  --background: 249 22% 12%;
+  --foreground: 245 50% 91%;
+  --card: 247 23% 15%;
+  --primary: 2 55% 83%;
+  --accent: 249 15% 24%;
+  --border: 249 15% 28%;
+}
+
+/* ==========================================
+   16. GRUVBOX
+
+   Gruvbox Light Default & Gruvbox Dark Hard
+   ========================================== */
+
+:root[data-theme="gruvbox"],
+[data-theme-preview="gruvbox"] {
+  --background: 48 87% 88%;
+  --foreground: 20 5% 22%;
+  --card: 49 79% 94%;
+  --card-foreground: 20 5% 22%;
+  --popover: 49 79% 94%;
+  --popover-foreground: 20 5% 22%;
+
+  --primary: 19 96% 35%;
+  --primary-foreground: 48 87% 92%;
+
+  --secondary: 44 57% 81%;
+  --secondary-foreground: 20 5% 22%;
+  --muted: 44 57% 81%;
+  --muted-foreground: 28 11% 42%;
+
+  --accent: 41 42% 76%;
+  --accent-foreground: 20 5% 22%;
+
+  --destructive: 358 100% 31%;
+  --destructive-foreground: 48 87% 94%;
+
+  --border: 41 37% 73%;
+  --input: 41 37% 70%;
+  --ring: 19 96% 38%;
+
+  --chart-1: 19 96% 35%;
+  --chart-2: 38 80% 39%;
+  --chart-3: 147 30% 37%;
+  --chart-4: 185 73% 27%;
+  --chart-5: 325 32% 45%;
+}
+
+:root[data-theme="gruvbox"].dark,
+.dark [data-theme-preview="gruvbox"] {
+  --background: 195 6% 12%;
+  --foreground: 44 57% 81%;
+  --card: 0 0% 16%;
+  --card-foreground: 44 57% 81%;
+  --popover: 0 0% 16%;
+  --popover-foreground: 44 57% 81%;
+
+  --primary: 27 99% 55%;
+  --primary-foreground: 195 6% 12%;
+
+  --secondary: 20 5% 22%;
+  --secondary-foreground: 44 57% 81%;
+  --muted: 20 5% 22%;
+  --muted-foreground: 38 22% 61%;
+
+  --accent: 20 7% 26%;
+  --accent-foreground: 44 57% 81%;
+
+  --destructive: 6 96% 59%;
+  --destructive-foreground: 195 6% 12%;
+
+  --border: 24 7% 29%;
+  --input: 24 7% 29%;
+  --ring: 27 99% 55%;
+
+  --chart-1: 27 99% 55%;
+  --chart-2: 42 95% 58%;
+  --chart-3: 66 70% 45%;
+  --chart-4: 138 30% 62%;
+  --chart-5: 334 50% 67%;
+}
+
+[data-theme-preview="gruvbox"][data-preview-mode="light"] {
+  --background: 48 87% 88%;
+  --foreground: 20 5% 22%;
+  --card: 49 79% 94%;
+  --primary: 19 96% 35%;
+  --accent: 41 42% 76%;
+  --border: 41 37% 73%;
+}
+
+[data-theme-preview="gruvbox"][data-preview-mode="dark"] {
+  --background: 195 6% 12%;
+  --foreground: 44 57% 81%;
+  --card: 0 0% 16%;
+  --primary: 27 99% 55%;
+  --accent: 20 7% 26%;
+  --border: 24 7% 29%;
+}

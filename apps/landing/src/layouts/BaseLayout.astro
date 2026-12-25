@@ -1,0 +1,75 @@
+---
+import { DEFAULT_THEME_PREFERENCES, THEME_STORAGE_KEY } from "@kiroku/ui/lib/theme";
+import "@/styles/global.css";
+import type { Locale } from "@/i18n/ui";
+
+interface Props {
+  title: string;
+  description: string;
+  lang: Locale;
+}
+
+const { title, description, lang } = Astro.props;
+const defaultTheme = DEFAULT_THEME_PREFERENCES.theme;
+const defaultMode = DEFAULT_THEME_PREFERENCES.mode;
+---
+
+<!doctype html>
+<html lang={lang} data-theme={defaultTheme}>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
+    />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <script
+      is:inline
+      define:vars={{
+        storageKey: THEME_STORAGE_KEY,
+        fallbackTheme: defaultTheme,
+        fallbackMode: defaultMode,
+      }}
+    >
+      (() => {
+        try {
+          const raw = window.localStorage.getItem(storageKey);
+          const parsed = raw ? JSON.parse(raw) : null;
+          const theme =
+            parsed && typeof parsed.theme === "string"
+              ? parsed.theme
+              : fallbackTheme;
+          const mode =
+            parsed && typeof parsed.mode === "string"
+              ? parsed.mode
+              : fallbackMode;
+          const isDark =
+            mode === "dark" ||
+            (mode === "system" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          const root = document.documentElement;
+          root.dataset.theme = theme;
+          root.classList.toggle("dark", isDark);
+          root.style.colorScheme = isDark ? "dark" : "light";
+        } catch {
+          document.documentElement.dataset.theme = fallbackTheme;
+        }
+      })();
+    </script>
+    <style>
+      /* Hallmark · v2.0.0 · document overflow guard */
+      html,
+      body {
+        overflow-x: clip;
+      }
+    </style>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

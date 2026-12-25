@@ -1,0 +1,106 @@
+---
+import type { Locale } from "@/i18n/ui";
+import { useTranslations } from "@/i18n/utils";
+
+interface Props {
+  lang: Locale;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+
+const unixCommand =
+  "curl -fsSL https://raw.githubusercontent.com/blankriser/kiroku/main/scripts/install.sh | bash";
+const windowsCommand =
+  "irm https://raw.githubusercontent.com/blankriser/kiroku/main/scripts/install.ps1 | iex";
+---
+
+<section class="section-band" id="install" aria-labelledby="install-heading">
+  <div class="container">
+    <div class="section-head">
+      <h2 class="section-title" id="install-heading">{t("install.title")}</h2>
+      <p class="section-lead">{t("install.lead")}</p>
+    </div>
+
+    <div class="install-grid">
+      <div class="install-block">
+        <span class="install-label">{t("install.unixLabel")}</span>
+        <div class="command-row">
+          <code class="command-code">{unixCommand}</code>
+          <button
+            class="copy-btn"
+            type="button"
+            data-copy-text={unixCommand}
+            data-copy-default={t("install.copy")}
+            data-copy-done={t("install.copied")}
+          >
+            {t("install.copy")}
+          </button>
+        </div>
+      </div>
+
+      <div class="install-block">
+        <span class="install-label">{t("install.windowsLabel")}</span>
+        <div class="command-row">
+          <code class="command-code">{windowsCommand}</code>
+          <button
+            class="copy-btn"
+            type="button"
+            data-copy-text={windowsCommand}
+            data-copy-default={t("install.copy")}
+            data-copy-done={t("install.copied")}
+          >
+            {t("install.copy")}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="install-footer-note">
+      <p class="install-meta">{t("install.dockerNote")}</p>
+
+      <div class="hero-actions">
+        <a
+          class="btn btn-primary"
+          href="https://github.com/blankriser/kiroku"
+          rel="noopener"
+          target="_blank"
+        >
+          {t("install.sourceAction")}
+        </a>
+        <a
+          class="btn btn-secondary"
+          href="https://github.com/blankriser/kiroku/issues"
+          rel="noopener"
+          target="_blank"
+        >
+          {t("install.issuesAction")}
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const copyButtons = document.querySelectorAll<HTMLButtonElement>(
+    "[data-copy-text]"
+  );
+
+  for (const btn of copyButtons) {
+    btn.addEventListener("click", async () => {
+      const text = btn.dataset.copyText ?? "";
+      const defaultLabel = btn.dataset.copyDefault ?? "Copy";
+      const doneLabel = btn.dataset.copyDone ?? "Copied";
+
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = doneLabel;
+        window.setTimeout(() => {
+          btn.textContent = defaultLabel;
+        }, 1800);
+      } catch {
+        btn.textContent = defaultLabel;
+      }
+    });
+  }
+</script>

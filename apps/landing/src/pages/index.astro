@@ -1,0 +1,336 @@
+---
+import HeroSection from "@/components/HeroSection.astro";
+import InstallSection from "@/components/InstallSection.astro";
+import ThemeSwitcher from "@/components/ThemeSwitcher.astro";
+import { getLangFromUrl, useTranslations } from "@/i18n/utils";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+
+const featureRows = [
+  {
+    title: t("features.capture.title"),
+    items: [
+      t("features.capture.item1"),
+      t("features.capture.item2"),
+      t("features.capture.item3"),
+      t("features.capture.item4"),
+    ],
+  },
+  {
+    title: t("features.tasks.title"),
+    items: [
+      t("features.tasks.item1"),
+      t("features.tasks.item2"),
+      t("features.tasks.item3"),
+      t("features.tasks.item4"),
+    ],
+  },
+  {
+    title: t("features.privacy.title"),
+    items: [
+      t("features.privacy.item1"),
+      t("features.privacy.item2"),
+      t("features.privacy.item3"),
+      t("features.privacy.item4"),
+    ],
+  },
+  {
+    title: t("features.platforms.title"),
+    items: [
+      t("features.platforms.item1"),
+      t("features.platforms.item2"),
+      t("features.platforms.item3"),
+      t("features.platforms.item4"),
+    ],
+  },
+] as const;
+
+const previewTypes = [
+  {
+    title: t("previews.maps.title"),
+    body: t("previews.maps.body"),
+    spanClass: "preview-type-span-7",
+  },
+  {
+    title: t("previews.video.title"),
+    body: t("previews.video.body"),
+    spanClass: "preview-type-span-5",
+  },
+  {
+    title: t("previews.music.title"),
+    body: t("previews.music.body"),
+    spanClass: "preview-type-span-4",
+  },
+  {
+    title: t("previews.media.title"),
+    body: t("previews.media.body"),
+    spanClass: "preview-type-span-4",
+  },
+  {
+    title: t("previews.commerce.title"),
+    body: t("previews.commerce.body"),
+    spanClass: "preview-type-span-4",
+  },
+] as const;
+
+const roadmapRows = [
+  {
+    area: t("roadmap.rowStream.area"),
+    status: t("roadmap.statusAvailable"),
+    statusClass: "status-available",
+    details: t("roadmap.rowStream.details"),
+  },
+  {
+    area: t("roadmap.rowPreviews.area"),
+    status: t("roadmap.statusAvailable"),
+    statusClass: "status-available",
+    details: t("roadmap.rowPreviews.details"),
+  },
+  {
+    area: t("roadmap.rowCsv.area"),
+    status: t("roadmap.statusAvailable"),
+    statusClass: "status-available",
+    details: t("roadmap.rowCsv.details"),
+  },
+  {
+    area: t("roadmap.rowTasks.area"),
+    status: t("roadmap.statusAvailable"),
+    statusClass: "status-available",
+    details: t("roadmap.rowTasks.details"),
+  },
+  {
+    area: t("roadmap.rowNotes.area"),
+    status: t("roadmap.statusInProgress"),
+    statusClass: "status-progress",
+    details: t("roadmap.rowNotes.details"),
+  },
+  {
+    area: t("roadmap.rowCalendar.area"),
+    status: t("roadmap.statusInProgress"),
+    statusClass: "status-progress",
+    details: t("roadmap.rowCalendar.details"),
+  },
+  {
+    area: t("roadmap.rowRules.area"),
+    status: t("roadmap.statusPlanned"),
+    statusClass: "status-planned",
+    details: t("roadmap.rowRules.details"),
+  },
+] as const;
+---
+
+<BaseLayout
+  title={t("meta.title")}
+  description={t("meta.description")}
+  lang={lang}
+>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="/" aria-label={t("nav.homeLabel")}>
+        <img
+          class="brand-mark"
+          src="/favicon.svg"
+          alt="Kiroku feather mark"
+          width="30"
+          height="30"
+        />
+        <span>Kiroku</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="#features">{t("nav.features")}</a>
+        <a class="nav-link" href="#previews">{t("nav.previews")}</a>
+        <a class="nav-link" href="#themes">{t("nav.themes")}</a>
+        <a class="nav-link" href="#roadmap">{t("nav.roadmap")}</a>
+      </nav>
+
+      <details class="nav-menu">
+        <summary aria-label={t("nav.openMenu")}>
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+        </summary>
+        <nav class="nav-menu-links" aria-label="Primary">
+          <a class="nav-link" href="#features">{t("nav.features")}</a>
+          <a class="nav-link" href="#previews">{t("nav.previews")}</a>
+          <a class="nav-link" href="#themes">{t("nav.themes")}</a>
+          <a class="nav-link" href="#roadmap">{t("nav.roadmap")}</a>
+        </nav>
+      </details>
+
+      <div class="nav-actions">
+        <a class="theme-pill-btn" href="#themes" aria-label="Choose theme">
+          <span class="theme-pill-swatch" aria-hidden="true"></span>
+          <span data-nav-theme-label>Paper</span>
+        </a>
+        <a class="btn btn-primary btn-nav-action" href="#install">
+          {t("nav.install")}
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <HeroSection lang={lang} featureGroups={featureRows} />
+
+    <section class="section" id="features" aria-labelledby="features-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="features-heading">
+            {t("features.title")}
+          </h2>
+          <p class="section-lead">{t("features.lead")}</p>
+        </div>
+
+        <div class="feature-rows">
+          {
+            featureRows.map((row) => (
+              <div class="feature-row">
+                <h3 class="feature-row-title">{row.title}</h3>
+                <ul class="feature-list">
+                  {row.items.map((item) => (
+                    <li>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="section-band"
+      id="previews"
+      aria-labelledby="previews-heading"
+    >
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="previews-heading">
+            {t("previews.title")}
+          </h2>
+          <p class="section-lead">{t("previews.lead")}</p>
+        </div>
+
+        <div class="previews-grid">
+          {
+            previewTypes.map((card) => (
+              <article class={`preview-type-card ${card.spanClass}`}>
+                <h3 class="preview-type-title">{card.title}</h3>
+                <p class="preview-type-body">{card.body}</p>
+              </article>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <ThemeSwitcher lang={lang} />
+
+    <section class="section" id="roadmap" aria-labelledby="roadmap-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="roadmap-heading">
+            {t("roadmap.title")}
+          </h2>
+          <p class="section-lead">{t("roadmap.lead")}</p>
+        </div>
+
+        <div class="roadmap-table-wrap">
+          <table class="roadmap-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("roadmap.colArea")}</th>
+                <th scope="col">{t("roadmap.colStatus")}</th>
+                <th scope="col">{t("roadmap.colDetails")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                roadmapRows.map((row) => (
+                  <tr>
+                    <td class="roadmap-area" data-label={t("roadmap.colArea")}>{row.area}</td>
+                    <td data-label={t("roadmap.colStatus")}>
+                      <span class={`status-badge ${row.statusClass}`}>
+                        {row.status}
+                      </span>
+                    </td>
+                    <td class="roadmap-details" data-label={t("roadmap.colDetails")}>{row.details}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <InstallSection lang={lang} />
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a class="brand-link" href="/" aria-label={t("nav.homeLabel")}>
+            <img
+              class="brand-mark"
+              src="/favicon.svg"
+              alt="Kiroku feather mark"
+              width="28"
+              height="28"
+            />
+            <span>Kiroku</span>
+          </a>
+          <p class="footer-tagline">{t("footer.tagline")}</p>
+        </div>
+
+        <div class="footer-links">
+          <a
+            class="footer-link"
+            href="https://github.com/blankriser/kiroku"
+            rel="noopener"
+            target="_blank"
+          >
+            {t("footer.repo")}
+          </a>
+          <a
+            class="footer-link"
+            href="https://github.com/blankriser/kiroku/issues"
+            rel="noopener"
+            target="_blank"
+          >
+            {t("footer.issues")}
+          </a>
+          <a
+            class="footer-link"
+            href="http://localhost:3000/api-reference"
+            rel="noopener"
+            target="_blank"
+          >
+            {t("footer.apiDocs")}
+          </a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>{t("footer.platforms")}</span>
+        <span>{t("footer.docsNote")}</span>
+      </div>
+    </div>
+  </footer>
+</BaseLayout>
+
+<script>
+  const mobileMenus = document.querySelectorAll<HTMLDetailsElement>(".nav-menu");
+
+  for (const menu of mobileMenus) {
+    for (const link of menu.querySelectorAll("a")) {
+      link.addEventListener("click", () => {
+        menu.open = false;
+      });
+    }
+  }
+</script>

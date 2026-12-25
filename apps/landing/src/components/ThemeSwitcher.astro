@@ -1,0 +1,200 @@
+---
+import { COLOR_MODES, KIROKU_THEMES } from "@kiroku/ui/lib/theme";
+import type { Locale } from "@/i18n/ui";
+import { useTranslations } from "@/i18n/utils";
+
+interface Props {
+  lang: Locale;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<section class="section" id="themes" aria-labelledby="themes-heading">
+  <div class="container">
+    <div class="section-head">
+      <h2 class="section-title" id="themes-heading">{t("themes.title")}</h2>
+      <p class="section-lead">{t("themes.lead")}</p>
+    </div>
+
+    <div class="mode-bar">
+      <div class="mode-group" role="group" aria-label={t("themes.modeLabel")}>
+        {
+          COLOR_MODES.map((mode) => (
+            <button
+              class="mode-option"
+              data-mode-option={mode.id}
+              aria-pressed={mode.id === "light" ? "true" : "false"}
+              type="button"
+              title={mode.description}
+            >
+              <span>{mode.label}</span>
+            </button>
+          ))
+        }
+      </div>
+
+      <p class="theme-status" aria-live="polite">
+        {t("themes.selectedPrefix")} <strong data-active-theme-name>Paper</strong>
+        (<span data-active-mode-name>light</span>)
+      </p>
+    </div>
+
+    <div class="themes-grid" role="group" aria-label="Theme palettes">
+      {
+        KIROKU_THEMES.map((item) => (
+          <button
+            class="theme-card"
+            data-theme-option={item.id}
+            data-theme-name={item.name}
+            aria-pressed={item.id === "paper" ? "true" : "false"}
+            type="button"
+          >
+            <div class="theme-swatch-stage" data-theme-preview={item.id}>
+              <div class="theme-swatch-top">
+                <div class="theme-dots" aria-hidden="true">
+                  <span
+                    class="theme-dot theme-dot-bg"
+                    data-theme-preview={item.id}
+                    data-preview-mode="light"
+                  />
+                  <span
+                    class="theme-dot theme-dot-bg"
+                    data-theme-preview={item.id}
+                    data-preview-mode="dark"
+                  />
+                  <span
+                    class="theme-dot theme-dot-primary"
+                    data-theme-preview={item.id}
+                  />
+                </div>
+                <span class="theme-active-check">Active</span>
+              </div>
+
+              <div class="theme-swatch-sample" aria-hidden="true">
+                <span class="theme-mini-line" />
+                <span class="theme-mini-accent" />
+              </div>
+            </div>
+
+            <div class="theme-card-info">
+              <div class="theme-card-name-row">
+                <span class="theme-card-name">{item.name}</span>
+                <span class="theme-card-accent">{item.accentLabel}</span>
+              </div>
+              <span class="theme-card-desc">{item.description}</span>
+            </div>
+          </button>
+        ))
+      }
+    </div>
+
+    <p class="theme-status" style="margin-top: var(--space-lg);">
+      {t("themes.syncNote")}
+    </p>
+  </div>
+</section>
+
+<script>
+  import {
+    applyTheme,
+    isColorMode,
+    isKirokuTheme,
+    KIROKU_THEMES,
+    readStoredThemePreferences,
+    writeStoredThemePreferences,
+  } from "@kiroku/ui/lib/theme";
+
+  let prefs = readStoredThemePreferences();
+
+  const themeButtons = document.querySelectorAll<HTMLButtonElement>(
+    "[data-theme-option]"
+  );
+  const modeButtons = document.querySelectorAll<HTMLButtonElement>(
+    "[data-mode-option]"
+  );
+  const activeThemeName = document.querySelector<HTMLElement>(
+    "[data-active-theme-name]"
+  );
+  const activeModeName = document.querySelector<HTMLElement>(
+    "[data-active-mode-name]"
+  );
+  const navThemeLabel = document.querySelector<HTMLElement>(
+    "[data-nav-theme-label]"
+  );
+
+  const syncUI = (): void => {
+    const resolved = applyTheme(prefs);
+    const activeDef =
+      KIROKU_THEMES.find((item) => item.id === prefs.theme) ?? KIROKU_THEMES[0];
+
+    for (const btn of themeButtons) {
+      const id = btn.dataset.themeOption;
+      btn.setAttribute("aria-pressed", id === prefs.theme ? "true" : "false");
+    }
+
+    for (const btn of modeButtons) {
+      const id = btn.dataset.modeOption;
+      btn.setAttribute("aria-pressed", id === prefs.mode ? "true" : "false");
+    }
+
+    if (activeThemeName) {
+      activeThemeName.textContent = activeDef.name;
+    }
+
+    if (activeModeName) {
+      activeModeName.textContent =
+        prefs.mode === "system" ? `system (${resolved})` : prefs.mode;
+    }
+
+    if (navThemeLabel) {
+      navThemeLabel.textContent = activeDef.name;
+    }
+  };
+
+  for (const btn of themeButtons) {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.themeOption;
+      if (!isKirokuTheme(next)) {
+        return;
+      }
+      prefs = { ...prefs, theme: next };
+      writeStoredThemePreferences(prefs);
+      syncUI();
+      window.dispatchEvent(
+        new CustomEvent("kiroku:theme-change", { detail: prefs })
+      );
+    });
+  }
+
+  for (const btn of modeButtons) {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.modeOption;
+      if (!isColorMode(next)) {
+        return;
+      }
+      prefs = { ...prefs, mode: next };
+      writeStoredThemePreferences(prefs);
+      syncUI();
+    });
+  }
+
+  const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  mediaQuery.addEventListener("change", () => {
+    if (prefs.mode === "system") {
+      syncUI();
+    }
+  });
+
+  window.addEventListener("kiroku:theme-change", (event) => {
+    const detail = (event as CustomEvent<{ theme?: string; mode?: string }>)
+      .detail;
+    if (detail?.theme && isKirokuTheme(detail.theme)) {
+      prefs = { ...prefs, theme: detail.theme };
+      syncUI();
+    }
+  });
+
+  syncUI();
+</script>
