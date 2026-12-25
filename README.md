@@ -19,7 +19,7 @@
 Kiroku is a personal workspace built around a chronological memo stream. Save a note or link without first choosing a folder, then find it later with search, tags, and filters. Kiroku includes task lists, privacy controls, and rich previews, and can be run on infrastructure you control.
 
 > [!NOTE]
-> Kiroku is under active development. Some areas are still in progress; the current feature status is listed below. If you run into a problem, [open an issue](https://github.com/blankriser/kiroku/issues).
+> Kiroku is under active development, and some areas are still in progress; the current feature status is listed below. It was built with the assistance of AI tools and is actively maintained, with bugs and issues reviewed and fixed regularly. If you run into a problem, [open an issue](https://github.com/blankriser/kiroku/issues).
 
 ## Features
 
@@ -189,6 +189,3 @@ bun run build        # Build packages and apps
 ## Contributing
 
 Bug reports and contributions are welcome. Please open an [issue](https://github.com/blankriser/kiroku/issues) to report a problem or discuss a change before starting larger work.
-
-> [!NOTE]
-> **AI disclosure:** Kiroku was built with the assistance of AI tools. It is actively maintained, and bugs and issues are reviewed and fixed regularly—if you encounter one, please [open an issue](https://github.com/blankriser/kiroku/issues).
