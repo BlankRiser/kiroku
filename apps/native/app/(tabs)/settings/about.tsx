@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 
 import { Container } from "@/components/container";
 import { COLOR_MODES, KIROKU_THEMES } from "@/lib/themes";
@@ -111,6 +111,37 @@ export default function AboutSettingsScreen() {
           value={activeServer?.name ?? "None"}
         />
         <InfoRow label="Media Storage" value={storageProviderText} />
+      </View>
+
+      <Text
+        accessibilityRole="header"
+        className="mt-6 mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+      >
+        Legal
+      </Text>
+      <View className="overflow-hidden rounded-xl border border-border bg-surface">
+        <Pressable
+          accessibilityRole="link"
+          className="min-h-12 justify-center border-border border-b px-4 py-3 active:opacity-70"
+          onPress={() =>
+            void Linking.openURL("https://kiroku.ram.codes/privacy/")
+          }
+        >
+          <Text className="font-medium text-foreground text-sm">
+            Privacy Policy
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="link"
+          className="min-h-12 justify-center px-4 py-3 active:opacity-70"
+          onPress={() =>
+            void Linking.openURL("https://kiroku.ram.codes/account-deletion/")
+          }
+        >
+          <Text className="font-medium text-foreground text-sm">
+            Account Deletion Help
+          </Text>
+        </Pressable>
       </View>
     </Container>
   );

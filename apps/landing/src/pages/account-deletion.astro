@@ -1,0 +1,94 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Account Deletion | Kiroku"
+  description="How to delete your Kiroku account and data from a self-hosted server."
+  lang="en"
+>
+  <main class="legal-page">
+    <a class="back-link" href="/">← Kiroku home</a>
+    <article>
+      <p class="eyebrow">Kiroku</p>
+      <h1>Delete your account</h1>
+      <p>
+        Kiroku is self-hosted. Your account and content are stored by the
+        operator of the server you connected to. The Kiroku app maintainer
+        cannot access or delete data on a server operated by someone else.
+      </p>
+
+      <h2>Delete from the app</h2>
+      <ol>
+        <li>Open Kiroku and connect to the server that holds your account.</li>
+        <li>Open Settings, then Account.</li>
+        <li>Choose Delete Account and confirm with your account password.</li>
+      </ol>
+
+      <h2>Delete from the web app</h2>
+      <p>
+        Open the web app for the same Kiroku server, sign in, then go to
+        Settings → Account → Delete Account. Account deletion removes your
+        account records and uploaded media from that server.
+      </p>
+
+      <h2>If you cannot sign in</h2>
+      <p>
+        Contact the administrator of the Kiroku server where your account is
+        stored and ask them to delete your account and associated data. Include
+        the server address and account email so they can identify the right
+        instance. Never send your password.
+      </p>
+      <p>
+        If you need help identifying the Kiroku app or this process, email
+        <a href="mailto:ramshankarcodes@gmail.com">ramshankarcodes@gmail.com</a>.
+        The app maintainer can explain the process but cannot delete data from
+        another operator's server.
+      </p>
+      <p><a href="/privacy/">Read the Kiroku Privacy Policy</a>.</p>
+    </article>
+  </main>
+</BaseLayout>
+
+<style>
+  .legal-page {
+    width: min(100% - 2rem, 48rem);
+    margin: 0 auto;
+    padding: 2rem 0 5rem;
+    color: hsl(var(--foreground));
+  }
+
+  article {
+    margin-top: 2rem;
+  }
+
+  .back-link,
+  .legal-page a {
+    color: hsl(var(--primary));
+  }
+
+  .eyebrow {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.9rem;
+  }
+
+  h1 {
+    margin: 0.35rem 0 1.5rem;
+    font-size: clamp(2rem, 7vw, 3rem);
+    letter-spacing: -0.04em;
+  }
+
+  h2 {
+    margin: 2rem 0 0.65rem;
+    font-size: 1.25rem;
+  }
+
+  p,
+  li {
+    line-height: 1.7;
+  }
+
+  ol {
+    padding-left: 1.5rem;
+  }
+</style>

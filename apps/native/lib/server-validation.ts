@@ -38,6 +38,13 @@ export function normalizeServerUrl(rawInput: string): NormalizedUrlResult {
     };
   }
 
+  if (parsed.protocol === "http:" && !LOCAL_HOST_REGEX.test(parsed.host)) {
+    return {
+      ok: false,
+      error: "Remote Kiroku servers must use HTTPS",
+    };
+  }
+
   if (!parsed.hostname) {
     return { ok: false, error: "Enter a valid server hostname or IP" };
   }

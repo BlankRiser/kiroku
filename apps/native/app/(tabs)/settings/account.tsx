@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import {
   Button,
   Input,
@@ -31,6 +32,10 @@ function AccountSettingsContent({
 
   const [name, setName] = useState(currentName);
   const [isSaving, setIsSaving] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] =
+    useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     setName(currentName);
@@ -79,6 +84,45 @@ function AccountSettingsContent({
     await authClient.signOut();
     queryClient.clear();
   }, [authClient]);
+
+  const handleDeleteAccount = useCallback(async () => {
+    if (!deletePassword) {
+      toast.show({
+        variant: "danger",
+        label: "Enter your password to confirm account deletion",
+      });
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const result = await authClient.deleteUser({ password: deletePassword });
+      if (result.error) {
+        toast.show({
+          variant: "danger",
+          label: result.error.message ?? "Could not delete account",
+        });
+        return;
+      }
+
+      setDeletePassword("");
+      setIsDeleteConfirmationOpen(false);
+      queryClient.clear();
+      toast.show({
+        variant: "success",
+        label: "Your account and its data have been deleted",
+      });
+      router.replace("/auth");
+    } catch (error) {
+      toast.show({
+        variant: "danger",
+        label:
+          error instanceof Error ? error.message : "Could not delete account",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  }, [authClient, deletePassword, toast]);
 
   return (
     <Container className="p-5" contentContainerStyle={{ paddingBottom: 112 }}>
@@ -145,6 +189,72 @@ function AccountSettingsContent({
           </View>
         </Pressable>
       </View>
+
+      <Text
+        accessibilityRole="header"
+        className="mt-6 mb-2 px-1 font-medium text-muted text-xs uppercase tracking-wider"
+      >
+        Delete Account
+      </Text>
+      <Surface
+        className="rounded-xl border border-danger/30 p-4"
+        variant="secondary"
+      >
+        <View className="gap-3">
+          <Text className="text-muted text-sm">
+            Permanently delete your account and its data from this Kiroku
+            server. This action cannot be undone.
+          </Text>
+          {isDeleteConfirmationOpen ? (
+            <>
+              <TextField>
+                <Label>Confirm with your password</Label>
+                <Input
+                  autoComplete="current-password"
+                  onChangeText={setDeletePassword}
+                  placeholder="Account password"
+                  secureTextEntry
+                  value={deletePassword}
+                />
+              </TextField>
+              <View className="flex-row gap-2">
+                <Button
+                  isDisabled={isDeleting}
+                  onPress={() => {
+                    setDeletePassword("");
+                    setIsDeleteConfirmationOpen(false);
+                  }}
+                  size="sm"
+                  variant="secondary"
+                >
+                  <Button.Label>Cancel</Button.Label>
+                </Button>
+                <Button
+                  isDisabled={isDeleting || !deletePassword}
+                  onPress={handleDeleteAccount}
+                  size="sm"
+                  variant="danger"
+                >
+                  {isDeleting ? (
+                    <Spinner color="default" size="sm" />
+                  ) : (
+                    <Button.Label>Permanently Delete</Button.Label>
+                  )}
+                </Button>
+              </View>
+            </>
+          ) : (
+            <Button
+              className="self-start"
+              onPress={() => setIsDeleteConfirmationOpen(true)}
+              size="sm"
+              variant="danger"
+            >
+              <Button.Label>Delete Account</Button.Label>
+            </Button>
+          )}
+        </View>
+      </Surface>
     </Container>
   );
 }

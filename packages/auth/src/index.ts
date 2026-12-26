@@ -14,7 +14,8 @@ export type AuthConfig = {
 export function createAuth(
   env: AuthConfig,
   database: Database,
-  desktopOrigins: readonly string[] = []
+  desktopOrigins: readonly string[] = [],
+  beforeDeleteUser?: (userId: string) => Promise<void>
 ) {
   const isHttps = env.BETTER_AUTH_URL.startsWith("https://");
   const corsOrigins = parseCorsOrigins(env.CORS_ORIGIN);
@@ -46,6 +47,9 @@ export function createAuth(
     user: {
       deleteUser: {
         enabled: true,
+        beforeDelete: async (user) => {
+          await beforeDeleteUser?.(user.id);
+        },
       },
     },
     secret: env.BETTER_AUTH_SECRET,

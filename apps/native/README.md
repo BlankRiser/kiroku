@@ -1,13 +1,19 @@
 # `apps/native` — Kiroku Mobile App (Expo / React Native)
 
-The **Expo / React Native** companion application skeleton connected to Kiroku's authentication and oRPC backend.
+The Expo / React Native app for iOS, iPadOS, and Android. It connects to a
+Kiroku server selected by the user; the app does not provide hosted accounts or
+operate a Kiroku server.
 
 ## What It Does
 
-- Uses **Expo Router** (`app/`) with drawer and tab navigation (`app/(drawer)/`).
-- Connects to `apps/server` using `@better-auth/expo` + `expo-secure-store` for native session persistence and `@orpc/tanstack-query` for typed RPC calls.
-- Styled with **HeroUI Native**, **Tailwind CSS**, and **Uniwind**.
-- Currently provides API health status inspection, Better Auth sign-in/sign-up, and authenticated session verification (`app/(drawer)/index.tsx`), serving as the foundation for upcoming mobile memo capture.
+- Uses **Expo Router** (`app/`) with memo, task, and settings screens.
+- Connects to a user-selected server using Better Auth and typed oRPC calls.
+- Supports memo capture, rich link previews, tags, tasks, share intents,
+  themes, and PIN-protected private memos.
+- Provides account settings, including sign-out and account deletion on the
+  connected server.
+- Targets iPhone, iPad, and Android devices. `app.json` contains the shared
+  production bundle/package identifiers.
 
 ## Environment Variables
 

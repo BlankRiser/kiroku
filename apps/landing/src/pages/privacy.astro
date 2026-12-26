@@ -1,0 +1,117 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const updatedAt = "December 26, 2026";
+---
+
+<BaseLayout
+  title="Privacy Policy | Kiroku"
+  description="How Kiroku's self-hosted app handles account and workspace data."
+  lang="en"
+>
+  <main class="legal-page">
+    <a class="back-link" href="/">← Kiroku home</a>
+    <article>
+      <p class="eyebrow">Kiroku</p>
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated {updatedAt}</p>
+
+      <p>
+        Kiroku is a self-hosted workspace. The Kiroku mobile app connects to a
+        server that you choose and enter. The operator of that server controls
+        the data stored on it. The Kiroku app maintainer does not operate a
+        hosted Kiroku service and does not receive your server data by default.
+      </p>
+
+      <h2>Data handled by the app and your server</h2>
+      <p>
+        When you connect to a Kiroku server, the app sends the information
+        needed to use that server. This can include your name and email,
+        authentication credentials and session requests, memos and replies,
+        tags, tasks, preferences, integration credentials you choose to save,
+        and files you choose to upload or share into Kiroku. The server may
+        record session details such as IP address and user agent.
+      </p>
+      <p>
+        The app stores your server addresses and sign-in session data on your
+        device so you can reconnect. Content is sent to the server selected in
+        the app. The server operator chooses where its database and uploaded
+        files are hosted, such as local disk or S3-compatible storage.
+      </p>
+
+      <h2>Sharing and third-party services</h2>
+      <p>
+        The app only receives items that you choose to share with Kiroku. When
+        you use link previews or an enabled integration, the server may contact
+        the relevant third-party service to retrieve information or perform
+        that requested feature. The server operator is responsible for the
+        services and storage configured on their instance and should review
+        their terms and privacy practices.
+      </p>
+      <p>
+        The mobile app does not include advertising or analytics integrations.
+        Apple and Google may process information as part of distributing and
+        updating the app under their own policies.
+      </p>
+
+      <h2>Retention and deletion</h2>
+      <p>
+        Your server operator controls retention and backups. You can delete an
+        account from Kiroku's Account settings in the mobile app or the web app.
+        Account deletion removes the account's database records and active
+        uploaded media from that Kiroku server. Backups or versioned storage
+        may retain copies under the server operator's retention settings. For
+        instructions, see the
+        <a href="/account-deletion/">account deletion page</a>.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        For questions about this policy or the Kiroku app, contact
+        <a href="mailto:ramshankarcodes@gmail.com">ramshankarcodes@gmail.com</a>.
+        For data stored on a self-hosted Kiroku server, contact that server's
+        operator. The app maintainer cannot access or delete data on a server
+        operated by someone else.
+      </p>
+    </article>
+  </main>
+</BaseLayout>
+
+<style>
+  .legal-page {
+    width: min(100% - 2rem, 48rem);
+    margin: 0 auto;
+    padding: 2rem 0 5rem;
+    color: hsl(var(--foreground));
+  }
+
+  article {
+    margin-top: 2rem;
+  }
+
+  .back-link,
+  .legal-page a {
+    color: hsl(var(--primary));
+  }
+
+  .eyebrow,
+  .updated {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.9rem;
+  }
+
+  h1 {
+    margin: 0.35rem 0;
+    font-size: clamp(2rem, 7vw, 3rem);
+    letter-spacing: -0.04em;
+  }
+
+  h2 {
+    margin: 2rem 0 0.65rem;
+    font-size: 1.25rem;
+  }
+
+  p {
+    line-height: 1.7;
+  }
+</style>

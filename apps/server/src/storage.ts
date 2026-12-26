@@ -1,10 +1,12 @@
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -171,6 +173,54 @@ export async function deleteMediaFile(params: {
   } catch {
     // Ignore missing local files
   }
+}
+
+export async function deleteUserMedia(userId: string): Promise<void> {
+  const safeUser = path.basename(userId).replace(UNSAFE_FILENAME_REGEX, "_");
+  if (!safeUser || safeUser === "." || safeUser === "..") {
+    throw new Error("Invalid user ID for media deletion");
+  }
+
+  if (isS3Configured()) {
+    const client = getS3Client();
+    const prefix = `${safeUser}/`;
+    let continuationToken: string | undefined;
+
+    do {
+      const result = await client.send(
+        new ListObjectsV2Command({
+          Bucket: getBucketName(),
+          ContinuationToken: continuationToken,
+          Prefix: prefix,
+        })
+      );
+      const keys = (result.Contents ?? [])
+        .map((object) => object.Key)
+        .filter((key): key is string => key?.startsWith(prefix) ?? false);
+
+      if (keys.length > 0) {
+        const deletion = await client.send(
+          new DeleteObjectsCommand({
+            Bucket: getBucketName(),
+            Delete: { Objects: keys.map((Key) => ({ Key })) },
+          })
+        );
+
+        if (deletion.Errors?.length) {
+          throw new Error("Could not delete all account media files");
+        }
+      }
+
+      continuationToken = result.IsTruncated
+        ? result.NextContinuationToken
+        : undefined;
+      if (result.IsTruncated && !continuationToken) {
+        throw new Error("Could not continue listing account media files");
+      }
+    } while (continuationToken);
+  }
+
+  await rm(path.join(UPLOADS_ROOT, safeUser), { force: true, recursive: true });
 }
 
 export function getStorageInfo(): {
