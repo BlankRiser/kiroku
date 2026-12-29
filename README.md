@@ -79,6 +79,10 @@ Preview metadata depends on what the linked site or provider makes available.
 | Self-hosting | Docker Compose on macOS, Linux, or Windows with Docker Desktop / WSL2 |
 | Local development | Bun `1.4.2+` and Docker for PostgreSQL; MinIO is used for local media storage |
 
+### Raycast
+
+The Raycast extension source is in [`extensions/raycast`](./extensions/raycast). It stores the server URL and API token in Raycast preferences, so users do not need to edit a script. A Raycast Store listing is still needed before users can install it directly from the Store; until then, the existing script setup is documented in [`scripts/automations`](./scripts/automations/README.md).
+
 The mobile app is a companion client, not a hosted Kiroku service. You provide the server URL when connecting it.
 
 ## Quick start

@@ -8,7 +8,11 @@
 
 ## Raycast (macOS)
 
-1. Open Raycast → **Extensions** → **Add Script Directory** and select `scripts/automations`.
+For the simplest setup, install the **Kiroku** extension from the Raycast Store (once listed), then configure your server URL and API token in its preferences. See the [Raycast extension setup](../../extensions/raycast/README.md).
+
+If you already have a local checkout, the script command remains available:
+
+1. Open Raycast → **Extensions** → **Script Commands** → **Add Script Directory** and select `scripts/automations`.
 2. Edit [raycast-quick-memo.sh](./raycast-quick-memo.sh) and set `KIROKU_URL` and `KIROKU_TOKEN`.
 3. Trigger **Quick Memo** in Raycast (`text/plain` body, so `#tags` and quotes work without JSON escaping).
 
