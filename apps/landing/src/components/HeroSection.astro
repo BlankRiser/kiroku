@@ -5,13 +5,9 @@ import { useTranslations } from "@/i18n/utils";
 
 interface Props {
   lang: Locale;
-  featureGroups: readonly {
-    title: string;
-    items: readonly string[];
-  }[];
 }
 
-const { lang, featureGroups } = Astro.props;
+const { lang } = Astro.props;
 const t = useTranslations(lang);
 
 const featuredThemeIds = [
@@ -26,6 +22,7 @@ const featuredThemeIds = [
 const featuredThemes = featuredThemeIds
   .map((id) => KIROKU_THEMES.find((item) => item.id === id))
   .filter((item): item is (typeof KIROKU_THEMES)[number] => item !== undefined);
+
 ---
 
 <section class="hero" aria-labelledby="hero-heading">
@@ -54,9 +51,7 @@ const featuredThemes = featuredThemeIds
             fill="currentColor"
             aria-hidden="true"
           >
-            <path
-              d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
-            />
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
           </svg>
           <span>{t("hero.secondaryAction")}</span>
         </a>
@@ -69,24 +64,22 @@ const featuredThemes = featuredThemeIds
           role="group"
           aria-label="Quick theme switcher"
         >
-          {
-            featuredThemes.map((item) => (
-              <button
-                class="hero-swatch-btn"
-                data-hero-theme-option={item.id}
-                aria-pressed={item.id === "paper" ? "true" : "false"}
-                title={item.name}
-                aria-label={`Switch to ${item.name} theme`}
-                type="button"
-              >
-                <span
-                  class="hero-swatch-dot"
-                  data-theme-preview={item.id}
-                  aria-hidden="true"
-                />
-              </button>
-            ))
-          }
+          {featuredThemes.map((item) => (
+            <button
+              class="hero-swatch-btn"
+              data-hero-theme-option={item.id}
+              aria-pressed={item.id === "paper" ? "true" : "false"}
+              title={item.name}
+              aria-label={`Switch to ${item.name} theme`}
+              type="button"
+            >
+              <span
+                class="hero-swatch-dot"
+                data-theme-preview={item.id}
+                aria-hidden="true"
+              />
+            </button>
+          ))}
         </div>
         <a class="hero-all-themes-link" href="#themes">
           {t("hero.allThemesLink")}
@@ -94,20 +87,31 @@ const featuredThemes = featuredThemeIds
       </div>
     </div>
 
-    <aside
-      class="feature-atlas hero-enter hero-enter-3"
-      aria-label={t("features.title")}
-    >
-      {
-        featureGroups.map((group, groupIndex) => (
-          <section class={`feature-atlas-group feature-atlas-group-${groupIndex + 1}`}>
-            <h2 class="feature-atlas-title">{group.title}</h2>
-            <ul class="feature-atlas-list">
-              {group.items.map((item) => <li>{item}</li>)}
-            </ul>
-          </section>
-        ))
-      }
+    <aside class="hero-art hero-enter hero-enter-3" aria-label="A visual metaphor for ideas gathered in one place">
+      <div class="art-orbit art-orbit-outer" aria-hidden="true"></div>
+      <div class="art-orbit art-orbit-inner" aria-hidden="true"></div>
+      <div class="art-glow" aria-hidden="true"></div>
+      <div class="art-thread" aria-hidden="true"></div>
+      <article class="art-note art-note-main">
+        <span class="art-note-mark" aria-hidden="true">✳</span>
+        <span class="art-note-label">A thought to keep</span>
+        <p>Make space for what matters.</p>
+        <span class="art-note-meta">today, whenever you need it</span>
+      </article>
+      <article class="art-note art-note-link">
+        <span class="art-icon art-icon-link" aria-hidden="true">↗</span>
+        <div><span class="art-note-label">A good find</span><strong>Saved for later</strong></div>
+      </article>
+      <article class="art-note art-note-task">
+        <span class="art-check" aria-hidden="true">✓</span>
+        <div><span class="art-note-label">A small next step</span><strong>Take it one thing at a time</strong></div>
+      </article>
+      <span class="art-orbit-label art-label-memos">MEMOS</span>
+      <span class="art-orbit-label art-label-links">LINKS</span>
+      <span class="art-orbit-label art-label-tasks">TASKS</span>
+      <span class="art-star art-star-one" aria-hidden="true">✳</span>
+      <span class="art-star art-star-two" aria-hidden="true">✦</span>
+      <span class="art-art-caption">A little order for a mind in motion.</span>
     </aside>
   </div>
 </section>
@@ -122,14 +126,14 @@ const featuredThemes = featuredThemeIds
   } from "@kiroku/ui/lib/theme";
 
   const heroSwatches = document.querySelectorAll<HTMLButtonElement>(
-    "[data-hero-theme-option]"
+    "[data-hero-theme-option]",
   );
 
   const syncHeroSwatches = (activeTheme: string): void => {
     for (const btn of heroSwatches) {
       btn.setAttribute(
         "aria-pressed",
-        btn.dataset.heroThemeOption === activeTheme ? "true" : "false"
+        btn.dataset.heroThemeOption === activeTheme ? "true" : "false",
       );
     }
   };
@@ -147,7 +151,7 @@ const featuredThemes = featuredThemeIds
       syncHeroSwatches(next);
 
       const navLabel = document.querySelector<HTMLElement>(
-        "[data-nav-theme-label]"
+        "[data-nav-theme-label]",
       );
       const activeDef = KIROKU_THEMES.find((item) => item.id === next);
       if (navLabel && activeDef) {
@@ -155,7 +159,7 @@ const featuredThemes = featuredThemeIds
       }
 
       window.dispatchEvent(
-        new CustomEvent("kiroku:theme-change", { detail: updated })
+        new CustomEvent("kiroku:theme-change", { detail: updated }),
       );
     });
   }

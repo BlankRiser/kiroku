@@ -143,6 +143,7 @@ const roadmapRows = [
         <a class="nav-link" href="#features">{t("nav.features")}</a>
         <a class="nav-link" href="#previews">{t("nav.previews")}</a>
         <a class="nav-link" href="#themes">{t("nav.themes")}</a>
+        <a class="nav-link" href="#faq">FAQ</a>
         <a class="nav-link" href="#roadmap">{t("nav.roadmap")}</a>
       </nav>
 
@@ -156,6 +157,7 @@ const roadmapRows = [
           <a class="nav-link" href="#features">{t("nav.features")}</a>
           <a class="nav-link" href="#previews">{t("nav.previews")}</a>
           <a class="nav-link" href="#themes">{t("nav.themes")}</a>
+          <a class="nav-link" href="#faq">FAQ</a>
           <a class="nav-link" href="#roadmap">{t("nav.roadmap")}</a>
         </nav>
       </details>
@@ -173,7 +175,16 @@ const roadmapRows = [
   </header>
 
   <main>
-    <HeroSection lang={lang} featureGroups={featureRows} />
+    <HeroSection lang={lang} />
+
+    <section class="proof-strip" aria-label="Kiroku at a glance">
+      <div class="container proof-strip-inner">
+        <p><span>01</span> Your server, your data</p>
+        <p><span>02</span> Web, iOS & Android</p>
+        <p><span>03</span> 16 themes, light or dark</p>
+        <p><span>04</span> Open source · Docker ready</p>
+      </div>
+    </section>
 
     <section class="section" id="features" aria-labelledby="features-heading">
       <div class="container">
@@ -263,6 +274,33 @@ const roadmapRows = [
               }
             </tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section faq-section" id="faq" aria-labelledby="faq-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="faq-heading">A few things to know</h2>
+          <p class="section-lead">The short version before you bring Kiroku home.</p>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Where does my data live?</summary>
+            <p>Kiroku runs on infrastructure you control. Your memos, tasks, and uploaded media are stored by the server you set up; the Kiroku project does not host your workspace.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What do I need to run it?</summary>
+            <p>The install script checks prerequisites, creates the environment files, and starts the Docker Compose services. The default setup includes the web app, API, PostgreSQL, and MinIO.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use Kiroku on my phone?</summary>
+            <p>Yes. The Expo companion is available for iOS and Android and connects to the server URL you choose. The browser client works on desktop and mobile browsers too.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I take my data with me?</summary>
+            <p>You can export memos and tags to CSV and restore from a CSV backup. Kiroku is open source, so you can also inspect how your self-hosted instance stores and serves your data.</p>
+          </details>
         </div>
       </div>
     </section>
