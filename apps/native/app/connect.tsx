@@ -168,7 +168,7 @@ export default function ConnectServerScreen() {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connectingId, setConnectingId] = useState<string | null>(null);
 
-  const defaultDevUrl = ENV.EXPO_PUBLIC_SERVER_URL.trim();
+  const defaultDevUrl = ENV.EXPO_PUBLIC_SERVER_URL?.trim() ?? "";
 
   const form = useForm({
     defaultValues: {
