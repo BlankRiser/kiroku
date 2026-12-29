@@ -1,0 +1,52 @@
+name: Publish Raycast extension
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-raycast-extension
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.actor == 'BlankRiser' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'raycast-v'))
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extensions/raycast
+    steps:
+      - name: Check out Kiroku
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint extension
+        run: bun run lint
+
+      - name: Build extension
+        run: bun run build
+
+      - name: Check Raycast publisher credentials
+        env:
+          GITHUB_ACCESS_TOKEN: ${{ secrets.RAYCAST_GITHUB_ACCESS_TOKEN }}
+        run: |
+          if [[ -z "$GITHUB_ACCESS_TOKEN" ]]; then
+            echo "Missing repository secret RAYCAST_GITHUB_ACCESS_TOKEN (GitHub token used by Raycast CLI)." >&2
+            exit 1
+          fi
+
+      - name: Submit extension to Raycast
+        env:
+          GITHUB_ACCESS_TOKEN: ${{ secrets.RAYCAST_GITHUB_ACCESS_TOKEN }}
+        run: bun run publish
