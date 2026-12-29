@@ -1,7 +1,7 @@
 {
-  "name": "kiroku-raycast",
-  "version": "1.0.0",
-  "description": "Create and save text memos to a self-hosted Kiroku workspace from Raycast.",
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "kiroku",
+  "description": "Create and save text memos to a self-hosted Kiroku workspace.",
   "categories": [
     "Productivity"
   ],
@@ -15,7 +15,8 @@
     "publish": "bunx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "^2.18.1"
+    "@raycast/api": "^2.18.1",
+    "react": "^19.0.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",

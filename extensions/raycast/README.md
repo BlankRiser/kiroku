@@ -11,5 +11,3 @@ Save a memo to your Kiroku server from Raycast. The extension asks for a server 
 5. Search for **Quick Memo**, write a memo, then choose **Save Memo**.
 
 The token is configured as a password preference, and the memo is sent directly to your Kiroku server using its `/api/v1/memos` endpoint.
-
-For development and Store submission, see [CONTRIBUTING.md](./CONTRIBUTING.md).

@@ -7,25 +7,63 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 
-type Preferences = {
-  apiToken: string;
-  serverUrl: string;
-};
+const TRAILING_SLASHES_REGEX = /\/+$/;
 
 export default function QuickMemo() {
   const { apiToken, serverUrl } = getPreferences();
+  const isSavingRef = useRef<boolean>(false);
+  const contentRef = useRef("");
+  const [isSaving, setIsSaving] = useState(false);
   const [content, setContent] = useState("");
   const [memoSaved, setMemoSaved] = useState(false);
 
-  const handleSubmit = async (values: { content: unknown }) => {
-    const saved = await saveMemo(values.content, serverUrl, apiToken);
-    if (saved) {
-      setContent("");
-      setMemoSaved(true);
-    }
-  };
+  const handleSubmit = useCallback(
+    async (values: { content: unknown }) => {
+      if (isSavingRef.current) {
+        return;
+      }
+
+      isSavingRef.current = true;
+      setIsSaving(true);
+
+      try {
+        const saved = await saveMemo(values.content, serverUrl, apiToken);
+        const submittedContent =
+          typeof values.content === "string" ? values.content : "";
+        if (saved && contentRef.current === submittedContent) {
+          contentRef.current = "";
+          setContent("");
+          setMemoSaved(true);
+        }
+      } finally {
+        isSavingRef.current = false;
+        setIsSaving(false);
+      }
+    },
+    [apiToken, serverUrl],
+  );
+
+  const handleContentChange = useCallback((value: string) => {
+    contentRef.current = value;
+    setContent(value);
+    setMemoSaved(false);
+  }, []);
+
+  let saveStatus: ReactNode = null;
+  if (memoSaved) {
+    saveStatus = (
+      <Form.Description text="Memo added to Kiroku." title="Saved" />
+    );
+  } else if (isSaving) {
+    saveStatus = (
+      <Form.Description
+        text="Waiting for Kiroku to confirm the save."
+        title="Saving"
+      />
+    );
+  }
 
   return (
     <Form
@@ -39,15 +77,10 @@ export default function QuickMemo() {
         </ActionPanel>
       }
     >
-      {memoSaved ? (
-        <Form.Description text="Memo added to Kiroku." title="Saved" />
-      ) : null}
+      {saveStatus}
       <Form.TextArea
         id="content"
-        onChange={(value) => {
-          setContent(value);
-          setMemoSaved(false);
-        }}
+        onChange={handleContentChange}
         placeholder="Write a memo... Use #tags if you like."
         title="Memo"
         value={content}
@@ -56,11 +89,11 @@ export default function QuickMemo() {
   );
 }
 
-function getPreferences(): Preferences {
-  const preferences = getPreferenceValues<Preferences>();
+function getPreferences(): Preferences.QuickMemo {
+  const preferences = getPreferenceValues<Preferences.QuickMemo>();
   return {
     apiToken: preferences.apiToken.trim(),
-    serverUrl: preferences.serverUrl.trim().replace(/\/+$/, ""),
+    serverUrl: preferences.serverUrl.trim().replace(TRAILING_SLASHES_REGEX, ""),
   };
 }
 
